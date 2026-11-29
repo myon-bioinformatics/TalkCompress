@@ -143,7 +143,7 @@ Python 中心で、基本ランタイムの必須依存は現在ありません�
 🔁 撮り直し:
 
 ```sh
-uv run --project ../BrowserTestKit --group pages --group browser python ../BrowserTestKit/tools/evidence_gif.py docs/evidence/browser.gif --serve . --plan docs/evidence/browser.json
+uvx --from git+https://github.com/myon-bioinformatics/BrowserTestKit evidence-gif docs/evidence/browser.gif --serve . --force   # 🧾 plan: browser.json
 ```
 
 ## 開発・CI
