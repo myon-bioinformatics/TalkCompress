@@ -7,11 +7,10 @@ ROOT = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location("talkcompress_fleet_check", ROOT / "vendor/fleet_check.py")
 fleet = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(fleet)
-ACCEPTED = {"vendor/fleet_check.py"}  # 🔁 locked destinations; they follow main
 
 
 class VendorLock(unittest.TestCase):
-    def test_fleet_check_is_the_accepted_parent_commit(self):
+    def test_fleet_check_matches_locked_source(self):
         fleet.check_lock(ROOT, sources={"vendor/fleet_check.py": (fleet.PARENT, "fleet_check.py")})
 
 
@@ -28,3 +27,7 @@ class ScriptsDescribeThemselves(unittest.TestCase):
 
     def test_kgraph_imports_only_the_standard_library(self):
         fleet.check_imports(fleet.repo_root(__file__), "shared/kgraph.py")
+
+    def test_no_top_level_vendor_package_imports(self):
+        # 📦 vendored modules load by path under a repo-unique name (cli_args README: Loading a vendored copy)
+        self.assertEqual(fleet.check_no_vendor_package_imports(ROOT), [])
