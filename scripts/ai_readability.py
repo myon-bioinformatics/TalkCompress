@@ -20,6 +20,7 @@ One entry point for uv, olnm, CI or an agent (paths come from ``__file__``)::
     uv run python scripts/ai_readability.py build-llama --dest llama-bin      # optional, pinned commit
     uv run python scripts/ai_readability.py serve --model KEY [--llama-bin llama-bin/llama-server]
     uv run python scripts/ai_readability.py restore --shard 0 --shards 8 --out out/shard-0.json
+    uv run python scripts/ai_readability.py route --model KEY --source store.jsonl --out out/route.json
     uv run python scripts/ai_readability.py merge 'out/shard-*.json' --out out/readability.json
     uv run python scripts/ai_readability.py judge out/readability.json --model KEY --out out/judge-KEY-0.json
     uv run python scripts/ai_readability.py report out/readability.json 'out/judge-*.json' --out out/report.json [--threshold 0.5]
@@ -107,6 +108,11 @@ JUDGE_PROMPT_VERSION = "sentence-equivalence-v2"
 JUDGE_PROMPT = ("Two {lang} sentences follow. Sentence B is an attempt to restore sentence A. Ignore spelling of "
                 "numbers, symbols and punctuation. Do they mean the same thing? Answer YES or NO.\n\n"
                 "A: {gold}\nB: {got}")
+
+
+def route(source: str, url: str, model: str, entry: str = "mcp-toolcall-lab.route-judgments") -> dict:
+    from route_benchmark import route as compare
+    return compare(source, url, model, temperature=DEFAULTS["temperature"], seed=DEFAULTS["llama_seed"], entry=entry)
 
 
 def out(obj) -> int:
@@ -675,6 +681,10 @@ def main(argv: list[str] | None = None) -> int:
     j.add_argument("--url", default=f"http://127.0.0.1:{DEFAULTS['port']}/v1/chat/completions")
     j.add_argument("--shard", type=int, default=0); j.add_argument("--shards", type=int, default=1)
     j.add_argument("--models-dir", type=Path); j.add_argument("--out", type=Path, required=True)
+    o = sub.add_parser("route", parents=[llama]); o.add_argument("--model", required=True)
+    o.add_argument("--source", required=True, help="CaChereCyCle's store.jsonl (path or URL) with the questions and tools")
+    o.add_argument("--url", default=f"http://127.0.0.1:{DEFAULTS['port']}/v1/chat/completions")
+    o.add_argument("--out", type=Path, help="save detailed results; log only the summary")
     e = sub.add_parser("report"); e.add_argument("merged", type=Path); e.add_argument("judge_files", nargs="*")
     e.add_argument("--threshold", type=float, help="override every judge's catalog threshold (score > t = equivalent)")
     e.add_argument("--out", type=Path, required=True); e.add_argument("--markdown", type=Path)
@@ -697,6 +707,18 @@ def main(argv: list[str] | None = None) -> int:
         return out(build_llama(a.dest, a.commit))
     if a.action == "serve":
         return out(serve(a.model, a.models_dir or ROOT / "models" / a.model, a.llama_bin, a.log))
+    if a.action == "route":
+        result = route(a.source, a.url, a.model)
+        result.update(git_sha=os.environ.get("GITHUB_SHA"), head_sha=head_sha())
+        if a.llama_bin:
+            result["llama"] = llama_pin(a.llama_bin)
+        request_errors = any(groups["overall"]["llm_request_errors"] for groups in result["summary"].values())
+        if a.out:
+            write(a.out, result)
+            result = {key: result[key] for key in ("schema", "model", "entry_sha256", "summary", "paired_vs_all")}
+            result["out"] = str(a.out)
+        print("ROUTE_RESULT " + json.dumps(result, ensure_ascii=False, separators=(",", ":")))
+        return int(request_errors)
     if a.action == "stop":
         return out(stop(a.log))
     if a.action == "restore":
