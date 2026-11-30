@@ -1,20 +1,53 @@
-"""Offline guards against uv replacing the selected CI matrix interpreter."""
+"""Offline guards for the Python 3.15 CI lane and its diff selection."""
 import os, shlex, subprocess, sys
 from pathlib import Path
+from textwrap import dedent
+
+import pytest
 
 
 WORKFLOW = Path(__file__).resolve().parents[1] / '.github/workflows/ci.yml'
 
 
-def test_uv_python_is_bound_to_matrix_for_test_job():
+def test_uv_python_is_bound_to_315_for_test_job():
     text = WORKFLOW.read_text()
-    test_job = text.split('\n  test:\n', 1)[1].split('\n  failure-identity:', 1)[0]
+    test_job = text.split('\n  test:\n', 1)[1].split('\n  browser:', 1)[0]
     assert '\n    env:\n' in test_job
-    assert '\n      UV_PYTHON: ${{ matrix.python-version }}\n' in test_job
+    assert '\n      UV_PYTHON: "3.15"\n' in test_job
+    assert '\n          python-version: "3.15"\n' in test_job
+    assert '${{ matrix.' not in test_job and 'if: ${{ !cancelled() }}' in test_job
     assert 'uv sync --locked --python "$(python -c' in test_job
     assert 'uv run --locked python -m pytest -q' in test_job
     assert 'uv run --locked pytest ' not in test_job
-    assert 'pytest-${{ matrix.python-version }}.xml' in test_job
+    assert 'build/test-results/pytest-3.15.xml' in test_job
+
+
+@pytest.mark.parametrize(("run_all", "suites", "expected"), [
+    ("false", '["ci"]', ["tests/test_ci_python_matrix.py", "tests/test_fleet.py"]),
+    ("false", '["svg"]', [
+        "tests/test_ci_python_matrix.py", "tests/test_fleet.py", "tests/test_svg_render.py", "tests/test_svg_figure.py",
+    ]),
+    ("true", '["ci"]', []),
+    ("false", '["unrecognized"]', []),
+    ("", "", []),
+])
+def test_junit_runs_only_the_selected_files_or_falls_back(tmp_path, run_all, suites, expected):
+    job = WORKFLOW.read_text().split('\n  test:\n', 1)[1].split('\n  browser:', 1)[0]
+    command = job.split("      - name: Test with JUnit\n", 1)[1].split("        run: |\n", 1)[1]
+    command = dedent(command.split("      - name: Preserve raw JUnit", 1)[0])
+
+    uv = tmp_path / "uv"
+    uv.write_text('#!/bin/sh\ncase "$4" in -m) printf "%s\\n" "$@";; esac\n')
+    uv.chmod(0o755)
+    result = subprocess.run(
+        ["bash", "-e", "-u", "-c", command],
+        cwd=tmp_path,
+        env={**os.environ, "PATH": f'{tmp_path}{os.pathsep}{os.environ["PATH"]}', "RUN_ALL": run_all, "SELECTED_SUITES": suites},
+        capture_output=True, text=True, timeout=10, check=True,
+    )
+    assert result.stdout.splitlines() == [
+        "run", "--locked", "python", "-m", "pytest", "-q", *expected, "--junitxml=build/test-results/pytest-3.15.xml",
+    ]
 
 
 def _runtime_assertion():

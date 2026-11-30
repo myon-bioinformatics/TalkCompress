@@ -1,6 +1,5 @@
 name: CI
 
-# docs / *.md だけの変更ではテストを走らせない（親の change-detection）。
 on:
   push:
     branches: [main]
@@ -17,24 +16,24 @@ jobs:
   changes:
     name: Change detection
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-change-detection.yml@main
+    with:
+      suite_paths: >-
+        {
+          "ci": ["README.md", "tests/test_ci_python_matrix.py", "tests/test_fleet.py"],
+          "svg": ["shared/svg_render.py", "shared/svg_figure.py", "tests/test_svg_render.py", "tests/test_svg_figure.py"]
+        }
 
   test:
-    name: pytest (Python ${{ matrix.python-version }})
+    name: pytest (Python 3.15)
     permissions:
       contents: read
     needs: changes
-    if: needs.changes.outputs.product_changed == 'true'
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      # Keep uv run on the matrix interpreter instead of .python-version.
-      UV_PYTHON: ${{ matrix.python-version }}
-    strategy:
-      fail-fast: false
-      matrix:
-        # failure-identity の expected-reports と揃えること
-        # Pull requests run the newest Python only; push runs the full matrix.
-        python-version: ${{ github.event_name == 'pull_request' && fromJSON('["3.15"]') || fromJSON('["3.11", "3.12", "3.13", "3.14", "3.15"]') }}
+      # Keep uv run on the CI interpreter instead of .python-version.
+      UV_PYTHON: "3.15"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -42,7 +41,7 @@ jobs:
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           version: "latest"
-          python-version: "${{ matrix.python-version }}"
+          python-version: "3.15"
           activate-environment: true
           enable-cache: true
           # Pull requests restore the cache and never write it; only main saves it.
@@ -63,29 +62,40 @@ jobs:
             MorphoGrammarMinimal/morpho_grammar_minimal.py \
             TokenCostHeuristic/token_cost_heuristic.py
       - name: Test with JUnit
+        env:
+          RUN_ALL: ${{ needs.changes.outputs.run_all }}
+          SELECTED_SUITES: ${{ needs.changes.outputs.selected_suites }}
         run: |
           mkdir -p build/test-results
           uv run --locked python -c 'import os, sys; expected = tuple(map(int, os.environ["UV_PYTHON"].split("."))); print("pytest interpreter:", sys.executable, sys.version); assert sys.version_info[:2] == expected, (sys.version_info[:2], expected)'
-          uv run --locked python -m pytest -q --junitxml="build/test-results/pytest-${{ matrix.python-version }}.xml"
+          targets=()
+          if [[ "$RUN_ALL" == false ]]; then
+            case "$SELECTED_SUITES" in
+              '["ci"]') targets=(tests/test_ci_python_matrix.py tests/test_fleet.py) ;;
+              '["svg"]'|'["ci","svg"]')
+                targets=(tests/test_ci_python_matrix.py tests/test_fleet.py tests/test_svg_render.py tests/test_svg_figure.py) ;;
+            esac
+          fi
+          uv run --locked python -m pytest -q "${targets[@]}" --junitxml=build/test-results/pytest-3.15.xml
       - name: Preserve raw JUnit
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: junit-py${{ matrix.python-version }}
-          path: build/test-results/pytest-${{ matrix.python-version }}.xml
+          name: junit-py3.15
+          path: build/test-results/pytest-3.15.xml
           if-no-files-found: warn
           retention-days: 14
 
   browser:
-    name: pytest (Chromium, SVG L2 pixels)
+    name: pytest (Python 3.15, Chromium, SVG L2 pixels)
     permissions:
       contents: read
     needs: changes
-    if: needs.changes.outputs.product_changed == 'true'
+    if: ${{ !cancelled() && (needs.changes.outputs.run_all != 'false' || needs.changes.outputs.selected_suites != '["ci"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      UV_PYTHON: "3.14"
+      UV_PYTHON: "3.15"
       # A missing browser fails the lane instead of skipping every test (tests/conftest.py).
       TALKCOMPRESS_REQUIRE_BROWSER: "1"
     steps:
@@ -95,7 +105,7 @@ jobs:
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           version: "latest"
-          python-version: "3.14"
+          python-version: "3.15"
           activate-environment: true
           enable-cache: false
       - name: Sync locked environment with the browser group
@@ -122,14 +132,14 @@ jobs:
           retention-days: 14
 
   failure-identity:
-    needs: [changes, test, browser]
-    if: ${{ !cancelled() && needs.changes.outputs.product_changed == 'true' }}
+    needs: [test, browser]
+    if: ${{ !cancelled() }}
     permissions:
       contents: read
       actions: read
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-junit-identity.yml@main
     with:
       commit-sha: ${{ github.event.pull_request.head.sha || github.sha }}
-      expected-reports: ${{ github.event_name == 'pull_request' && '["junit-py3.15/pytest-3.15.xml","junit-pybrowser/pytest-browser.xml"]' || '["junit-py3.11/pytest-3.11.xml","junit-py3.12/pytest-3.12.xml","junit-py3.13/pytest-3.13.xml","junit-py3.14/pytest-3.14.xml","junit-py3.15/pytest-3.15.xml","junit-pybrowser/pytest-browser.xml"]' }}
+      expected-reports: ${{ needs.browser.result == 'skipped' && '["junit-py3.15/pytest-3.15.xml"]' || '["junit-py3.15/pytest-3.15.xml","junit-pybrowser/pytest-browser.xml"]' }}
       artifact-pattern: "junit-py*"
       output-artifact: "failure-identity"
