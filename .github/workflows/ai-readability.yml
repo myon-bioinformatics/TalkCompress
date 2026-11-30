@@ -151,6 +151,13 @@ jobs:
           python3 scripts/ai_readability.py serve --model "$MODEL" "${bin[@]}" --log "out/llama-server-$MODEL-$SHARD.log"
           python3 scripts/ai_readability.py restore --model "$MODEL" "${bin[@]}" --shard "$SHARD" --shards "$SHARDS" \
             --per-lang "$PER_LANG" --out "out/shard-$MODEL-$SHARD.json"
+          # Tool choice through the same server (chat-absorb, PySaiyanWeBoo#303): the questions and tools come from
+          # CaChereCyCle at a pinned commit; one shard asks them. Never fails the readability run.
+          if [ "$SHARD" = 0 ]; then
+            python3 scripts/ai_readability.py route --model "$MODEL" \
+              --source https://raw.githubusercontent.com/myon-bioinformatics/CaChereCyCle/df746c7339e70b1ab2bdd0e9f8c62e6afab1278f/store.jsonl \
+              || echo "::warning::route comparison did not finish"
+          fi
       - if: always()
         env:
           MODEL: ${{ matrix.restorer }}

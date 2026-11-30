@@ -135,6 +135,26 @@ def test_nli_backend_is_pluggable(tmp_path, url, monkeypatch):
         assert s["rule_pass_judge_no"] == 0 and s["rule_fail_judge_yes"] == 0  # this stand-in mirrors the rules
 
 
+def test_route_asks_each_question_with_every_tool_and_with_the_offered_ones(tmp_path, url, capsys):
+    """Tool choice through the server, from a CaChereCyCle entry: no request when no tool is offered; a server that
+    answers in words calls no tool; an unreachable one is recorded, not raised."""
+    import base64
+    tool = lambda name: {"type": "function", "function": {"name": name, "description": name, "parameters": {"type": "object"}}}
+    spec = {"tools": [tool("a"), tool("b")], "questions": [{"text": "q1", "keyword": {"offered": ["a"]}}, {"text": "q2", "keyword": {"offered": []}}]}
+    store = tmp_path / "store.jsonl"
+    store.write_text(json.dumps({"id": "other", "b64": ""}) + "\n" + json.dumps(
+        {"id": "x.route", "sha256": "s", "b64": base64.b64encode(json.dumps(spec).encode()).decode()}) + "\n", encoding="utf-8")
+    res = ar.route(str(store), url, "m", entry="x.route")       # the stand-in server knows no tools: whatever it does is recorded
+    assert res["entry_sha256"] == "s" and len(res["rows"]) == 2 and all(row[0] is None or row[0].startswith("⚠️") for row in res["rows"])
+    assert res["rows"][1][2:] == [None, 0.0]                                       # nothing offered: not asked
+    down = ar.route(str(store), "http://127.0.0.1:9/v1/chat/completions", "m", entry="x.route")
+    assert down["rows"][0][0].startswith("⚠️") and down["rows"][0][2].startswith("⚠️") and down["rows"][1][2] is None
+    store.write_text(store.read_text(encoding="utf-8").replace("x.route", "mcp-toolcall-lab.route-judgments"), encoding="utf-8")
+    assert ar.main(["route", "--model", "m", "--source", str(store), "--url", url]) == 0
+    line = capsys.readouterr().out.strip()                                         # one line, read back from the job log
+    assert line.startswith("ROUTE_RESULT {") and "\n" not in line and json.loads(line[13:])["schema"] == "tool-route-llama/1"
+
+
 def test_unreachable_server_is_recorded_not_raised(tmp_path):
     res = ar.restore(0, 60, "qwen3-0.6b", "http://127.0.0.1:9/v1/chat/completions", 1, ar.llama_pin(None))
     assert res["answers"] and all(a["status"] == "error" for a in res["answers"])

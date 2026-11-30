@@ -36,7 +36,7 @@ identical answers). Digits/symbols differences are not errors (``notation_tolera
 """
 from __future__ import annotations
 
-import argparse, glob, hashlib, json, math, os, platform, re, shutil, subprocess, sys, time, urllib.error, urllib.request
+import argparse, base64, glob, hashlib, json, math, os, platform, re, shutil, subprocess, sys, time, urllib.error, urllib.request
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -107,6 +107,45 @@ JUDGE_PROMPT_VERSION = "sentence-equivalence-v2"
 JUDGE_PROMPT = ("Two {lang} sentences follow. Sentence B is an attempt to restore sentence A. Ignore spelling of "
                 "numbers, symbols and punctuation. Do they mean the same thing? Answer YES or NO.\n\n"
                 "A: {gold}\nB: {got}")
+
+
+def route(source: str, url: str, model: str, entry: str = "mcp-toolcall-lab.route-judgments") -> dict:
+    """Tool choice through llama.cpp, for a comparison with other routers (PySaiyanWeBoo#303, chat-absorb).
+
+    ``source`` is CaChereCyCle's store.jsonl (a path or URL); its ``entry`` holds the questions, the tools as OpenAI
+    ``tools`` and what a keyword router offers for each question. Every question is asked twice: with every tool, and
+    with the keyword router's tools (none offered: no request, the model would answer without a tool). Kept per
+    question: the tool the model called (None: it answered in words) and the seconds. Nothing is scored here.
+    """
+    text = (urllib.request.urlopen(source, timeout=60).read().decode("utf-8") if "://" in source
+            else Path(source).read_text(encoding="utf-8"))
+    row = next(r for r in map(json.loads, filter(str.strip, text.splitlines())) if r["id"] == entry)
+    spec = json.loads(base64.b64decode(row["b64"]))
+
+    def call(question: str, tools: list) -> list:
+        if not tools:
+            return [None, 0.0]
+        body = json.dumps({"messages": [{"role": "system", "content": "必要なら道具を 1 つ呼ぶ。不要なら短く答える。"},
+                                        {"role": "user", "content": question}],
+                           "tools": tools, "tool_choice": "auto", "temperature": DEFAULTS["temperature"],
+                           "seed": DEFAULTS["llama_seed"], "max_tokens": 128, "stream": False,
+                           "chat_template_kwargs": {"enable_thinking": False}}).encode()
+        t0 = time.monotonic()
+        try:
+            req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=DEFAULTS["timeout"]) as r:
+                calls = json.loads(r.read().decode("utf-8"))["choices"][0]["message"].get("tool_calls") or []
+            name = calls[0]["function"]["name"] if calls else None
+        except (OSError, ValueError, KeyError, IndexError) as exc:   # down, cut off, or not the expected shape
+            name = f"⚠️ {type(exc).__name__}"
+        return [name, round(time.monotonic() - t0, 3)]
+    rows = []
+    for q in spec["questions"]:
+        offered = [t for t in spec["tools"] if t["function"]["name"] in q["keyword"]["offered"]]
+        rows.append([*call(q["text"], spec["tools"]), *call(q["text"], offered)])
+    return {"schema": "tool-route-llama/1", "model": model, "entry": entry, "entry_sha256": row["sha256"],
+            "columns": ["all_tools", "all_seconds", "keyword_tools", "keyword_seconds"], "rows": rows,
+            "runner": {"cpus": os.cpu_count(), "machine": platform.machine()}}
 
 
 def out(obj) -> int:
@@ -675,6 +714,9 @@ def main(argv: list[str] | None = None) -> int:
     j.add_argument("--url", default=f"http://127.0.0.1:{DEFAULTS['port']}/v1/chat/completions")
     j.add_argument("--shard", type=int, default=0); j.add_argument("--shards", type=int, default=1)
     j.add_argument("--models-dir", type=Path); j.add_argument("--out", type=Path, required=True)
+    o = sub.add_parser("route", parents=[llama]); o.add_argument("--model", required=True)
+    o.add_argument("--source", required=True, help="CaChereCyCle's store.jsonl (path or URL) with the questions and tools")
+    o.add_argument("--url", default=f"http://127.0.0.1:{DEFAULTS['port']}/v1/chat/completions")
     e = sub.add_parser("report"); e.add_argument("merged", type=Path); e.add_argument("judge_files", nargs="*")
     e.add_argument("--threshold", type=float, help="override every judge's catalog threshold (score > t = equivalent)")
     e.add_argument("--out", type=Path, required=True); e.add_argument("--markdown", type=Path)
@@ -697,6 +739,9 @@ def main(argv: list[str] | None = None) -> int:
         return out(build_llama(a.dest, a.commit))
     if a.action == "serve":
         return out(serve(a.model, a.models_dir or ROOT / "models" / a.model, a.llama_bin, a.log))
+    if a.action == "route":   # one line, so the result can be read back from the job log
+        print("ROUTE_RESULT " + json.dumps(route(a.source, a.url, a.model), ensure_ascii=False, separators=(",", ":")))
+        return 0
     if a.action == "stop":
         return out(stop(a.log))
     if a.action == "restore":
