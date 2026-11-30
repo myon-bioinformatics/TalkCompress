@@ -149,6 +149,7 @@ uvx --from git+https://github.com/myon-bioinformatics/BrowserTestKit evidence-gi
 ## 開発・CI
 
 - Python は `uv` 管理（`uv.lock` をコミット）。`uv sync` のあと `uv run pytest`。
+- 🐍 Python 3.11.5 以降（✅ 3.11〜3.14 は CI の行列でテスト済み、3.12 は SHA 照合でも確認 ／ 🧪 実装とテストは最新の 3.x ／ ⭐ 推奨: 最新の 3.x）
 - CI は Aoi 寄り: `setup-uv`（Python もここで用意。`actions/setup-python` は使わない）、pytest の JUnit を `build/test-results/`、親リポの reusable junit-identity。
 - A–E の親は本リポ。真親 myon-bioinformatics への child 登録はしない。[docs/subprojects.md](docs/subprojects.md)
 
