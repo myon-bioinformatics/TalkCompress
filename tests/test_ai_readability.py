@@ -1,7 +1,7 @@
 """Offline plumbing for scripts/ai_readability.py: a fake OpenAI-style server stands in for llama-server."""
 from __future__ import annotations
 
-import json, math, threading
+import base64, hashlib, json, math, threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
@@ -135,24 +135,102 @@ def test_nli_backend_is_pluggable(tmp_path, url, monkeypatch):
         assert s["rule_pass_judge_no"] == 0 and s["rule_fail_judge_yes"] == 0  # this stand-in mirrors the rules
 
 
-def test_route_asks_each_question_with_every_tool_and_with_the_offered_ones(tmp_path, url, capsys):
-    """Tool choice through the server, from a CaChereCyCle entry: no request when no tool is offered; a server that
-    answers in words calls no tool; an unreachable one is recorded, not raised."""
-    import base64
-    tool = lambda name: {"type": "function", "function": {"name": name, "description": name, "parameters": {"type": "object"}}}
-    spec = {"tools": [tool("a"), tool("b")], "questions": [{"text": "q1", "keyword": {"offered": ["a"]}}, {"text": "q2", "keyword": {"offered": []}}]}
+@pytest.fixture()
+def route_store(tmp_path):
+    def tool(name, description):
+        return {"type": "function", "function": {"name": name, "description": description,
+                                                "parameters": {"type": "object"}}}
+
+    spec = {
+        "schema": "tool-route-judgments/1",
+        "tools": [tool("fetch_weather", "天気予報"), tool("fetch_music", "音楽の検索")],
+        "expected_tools": {"weather": ["fetch_weather"], "none": []},
+        "questions": [
+            {"text": "天気予報", "kind": "cue", "expected": "weather", "keyword": {"offered": ["fetch_weather"]}},
+            {"text": "天気", "kind": "paraphrase", "expected": "weather", "keyword": {"offered": []}},
+            {"text": "挨拶", "kind": "plain", "expected": "none", "keyword": {"offered": []}},
+        ],
+    }
+    raw = json.dumps(spec).encode()
     store = tmp_path / "store.jsonl"
-    store.write_text(json.dumps({"id": "other", "b64": ""}) + "\n" + json.dumps(
-        {"id": "x.route", "sha256": "s", "b64": base64.b64encode(json.dumps(spec).encode()).decode()}) + "\n", encoding="utf-8")
-    res = ar.route(str(store), url, "m", entry="x.route")       # the stand-in server knows no tools: whatever it does is recorded
-    assert res["entry_sha256"] == "s" and len(res["rows"]) == 2 and all(row[0] is None or row[0].startswith("⚠️") for row in res["rows"])
-    assert res["rows"][1][2:] == [None, 0.0]                                       # nothing offered: not asked
-    down = ar.route(str(store), "http://127.0.0.1:9/v1/chat/completions", "m", entry="x.route")
-    assert down["rows"][0][0].startswith("⚠️") and down["rows"][0][2].startswith("⚠️") and down["rows"][1][2] is None
-    store.write_text(store.read_text(encoding="utf-8").replace("x.route", "mcp-toolcall-lab.route-judgments"), encoding="utf-8")
-    assert ar.main(["route", "--model", "m", "--source", str(store), "--url", url]) == 0
-    line = capsys.readouterr().out.strip()                                         # one line, read back from the job log
-    assert line.startswith("ROUTE_RESULT {") and "\n" not in line and json.loads(line[13:])["schema"] == "tool-route-llama/1"
+    row = {"id": "mcp-toolcall-lab.route-judgments", "sha256": hashlib.sha256(raw).hexdigest(),
+           "b64": base64.b64encode(raw).decode()}
+    store.write_text(json.dumps({"id": "other"}) + "\n" + json.dumps(row), encoding="utf-8")
+    return store
+
+
+def test_route_compares_answer_and_tool_selection(tmp_path, route_store, monkeypatch, url, capsys):
+    def respond(self):
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        assert body["cache_prompt"] is False
+        offered = [tool["function"]["name"] for tool in body.get("tools", [])]
+        question = body["messages"][1]["content"]
+        last = body["messages"][-1]
+        if last["role"] == "tool":
+            assert last["tool_call_id"] == "weather-1" and "no live tool data" in last["content"]
+            assert not offered and "tool_choice" not in body
+            choice = {"finish_reason": "stop", "message": {"content": "天気は未確認です"}}
+        elif question == "挨拶" and offered:
+            choice = {"finish_reason": "length", "message": {"content": "こんにちは"}}
+        elif "fetch_weather" in offered:
+            assert body["tool_choice"] == "auto"
+            choice = {"finish_reason": "tool_calls", "message": {"tool_calls": [
+                {"id": "weather-1", "type": "function", "function": {"name": "fetch_weather", "arguments": "{}"}}
+            ]}}
+        else:
+            assert "tools" not in body and "tool_choice" not in body
+            choice = {"finish_reason": "stop", "message": {"content": "こんにちは"}}
+        payload = {"choices": [choice], "timings": {"prompt_ms": 100, "predicted_ms": 200}}
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(json.dumps(payload).encode())
+
+    monkeypatch.setattr(Echo, "do_POST", respond)
+    report = tmp_path / "route.json"
+    assert ar.main(["route", "--model", "m", "--source", str(route_store), "--url", url, "--out", str(report)]) == 0
+    line = capsys.readouterr().out.strip()
+    assert line.startswith("ROUTE_RESULT {") and "\n" not in line
+    assert "rows" not in json.loads(line[13:])
+    result = json.loads(report.read_text(encoding="utf-8"))
+    assert result["schema"] == "tool-route-llama/2"
+    cue, paraphrase, plain = result["rows"]
+    assert len({row["order"][0] for row in result["rows"]}) == 3
+    assert cue["methods"]["all"]["llm_inference_seconds"] == 0.6
+    assert cue["methods"]["all"]["answer_completion_seconds"] > 0
+    skipped = paraphrase["methods"]["keyword"]
+    assert skipped["offered"] == [] and skipped["tool_selection_skipped"] and not skipped["correct"]
+    assert skipped["answer_completion_seconds"] > 0 and skipped["llm_inference_seconds"] == 0.3
+    assert paraphrase["methods"]["ngram"]["selected"] == "fetch_weather"
+    assert plain["methods"]["keyword"]["correct"]
+    assert not plain["methods"]["all"]["correct"]
+    assert plain["methods"]["all"]["answer_completion_seconds"] is None
+    keyword = result["summary"]["keyword"]
+    assert (keyword["overall"]["correct"], keyword["overall"]["tool_selection_skipped"],
+            keyword["overall"]["llm_inference_skipped"]) == (2, 2, 0)
+    assert keyword["overall"]["candidate_selection_seconds"] == {"n": 0, "mean_seconds": None}
+    assert keyword["overall"]["candidate_preparation_seconds"]["n"] == 3
+    assert keyword["plain"]["accuracy"] == 1
+    paired = result["paired_vs_all"]["keyword"]["overall"]
+    assert paired["tool_selection_inference_seconds"]["all"] == {"n": 1, "mean_seconds": 0.3}
+    assert paired["answer_completion_seconds"]["all"]["n"] == 2
+
+
+def test_route_errors_and_missing_server_timings_are_not_counted_as_zero(route_store, url, monkeypatch):
+    def respond(self):
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b'{"choices":[{"finish_reason":"stop","message":{"content":"reply"}}]}')
+
+    monkeypatch.setattr(Echo, "do_POST", respond)
+    response = ar.route(str(route_store), url, "m")
+    assert response["summary"]["all"]["overall"]["answers_completed"] == 3
+    assert response["summary"]["all"]["overall"]["llm_inference_seconds"] == {"n": 0, "mean_seconds": None}
+    assert response["summary"]["all"]["overall"]["llm_http_seconds"]["n"] == 3
+
+    down = ar.route(str(route_store), "http://127.0.0.1:9/v1/chat/completions", "m")
+    overall = down["summary"]["all"]["overall"]
+    assert overall["llm_request_errors"] == 3 and overall["correct"] == 0
+    assert overall["answer_completion_seconds"] == {"n": 0, "mean_seconds": None}
 
 
 def test_unreachable_server_is_recorded_not_raised(tmp_path):
