@@ -137,7 +137,7 @@ Python 中心で、基本ランタイムの必須依存は現在ありません�
 | `tests/test_svg_render.py` · `test_svg_figure.py` · `test_asr_normalize.py` | 91 | 1 | ⛔ は tiktoken の語彙取得（ネットワーク）で、ブラウザとは無関係 |
 | 🎞️ 証跡 GIF | 7 | 0 | |
 
-🧭 CI の `browser` ジョブ（Python 3.14・Chromium・Noto CJK）がこの 2 ファイルを実行します。`TALKCOMPRESS_REQUIRE_BROWSER=1` なのでブラウザが無ければ skip ではなく失敗になります。手元は `uv sync --locked --only-group browser` → `python -m playwright install --only-shell chromium`。
+🧭 CI の `browser` ジョブ（Python 3.15・Chromium・Noto CJK）がこの 2 ファイルを実行します。`TALKCOMPRESS_REQUIRE_BROWSER=1` なのでブラウザが無ければ skip ではなく失敗になります。手元は `uv sync --locked --only-group browser --python 3.15` → `python -m playwright install --only-shell chromium`。
 👀 `flow_center` は `mode: "center"` の指定どおり中心どうしを結ぶので、線が A / B のラベルに重なります。
 
 🔁 撮り直し:
@@ -149,7 +149,8 @@ uvx --from git+https://github.com/myon-bioinformatics/BrowserTestKit evidence-gi
 ## 開発・CI
 
 - Python は `uv` 管理（`uv.lock` をコミット）。`uv sync` のあと `uv run pytest`。
-- 🐍 Python 3.11.5 以降（✅ 3.11〜3.14 は CI の行列でテスト済み、3.12 は SHA 照合でも確認 ／ 🧪 実装とテストは最新の 3.x ／ ⭐ 推奨: 最新の 3.x）
+- 🐍 Python 3.11.5 以降。CI の pytest は Python 3.15 で実行し、3.11〜3.14 は代表的な圧縮 CLI の出力を同じコミットの 3.15 の結果と SHA-256 で比較します。
+- 変更パスを確認できる PR では、CI 設定の検証テストや SVG テストを対象に絞ります。main への push、未登録のパス、差分を確認できなかった場合は全体を実行します。
 - CI は Aoi 寄り: `setup-uv`（Python もここで用意。`actions/setup-python` は使わない）、pytest の JUnit を `build/test-results/`、親リポの reusable junit-identity。
 - A–E の親は本リポ。真親 myon-bioinformatics への child 登録はしない。[docs/subprojects.md](docs/subprojects.md)
 
