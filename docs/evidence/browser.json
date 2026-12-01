@@ -1,166 +1,151 @@
 {
   "schema": "btk-evidence-gif/2",
   "gif": "browser.gif",
-  "bytes": 41905,
-  "sha256": "c93615a22d9e7bcfaff205d8f66cfec49f61f9d2c8d96280be5ef9bf3d5beb51",
-  "frames": 7,
+  "bytes": 642493,
+  "sha256": "2b748c9d0f86f5225d9c27cbe38fbda0a84f9894ee79cef3484a6d6da9e7d5e7",
+  "frames": 18,
   "canvas": "720x512",
-  "browser": "chromium 153.0.8010.12",
-  "recorded": "2026-11-08",
-  "commit": "c1c32a737f896c95f3214d52b149a144b6cb48b3",
+  "browser": "chromium 157.0.8103.78",
+  "executable": {
+    "source": "playwright",
+    "path": null
+  },
+  "recorded": "2026-12-01",
+  "commit": "3f4080b593d572ad70f39e667ebe370bf6692507",
+  "stills": {
+    "dir": null,
+    "files": []
+  },
   "encoder": {
-    "module": "PySaiyanWeBoo web_ui gif.js",
-    "web_ui": "d55e14fcf3f088522259295e4a8cf9564beb5721",
-    "bytes": 41905,
-    "frames": 7,
+    "module": "PySaiyanWeBoo gif.js",
+    "web_ui": "checkout",
+    "bytes": 642493,
+    "frames": 18,
     "colors": 255,
     "thin": 0,
     "attempts": 1,
-    "stored": 7,
+    "stored": 18,
     "merged": 0,
-    "buckets": 600,
+    "buckets": 6511,
     "overBudget": false,
-    "encodeMs": 91,
-    "images": 7,
+    "encodeMs": 392,
+    "images": 9,
     "reused": 0,
     "patches": 0,
-    "synthesized": 0,
-    "capture_s": 5.5
+    "synthesized": 9,
+    "capture_s": 4.5
   },
   "limits": {
     "colors": 255,
-    "max_bytes": null,
+    "max_bytes": 655360,
     "max_frames": 300,
     "last_hold_ms": 2000
   },
   "transfer": {
-    "screenshots": 7,
-    "png_bytes": 62904,
+    "screenshots": 9,
+    "png_bytes": 941220,
     "identical": 0,
     "patches": 0,
-    "calls": 7,
-    "sent_bytes": 83876,
-    "gif_bytes": 41905
+    "calls": 2,
+    "sent_bytes": 1254972,
+    "gif_bytes": 642493
   },
   "mapped": [],
   "summary": {
-    "pass": 7,
+    "pass": 2,
     "fail": 0
   },
   "shots": [
     {
-      "label": "🔀 flow_basic",
-      "url": "/examples/figures/flow_basic.svg",
-      "viewport": "720x480",
-      "steps": [],
+      "label": "🖥️ ▶️ 実行",
+      "url": "/index.html",
+      "viewport": "1280x800",
+      "steps": [
+        "🔲 📊 層ごとの縮み",
+        "🔍 .ui-card:has-text(\"📊 層ごとに比べる\") >> pre",
+        "scroll 100000",
+        "🔲 🎯 100→44 文字",
+        "🔍 .ui-card:has-text(\"🎯 予算まで縮める\") >> pre"
+      ],
       "status": "pass",
       "errors": [],
       "allowed": [],
       "external": [],
-      "generator": null
+      "generator": "pysaiyanweboo checkout",
+      "overlay": null
     },
     {
-      "label": "🔀 flow_center",
-      "url": "/examples/figures/flow_center.svg",
-      "viewport": "720x480",
-      "steps": [],
-      "status": "pass",
-      "errors": [],
-      "allowed": [],
-      "external": [],
-      "generator": null
-    },
-    {
-      "label": "📈 chart_line",
-      "url": "/examples/figures/chart_line.svg",
-      "viewport": "720x480",
-      "steps": [],
-      "status": "pass",
-      "errors": [],
-      "allowed": [],
-      "external": [],
-      "generator": null
-    },
-    {
-      "label": "📈 chart_two",
-      "url": "/examples/figures/chart_two.svg",
-      "viewport": "720x480",
-      "steps": [],
-      "status": "pass",
-      "errors": [],
-      "allowed": [],
-      "external": [],
-      "generator": null
-    },
-    {
-      "label": "📈 chart_auto",
-      "url": "/examples/figures/chart_auto.svg",
-      "viewport": "720x480",
-      "steps": [],
-      "status": "pass",
-      "errors": [],
-      "allowed": [],
-      "external": [],
-      "generator": null
-    },
-    {
-      "label": "〰️ polyline_only",
-      "url": "/examples/figures/polyline_only.svg",
-      "viewport": "720x480",
-      "steps": [],
-      "status": "pass",
-      "errors": [],
-      "allowed": [],
-      "external": [],
-      "generator": null
-    },
-    {
-      "label": "📱 flow_basic",
-      "url": "/examples/figures/flow_basic.svg",
+      "label": "📱 ▶️ 実行",
+      "url": "/index.html",
       "viewport": "392x848",
-      "steps": [],
+      "steps": [
+        "🔲 🎯 100→44 文字",
+        "🔍 .ui-card:has-text(\"🎯 予算まで縮める\") >> pre"
+      ],
       "status": "pass",
       "errors": [],
       "allowed": [],
       "external": [],
-      "generator": null
+      "generator": "pysaiyanweboo checkout",
+      "overlay": null
     }
   ],
   "plan": [
     {
-      "label": "🔀 flow_basic",
-      "url": "/examples/figures/flow_basic.svg",
-      "viewport": "720x480"
+      "label": "🖥️ ▶️ 実行",
+      "url": "/index.html",
+      "viewport": "1280x800",
+      "steps": [
+        {
+          "frame": {
+            "selector": ".ui-card:has-text(\"📊 層ごとに比べる\")",
+            "label": "📊 層ごとの縮み"
+          }
+        },
+        {
+          "zoom": {
+            "selector": ".ui-card:has-text(\"📊 層ごとに比べる\") >> pre",
+            "steps": 4,
+            "hold": 2400
+          }
+        },
+        {
+          "scroll": 100000
+        },
+        {
+          "frame": {
+            "selector": ".ui-card:has-text(\"🎯 予算まで縮める\")",
+            "label": "🎯 100→44 文字"
+          }
+        },
+        {
+          "zoom": {
+            "selector": ".ui-card:has-text(\"🎯 予算まで縮める\") >> pre",
+            "steps": 4,
+            "hold": 2400
+          }
+        }
+      ]
     },
     {
-      "label": "🔀 flow_center",
-      "url": "/examples/figures/flow_center.svg",
-      "viewport": "720x480"
-    },
-    {
-      "label": "📈 chart_line",
-      "url": "/examples/figures/chart_line.svg",
-      "viewport": "720x480"
-    },
-    {
-      "label": "📈 chart_two",
-      "url": "/examples/figures/chart_two.svg",
-      "viewport": "720x480"
-    },
-    {
-      "label": "📈 chart_auto",
-      "url": "/examples/figures/chart_auto.svg",
-      "viewport": "720x480"
-    },
-    {
-      "label": "〰️ polyline_only",
-      "url": "/examples/figures/polyline_only.svg",
-      "viewport": "720x480"
-    },
-    {
-      "label": "📱 flow_basic",
-      "url": "/examples/figures/flow_basic.svg",
-      "viewport": "392x848"
+      "label": "📱 ▶️ 実行",
+      "url": "/index.html",
+      "viewport": "392x848",
+      "steps": [
+        {
+          "frame": {
+            "selector": ".ui-card:has-text(\"🎯 予算まで縮める\")",
+            "label": "🎯 100→44 文字"
+          }
+        },
+        {
+          "zoom": {
+            "selector": ".ui-card:has-text(\"🎯 予算まで縮める\") >> pre",
+            "steps": 4,
+            "hold": 2400
+          }
+        }
+      ]
     }
   ]
 }
