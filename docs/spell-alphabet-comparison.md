@@ -1,61 +1,54 @@
-# Custom SPA1 alphabet efficiency comparison
+# Canonical CCCC spell versus Base64 / DEFLATE
 
-**Measuring representation is not measuring compression.** The same
-original bytes can be represented with Base64url (ASCII), SPA1 (arbitrary
-Unicode symbols), or first passed through DEFLATE and then encoded.
-Compare each text in *Unicode codepoints* and *actual UTF-8 bytes*,
-not just its visual length. No estimated LLM tokenizer counts are passed
-off as measurements.
+**Visible character reduction is not the same as byte compression.**
 
-The benchmark intentionally **loads the actual PSWB codec** from a
-caller-specified source checkout. It does not copy PSWB algorithms or
-import CCCC's large central store; it reads a candidate profile JSON
-file that is explicitly provided.
+This benchmark loads the existing public-domain-independent, stdlib
+`CaChereCyCle/cacherecycle.py` by an **explicit checkout path** and calls
+`spell` / `unspell` directly. It does not clone, vendor, alter, or
+reimplement the canonical spell algorithm.
 
-## Run locally
+## Reproduce
 
-Place the three repos as sibling checkouts with the open feature
-branches, then from TalkCompress root:
+Place the repos as siblings, with CCCC PR #37 (or its merged main) and
+SSIS PR #127 (only for sequence bitpacking):
 
 ~~~sh
 python -S scripts/compare_spell_alphabets.py \
-  --pswb-root ../PySaiyanWeBoo \
-  --profile ../CaChereCyCle/profiles/spell-mixed-v1.json \
-  --output spell-alphabet-comparison.json
+  --cccc-root ../CaChereCyCle --kinds 4096 \
+  --ssis-root ../SciSeqInfSuites \
+  --output spell-comparison.json
 ~~~
 
-Add `--ssis-root ../SciSeqInfSuites` to load SSIS's optional
-`seqlib.sequence_bitpack` from an explicit checkout and compare
-`sqs1-base64url` / `sqs1-spa1` for the synthetic DNA/protein cases.
-For a real local `--input`, pass `--kind dna` / `rna` / `protein`
-together with `--ssis-root`. The runner checks that SSIS restores the
-exact original ASCII sequence and that SPA1 restores the packed bytes.
-It never silently maps ambiguous residues.
+Or pass `--alphabet "あいうえおアイウエオ"` with a **power-of-two**
+count of distinct, permissible symbols (use `--kinds` for canonical 64,
+128 or 4096). Pass `--input path.bin` to measure specific real bytes,
+and optionally `--kind dna` / `rna` / `protein` alongside
+`--ssis-root` to invoke the SSIS `SQS1` packing and record two
+additional methods: `sqs1-base64url` and `sqs1-cccc-spell`.
 
-Omit `--output` to print the result instead. Pass
-`--input your-file.bin` to test **the actual original bytes** instead
-of the four deterministic synthetic examples. No HTTP fetch or
-installation is performed.
+## Evidence
 
-The benchmark checks that **every candidate recovers exactly the input
-bytes** before including it. It produces
-`talkcompress-spell-comparison/1` with source SHA256, profile SHA256,
-original-byte count and four methods:
-`base64url`, `base64url-deflate`, `spa1`, `spa1-deflate`.
-DEFLATE only applies when its output is smaller than the source.
-The SPA1 codec by itself does not compress the original bytes; it adds
-a 20-byte framing envelope. It is limited to 8192 input bytes.
-The custom alphabet example contains 90 symbols. Its result is **not
-representative of a full 4096-kanji profile**.
+The output `talkcompress-spell-comparison/1` records for each method:
+source byte count, actually encoded payload byte count, visible Unicode
+codepoint count, **UTF-8 byte count**, DEFLATE flag and source/payload
+SHA256. Each representation is decoded and compared byte-for-byte to
+the original before a measurement is accepted; for `SQS1` the exact
+nucleotide/amino-acid sequence is also restored and checked.
 
-Input categories are labelled synthetic (DNA ACGT, 20-letter protein,
-JSON including 🍠, and seeded high-entropy bytes). This is a text representation comparison; when `--ssis-root` is supplied
-it additionally includes SSIS's exact 2-bit/5-bit packing, but the
-synthetic sequences are **not** biological datasets and no actual
-tokenizer tokens are measured. Those are separate domain-specific or target-tokenizer inputs.
-No clock/timing assertion is made and no new runtime dependency exists.
+Methods: `base64url`, `base64url-deflate`,
+`cccc-spell`, `cccc-spell-deflate`, and, if SSIS is supplied,
+`sqs1-base64url` and `sqs1-cccc-spell`.
+DEFLATE is applied only if it strictly shortens the bytes.
 
-`python -S -m pytest -q tests/test_spell_alphabet_comparison.py`
-(or `pytest` from TalkCompress's usual environment) checks metric
-units, round-trip rejection, deterministic cases, profile validation
-and fail-closed missing checkouts.
+When no `--input` is supplied the suite contains *synthetic* ACGT DNA,
+standard 20-residue protein, emoji JSON and seeded high-entropy bytes.
+They are not actual biological reference datasets.
+`tokenizer_tokens=null` because no concrete tokenizer is being run:
+shorter human-visible text may use **more** tokens and UTF-8 bytes.
+Neither CCCC's character encoding nor Base64 is itself compression.
+The optional SSIS packing performs the actual 2/5-bit sequence compaction
+and remains solely SSIS's responsibility.
+
+No network access, downloaded corpora, new Python dependency, second
+spell codec, CCCC profile sidecar, or new runner is introduced.
+Run the test: `pytest -q tests/test_spell_alphabet_comparison.py`.
