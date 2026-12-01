@@ -74,12 +74,23 @@
                 },
                 {
                   "type": "card",
-                  "title": "🎯 予算まで縮める",
-                  "text": "長さが N 以下になるか、縮まなくなるまで繰り返します。",
+                  "title": "📊 層ごとに比べる",
+                  "text": "同じ文を層 C・E・B と C→E で縮め、縮んだ割合（ratio）を並べます。",
                   "blocks": [
                     {
                       "type": "output",
-                      "text": "$ uv run python DensityFacadeRoute/density_facade_route.py --budget 40 --stats --text \"um thank you for your information please\""
+                      "text": "$ uv run python DensityFacadeRoute/density_facade_route.py --compare --text \"um so basically thank you very much for your information, I will get back to you as soon as possible\"\n{\"layer\": \"C\", \"name\": \"ShorthandSessionEdge\", \"chars_before\": 100, \"chars_after\": 46, \"ratio\": 0.46, \"preview\": \"so ty very much FYI, I'll get back to you ASAP\"}\n{\"layer\": \"E\", \"name\": \"MorphoGrammarMinimal\", \"chars_before\": 100, \"chars_after\": 96, \"ratio\": 0.96, \"preview\": \"um so basically thank U very much for your information, I will get back to U as \"}\n{\"layer\": \"B\", \"name\": \"SentenceCalibratedMosaic\", \"chars_before\": 100, \"chars_after\": 103, \"ratio\": 1.03, \"preview\": \"en:um so basically thank you very much for your information, I will get back to \"}\n{\"layer\": \"C,E\", \"name\": \"pipeline\", \"chars_before\": 100, \"chars_after\": 44, \"ratio\": 0.44, \"preview\": \"so ty very much FYI, I'll get back to U ASAP\"}"
+                    }
+                  ]
+                },
+                {
+                  "type": "card",
+                  "title": "🎯 予算まで縮める",
+                  "text": "40 文字以下になるか、縮まなくなるまで層を繰り返します。100 文字・21 トークン → 44 文字・13 トークン（トークンは TokenCostHeuristic の推定）。",
+                  "blocks": [
+                    {
+                      "type": "output",
+                      "text": "$ uv run python DensityFacadeRoute/density_facade_route.py --budget 40 --stats --text \"um so basically thank you very much for your information, I will get back to you as soon as possible\"\n…（層ごとの統計 2 行）\n{\"chars_before\": 100, \"chars_after\": 44, \"steps\": 2, \"budget\": 40, \"under_budget\": false}\nso ty very much FYI, I'll get back to U ASAP"
                     }
                   ]
                 }
@@ -114,6 +125,14 @@
                         "command": "python3 DensityFacadeRoute/density_facade_route.py --pipeline C,E --text 'um thank you for your information'",
                         "expect": "ty FYI",
                         "expect_stdout_contains": "ty FYI",
+                        "run": true
+                      },
+                      {
+                        "id": "budget",
+                        "title": "🎯 予算まで縮める",
+                        "command": "python3 DensityFacadeRoute/density_facade_route.py --budget 40 --text 'um so basically thank you very much for your information, I will get back to you as soon as possible'",
+                        "expect": "so ty very much FYI, I'll get back to U ASAP",
+                        "expect_stdout_contains": "FYI, I'll get back to U ASAP",
                         "run": true
                       }
                     ]

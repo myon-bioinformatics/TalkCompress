@@ -128,22 +128,21 @@ Python 中心で、基本ランタイムの必須依存は現在ありません�
 
 ## 🎞️ ブラウザ証跡
 
-![examples/figures の SVG 6 枚を Chromium で表示（PC 720×480・スマホ 392×848）](docs/evidence/browser.gif)
+![利用ガイドの ▶️ 実行 — 📊 層ごとの縮み（C 0.46・C→E 0.44）と 🎯 予算 40 で 100→44 文字・21→13 トークン（PC 1280×800・スマホ 392×848）](docs/evidence/browser.gif)
 
-🗓️ 2026-11-07 · 🧭 Chromium 153 · 🐧 Linux · 受領 [`docs/evidence/browser.json`](docs/evidence/browser.json)
+🗓️ 2026-12-01 · 🧭 Chromium 157 · 🐧 Linux · 受領 [`docs/evidence/browser.json`](docs/evidence/browser.json)
 
 | 🧪 テスト | ✅ | ⛔ | 📝 |
 | --- | ---: | ---: | --- |
 | `tests/test_svg_render.py` · `test_svg_figure.py` · `test_asr_normalize.py` | 91 | 1 | ⛔ は tiktoken の語彙取得（ネットワーク）で、ブラウザとは無関係 |
-| 🎞️ 証跡 GIF | 7 | 0 | |
+| 🎞️ 証跡 GIF | 2 | 0 | 📘 CI と同じに組んだ利用ガイド |
 
 🧭 CI の `browser` ジョブ（Python 3.15・Chromium・Noto CJK）がこの 2 ファイルを実行します。`TALKCOMPRESS_REQUIRE_BROWSER=1` なのでブラウザが無ければ skip ではなく失敗になります。手元は `uv sync --locked --only-group browser --python 3.15` → `python -m playwright install --only-shell chromium`。
-👀 `flow_center` は `mode: "center"` の指定どおり中心どうしを結ぶので、線が A / B のラベルに重なります。
 
 🔁 撮り直し:
 
 ```sh
-uvx --from git+https://github.com/myon-bioinformatics/BrowserTestKit evidence-gif docs/evidence/browser.gif --serve . --force   # 🧾 plan: browser.json
+uvx --from git+https://github.com/myon-bioinformatics/BrowserTestKit evidence-gif docs/evidence/browser.gif --guide --max-bytes 640K --force   # 🧾 plan: browser.json
 ```
 
 ## 開発・CI
