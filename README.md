@@ -32,9 +32,10 @@ TalkCompress は、**誰が、どの共有知識・規則を持てば理解で�
 
 ## 📜 PSWBの可変文字集合と圧縮率の比較（実験）
 
-PSWB #338の可逆なSPA1バイト文字変換と、CCCC #37の文字集合プロファイルを
-**コピーせず明示的に読み込み**、Base64url・DEFLATE・SPA1を同じバイト列で
+CCCC #37の**既存PSWB形式と互換な**`spell/unspell`を正本とし、
+バイト列変換の二重実装を作らず、Base64url・DEFLATE・CCCC spellを同じバイト列で
 比較する `scripts/compare_spell_alphabets.py` を追加しました。
+必要に応じてSSISのSQS1（DNA/RNA 2ビット・タンパク質5ビット）も比較できます。
 
 DNA・タンパク質・JSON・乱数バイトの合成例で、**文字数／UTF-8バイト数／完全復元**を
 分けて測ります。文字数が短くなることは圧縮率・実トークン数の改善を意味しません。
