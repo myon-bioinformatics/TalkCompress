@@ -5,10 +5,11 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+import zlib
 
 import pytest
 
-from scripts.compare_spell_alphabets import _load_profile, compare_bytes, samples
+from scripts.compare_spell_alphabets import _load_profile, compare_bytes, compare_sequence, samples
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "compare_spell_alphabets.py"
@@ -90,3 +91,31 @@ def test_cli_rejects_implicit_or_unavailable_pswb_checkout(tmp_path):
     )
     assert proc.returncode == 2
     assert "alphabet_codec.py" in proc.stderr
+
+
+def test_optional_ssis_packer_explicitly_reduces_sequence_bytes():
+    class MockSQS1:
+        @staticmethod
+        def pack_sequence(seq, kind):
+            assert kind == "dna"
+            return b"SQS1" + zlib.compress(seq.encode("ascii"), 9)
+
+        @staticmethod
+        def unpack_sequence(data, *, expected_kind):
+            assert data.startswith(b"SQS1")
+            return expected_kind, zlib.decompress(data[4:]).decode("ascii")
+
+    raw = b"ACGT" * 256
+    metrics = compare_sequence(raw, kind="dna", alphabet="漢😀", codec=DummyCodec,
+                               packer=MockSQS1)
+    assert [m["method"] for m in metrics] == ["sqs1-base64url", "sqs1-spa1"]
+    assert all(m["source_bytes"] == len(raw) for m in metrics)
+    assert all(m["encoded_payload_bytes"] < len(raw) for m in metrics)
+
+    class BrokenSQS1(MockSQS1):
+        @staticmethod
+        def unpack_sequence(data, *, expected_kind):
+            return expected_kind, "wrong"
+    with pytest.raises(ValueError, match="SSIS bitpacking failed"):
+        compare_sequence(raw, kind="dna", alphabet="漢😀", codec=DummyCodec,
+                         packer=BrokenSQS1)
