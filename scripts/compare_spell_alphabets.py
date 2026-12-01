@@ -1,6 +1,6 @@
 """Compare reversible alphabet text against base64url and optional DEFLATE.
 
-Uses PSWB's actual codec through an explicit checkout. No clone, vendoring,
+Uses CCCC's canonical spell/unspell through an explicit checkout. No clone, vendoring,
 compression algorithm copy, new runtime dependency, network or token estimate.
 """
 from __future__ import annotations
@@ -11,6 +11,7 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path
+from types import SimpleNamespace
 import random
 import sys
 import zlib
@@ -58,16 +59,16 @@ def compare_bytes(raw, *, alphabet, codec):
 
     for name, result in (("base64url", base64_recover(baseline)),
                          ("base64url-deflate", zlib.decompress(base64_recover(baseline_zip)) if compressed else base64_recover(baseline_zip)),
-                         ("spa1", decoder(direct, alphabet)),
-                         ("spa1-deflate", zlib.decompress(decoder(deflated, alphabet)) if compressed else decoder(deflated, alphabet))):
+                         ("cccc-spell", decoder(direct, alphabet)),
+                         ("cccc-spell-deflate", zlib.decompress(decoder(deflated, alphabet)) if compressed else decoder(deflated, alphabet))):
         if result != raw:
             raise ValueError(name + " failed lossless round trip")
 
     return [
         _metric("base64url", baseline, compressed=False, source_length=len(raw), payload_length=len(raw), payload=raw),
         _metric("base64url-deflate", baseline_zip, compressed=compressed, source_length=len(raw), payload_length=len(prepared), payload=prepared),
-        _metric("spa1", direct, compressed=False, source_length=len(raw), payload_length=len(raw), payload=raw),
-        _metric("spa1-deflate", deflated, compressed=compressed, source_length=len(raw), payload_length=len(prepared), payload=prepared),
+        _metric("cccc-spell", direct, compressed=False, source_length=len(raw), payload_length=len(raw), payload=raw),
+        _metric("cccc-spell-deflate", deflated, compressed=compressed, source_length=len(raw), payload_length=len(prepared), payload=prepared),
     ]
 
 
@@ -83,14 +84,14 @@ def compare_sequence(raw, *, kind, alphabet, codec, packer):
     text = codec.alphabet_encode(packed, alphabet)
     returned = codec.alphabet_decode(text, alphabet)
     if returned != packed:
-        raise ValueError("SQS1/SPА1 byte round trip failed")
+        raise ValueError("SQS1/CCCC spell byte round trip failed")
     b64 = base64.urlsafe_b64encode(packed).decode("ascii").rstrip("=")
     if base64.urlsafe_b64decode(b64 + "=" * (-len(b64) % 4)) != packed:
         raise ValueError("SQS1/Base64 round trip failed")
     return [
         _metric("sqs1-base64url", b64, compressed=False, source_length=len(raw),
                 payload_length=len(packed), payload=packed),
-        _metric("sqs1-spa1", text, compressed=False, source_length=len(raw),
+        _metric("sqs1-cccc-spell", text, compressed=False, source_length=len(raw),
                 payload_length=len(packed), payload=packed),
     ]
 
@@ -108,44 +109,38 @@ def _load_packer(root):
 
 
 def _load_codec(root):
-    path = Path(root).resolve(strict=True) / "alphabet_codec.py"
+    """Bind CCCC's one canonical spell/unspell implementation by explicit path."""
+    path = Path(root).resolve(strict=True) / "cacherecycle.py"
     if not path.is_file():
-        raise ValueError("--pswb-root must contain alphabet_codec.py")
-    spec = importlib.util.spec_from_file_location("compare_pswb_alphabet", path)
+        raise ValueError("--cccc-root must contain cacherecycle.py")
+    spec = importlib.util.spec_from_file_location("compare_cccc_spell", path)
     if spec is None or spec.loader is None:
-        raise ValueError("cannot load PSWB alphabet codec")
-    codec = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(codec)
-    return codec
-
-
-def _load_profile(path, codec):
-    with Path(path).open(encoding="utf-8") as handle:
-        text = handle.read(128 * 1024 + 1)
-    if len(text) > 128 * 1024:
-        raise ValueError("profile is too large")
-    profile = json.loads(text)
-    if not isinstance(profile, dict) or profile.get("schema") != "spell-alphabet-profile/1":
-        raise ValueError("expected spell-alphabet-profile/1")
-    alphabet = codec.alphabet_validate(profile.get("alphabet"))
-    expected = hashlib.sha256(alphabet.encode("utf-8")).hexdigest()
-    if expected != profile.get("alphabet_sha256"):
-        raise ValueError("profile alphabet SHA256 mismatch")
-    return profile, alphabet
+        raise ValueError("cannot load CCCC spell implementation")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module, SimpleNamespace(
+        alphabet_encode=lambda data, alphabet: module.spell(data, alphabet, wrap=False),
+        alphabet_decode=lambda text, alphabet: module.unspell(text, alphabet),
+    )
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Compare equal-input lossless spell representations")
-    parser.add_argument("--pswb-root", type=Path, required=True, help="explicit PSWB checkout containing SPA1 codec")
-    parser.add_argument("--profile", type=Path, required=True, help="approved CCCC spell-alphabet-profile/1 JSON")
+    parser.add_argument("--cccc-root", type=Path, required=True,
+                        help="explicit CaChereCyCle checkout with canonical spell/unspell")
+    choice = parser.add_mutually_exclusive_group()
+    choice.add_argument("--kinds", type=int, choices=(64, 128, 4096), default=4096)
+    choice.add_argument("--alphabet", help="ordered plain characters, power-of-two size")
     parser.add_argument("--ssis-root", type=Path, help="optional SSIS checkout for DNA/RNA/protein SQS1 packing")
     parser.add_argument("--kind", choices=("dna", "rna", "protein"), help="kind of --input for optional SQS1 comparison")
     parser.add_argument("--input", type=Path, help="optional local input file, otherwise deterministic synthetic cases")
     parser.add_argument("--output", type=Path, help="exclusive JSON output, otherwise stdout")
     args = parser.parse_args(argv)
     try:
-        codec = _load_codec(args.pswb_root)
-        profile, alphabet = _load_profile(args.profile, codec)
+        cccc, codec = _load_codec(args.cccc_root)
+        alphabet = args.alphabet if args.alphabet is not None else cccc.spell_alphabet(args.kinds)
+        # Let CCCC validate the exact same alphabet contract it uses in spell().
+        cccc.spell(b"", alphabet, wrap=False)
         if args.kind and (args.ssis_root is None or args.input is None):
             raise ValueError("--kind requires --input and --ssis-root")
         packer = _load_packer(args.ssis_root) if args.ssis_root else None
@@ -166,13 +161,13 @@ def main(argv=None):
                             "original_bytes": len(raw), "methods": metrics})
         result = {
             "schema": "talkcompress-spell-comparison/1",
-            "profile": profile["id"],
-            "alphabet_sha256": profile["alphabet_sha256"],
+            "profile": "custom" if args.alphabet is not None else f"CCCC:{args.kinds}",
+            "alphabet_sha256": hashlib.sha256(alphabet.encode("utf-8")).hexdigest(),
             "alphabet_codepoints": len(alphabet),
             "tokenizer_tokens": None,
             "tokenizer_note": "Requires a concrete tokenizer; no guessed token counts",
             "cases": reports,
-            "limitations": "SPA1 represents bytes with Unicode, not source compression; synthetic sequence inputs unless --input",
+            "limitations": "CCCC spells represent bytes with Unicode, not source compression; synthetic sequence inputs unless --input",
         }
         body = json.dumps(result, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False) + "\n"
         if args.output:
