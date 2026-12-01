@@ -24,6 +24,14 @@ python -S scripts/compare_spell_alphabets.py \
   --output spell-alphabet-comparison.json
 ~~~
 
+Add `--ssis-root ../SciSeqInfSuites` to load SSIS's optional
+`seqlib.sequence_bitpack` from an explicit checkout and compare
+`sqs1-base64url` / `sqs1-spa1` for the synthetic DNA/protein cases.
+For a real local `--input`, pass `--kind dna` / `rna` / `protein`
+together with `--ssis-root`. The runner checks that SSIS restores the
+exact original ASCII sequence and that SPA1 restores the packed bytes.
+It never silently maps ambiguous residues.
+
 Omit `--output` to print the result instead. Pass
 `--input your-file.bin` to test **the actual original bytes** instead
 of the four deterministic synthetic examples. No HTTP fetch or
@@ -41,10 +49,10 @@ The custom alphabet example contains 90 symbols. Its result is **not
 representative of a full 4096-kanji profile**.
 
 Input categories are labelled synthetic (DNA ACGT, 20-letter protein,
-JSON including 🍠, and seeded high-entropy bytes). This is a text
-representation comparison, **not** a benchmark of SSIS-specific 2-bit
-DNA or 5-bit protein encoding, biological datasets or actual tokenizer
-tokens. Those are separate domain-specific or target-tokenizer inputs.
+JSON including 🍠, and seeded high-entropy bytes). This is a text representation comparison; when `--ssis-root` is supplied
+it additionally includes SSIS's exact 2-bit/5-bit packing, but the
+synthetic sequences are **not** biological datasets and no actual
+tokenizer tokens are measured. Those are separate domain-specific or target-tokenizer inputs.
 No clock/timing assertion is made and no new runtime dependency exists.
 
 `python -S -m pytest -q tests/test_spell_alphabet_comparison.py`
