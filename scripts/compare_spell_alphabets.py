@@ -71,6 +71,42 @@ def compare_bytes(raw, *, alphabet, codec):
     ]
 
 
+def compare_sequence(raw, *, kind, alphabet, codec, packer):
+    """Compare SSIS domain packing before text encoding, using exact roundtrips."""
+    if type(raw) is not bytes:
+        raise TypeError("sequence input must be ASCII bytes")
+    sequence = raw.decode("ascii")
+    packed = packer.pack_sequence(sequence, kind)
+    restored_kind, restored = packer.unpack_sequence(packed, expected_kind=kind)
+    if restored_kind != kind or restored.encode("ascii") != raw:
+        raise ValueError("SSIS bitpacking failed exact round trip")
+    text = codec.alphabet_encode(packed, alphabet)
+    returned = codec.alphabet_decode(text, alphabet)
+    if returned != packed:
+        raise ValueError("SQS1/SPА1 byte round trip failed")
+    b64 = base64.urlsafe_b64encode(packed).decode("ascii").rstrip("=")
+    if base64.urlsafe_b64decode(b64 + "=" * (-len(b64) % 4)) != packed:
+        raise ValueError("SQS1/Base64 round trip failed")
+    return [
+        _metric("sqs1-base64url", b64, compressed=False, source_length=len(raw),
+                payload_length=len(packed), payload=packed),
+        _metric("sqs1-spa1", text, compressed=False, source_length=len(raw),
+                payload_length=len(packed), payload=packed),
+    ]
+
+
+def _load_packer(root):
+    path = Path(root).resolve(strict=True) / "seqlib" / "sequence_bitpack.py"
+    if not path.is_file():
+        raise ValueError("--ssis-root must contain seqlib/sequence_bitpack.py")
+    spec = importlib.util.spec_from_file_location("compare_ssis_sequence", path)
+    if spec is None or spec.loader is None:
+        raise ValueError("cannot load SSIS sequence packer")
+    packer = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(packer)
+    return packer
+
+
 def _load_codec(root):
     path = Path(root).resolve(strict=True) / "alphabet_codec.py"
     if not path.is_file():
@@ -102,12 +138,17 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Compare equal-input lossless spell representations")
     parser.add_argument("--pswb-root", type=Path, required=True, help="explicit PSWB checkout containing SPA1 codec")
     parser.add_argument("--profile", type=Path, required=True, help="approved CCCC spell-alphabet-profile/1 JSON")
+    parser.add_argument("--ssis-root", type=Path, help="optional SSIS checkout for DNA/RNA/protein SQS1 packing")
+    parser.add_argument("--kind", choices=("dna", "rna", "protein"), help="kind of --input for optional SQS1 comparison")
     parser.add_argument("--input", type=Path, help="optional local input file, otherwise deterministic synthetic cases")
     parser.add_argument("--output", type=Path, help="exclusive JSON output, otherwise stdout")
     args = parser.parse_args(argv)
     try:
         codec = _load_codec(args.pswb_root)
         profile, alphabet = _load_profile(args.profile, codec)
+        if args.kind and (args.ssis_root is None or args.input is None):
+            raise ValueError("--kind requires --input and --ssis-root")
+        packer = _load_packer(args.ssis_root) if args.ssis_root else None
         if args.input:
             with args.input.open("rb") as handle:
                 raw = handle.read(MAX_BYTES+1)
@@ -115,8 +156,12 @@ def main(argv=None):
         else:
             cases = samples()
         reports = []
+        sequence_kinds = {"dna-acgt": "dna", "protein-20-aa": "protein"}
         for name, raw in cases.items():
             metrics = compare_bytes(raw, alphabet=alphabet, codec=codec)
+            if packer and (kind := (args.kind if args.input else sequence_kinds.get(name))):
+                metrics.extend(compare_sequence(raw, kind=kind, alphabet=alphabet,
+                                                codec=codec, packer=packer))
             reports.append({"name": name, "original_sha256": hashlib.sha256(raw).hexdigest(),
                             "original_bytes": len(raw), "methods": metrics})
         result = {
@@ -127,7 +172,7 @@ def main(argv=None):
             "tokenizer_tokens": None,
             "tokenizer_note": "Requires a concrete tokenizer; no guessed token counts",
             "cases": reports,
-            "limitations": "SPA1 represents bytes with Unicode, not source compression; synthetic sequence inputs",
+            "limitations": "SPA1 represents bytes with Unicode, not source compression; synthetic sequence inputs unless --input",
         }
         body = json.dumps(result, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False) + "\n"
         if args.output:
