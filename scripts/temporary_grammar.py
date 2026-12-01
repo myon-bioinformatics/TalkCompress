@@ -156,7 +156,8 @@ def main(argv=None):
     parser.add_argument("--ssis-root", type=Path)
     args = parser.parse_args(argv)
     try:
-        spec_bytes = args.grammar.read_bytes()
+        with args.grammar.open("rb") as handle:
+            spec_bytes = handle.read(MAX_INTERMEDIATE + 1)
         if len(spec_bytes) > MAX_INTERMEDIATE:
             raise ValueError("grammar too large")
         grammar = json.loads(spec_bytes.decode("utf-8"))
@@ -175,11 +176,13 @@ def main(argv=None):
         if args.mode == "encode":
             text = encode(incoming, grammar, codec=codec, packer=packer)
             output = incoming
-            args.output.write_text(text, encoding="utf-8")
+            with args.output.open("x", encoding="utf-8") as handle:
+                handle.write(text)
         else:
             text = incoming.decode("utf-8")
             output = decode(text, grammar, codec=codec, packer=packer)
-            args.output.write_bytes(output)
+            with args.output.open("xb") as handle:
+                handle.write(output)
         print(json.dumps({
             "schema": "talkcompress-temporary-grammar/1",
             "mode": args.mode, "roundtrip_verified": True,

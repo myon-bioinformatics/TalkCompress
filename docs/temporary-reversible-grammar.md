@@ -87,3 +87,5 @@ cccc.spell の alphabet はプリセットの数値 64、128、4096、または
 ~~~sh
 python -m pytest -q tests/test_temporary_grammar.py tests/test_spell_alphabet_comparison.py
 ~~~
+
+The output path must not already exist; the CLI does not overwrite inputs, grammar files, or previous results.

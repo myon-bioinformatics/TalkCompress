@@ -182,3 +182,31 @@ def test_cli_real_loaders_are_called_only_when_explicit(tmp_path):
         "--ssis-root", str(tmp_path / "ssis")], capture_output=True, text=True, timeout=15)
     assert ok.returncode == 0, ok.stderr
     assert output.read_text(encoding="utf-8") == "K" + b"SQS1:ACGT".hex()
+
+
+def test_cli_leaves_existing_output_and_inputs_untouched(tmp_path):
+    spec = tmp_path / "grammar.json"
+    raw = tmp_path / "input.txt"
+    encoded = tmp_path / "encoded.txt"
+    spec.write_text(json.dumps({"version": 1, "steps": [
+        {"op": "text.map", "source": "ab", "target": "xy"},
+    ]}), encoding="utf-8")
+    raw.write_bytes(b"ab")
+    encoded.write_bytes(b"xy")
+    snapshots = {p: p.read_bytes() for p in (spec, raw, encoded)}
+    cases = [("encode", raw, raw), ("encode", raw, spec), ("decode", encoded, raw)]
+    for mode, source, destination in cases:
+        result = subprocess.run([sys.executable, "-S", str(SCRIPT),
+            "--grammar", str(spec), "--input", str(source), "--output", str(destination),
+            "--mode", mode], capture_output=True, text=True, timeout=15)
+        assert result.returncode == 2, result.stderr
+        assert {p: p.read_bytes() for p in snapshots} == snapshots
+
+    oversized = tmp_path / "oversized.json"
+    oversized.write_bytes(b" " * (65536 + 1))
+    output = tmp_path / "not-created.txt"
+    result = subprocess.run([sys.executable, "-S", str(SCRIPT),
+        "--grammar", str(oversized), "--input", str(raw), "--output", str(output),
+        "--mode", "encode"], capture_output=True, text=True, timeout=15)
+    assert result.returncode == 2 and "grammar too large" in result.stderr
+    assert not output.exists()
