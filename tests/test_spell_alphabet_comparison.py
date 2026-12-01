@@ -9,7 +9,7 @@ import zlib
 
 import pytest
 
-from scripts.compare_spell_alphabets import _load_profile, compare_bytes, compare_sequence, samples
+from scripts.compare_spell_alphabets import _load_codec, compare_bytes, compare_sequence, samples
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "compare_spell_alphabets.py"
@@ -39,7 +39,7 @@ def test_samples_are_deterministic_and_synthetic():
 
 def test_codepoints_are_not_utf8_bytes_and_deflate_is_explicit():
     metrics = compare_bytes(b"ACGT" * 250, alphabet="漢😀", codec=DummyCodec)
-    assert [m["method"] for m in metrics] == ["base64url", "base64url-deflate", "spa1", "spa1-deflate"]
+    assert [m["method"] for m in metrics] == ["base64url", "base64url-deflate", "cccc-spell", "cccc-spell-deflate"]
     baseline, zipped, spa, spa_zip = metrics
     assert baseline["display_codepoints"] == baseline["utf8_bytes"]
     assert spa["utf8_bytes"] > spa["display_codepoints"]
@@ -67,30 +67,27 @@ def test_invalid_roundtrip_fails_not_a_false_measurement():
         compare_bytes(b"x" * 8193, alphabet="漢😀", codec=DummyCodec)
 
 
-def test_profile_sha_and_schema_are_checked(tmp_path):
-    text = "漢😀🐉"
-    path = tmp_path / "profile.json"
-    profile = {"schema": "spell-alphabet-profile/1", "id": "test.1", "alphabet": text,
-               "alphabet_sha256": hashlib.sha256(text.encode()).hexdigest()}
-    path.write_text(json.dumps(profile), encoding="utf-8")
-    loaded, alphabet = _load_profile(path, DummyCodec)
-    assert loaded == profile and alphabet == text
-    path.write_text(json.dumps({**profile, "alphabet_sha256": "0" * 64}), encoding="utf-8")
-    with pytest.raises(ValueError, match="SHA256"):
-        _load_profile(path, DummyCodec)
-    path.write_text(json.dumps({**profile, "schema": "unknown"}), encoding="utf-8")
-    with pytest.raises(ValueError, match="spell-alphabet-profile"):
-        _load_profile(path, DummyCodec)
+def test_loads_only_explicit_cccc_module(tmp_path):
+    repo = tmp_path / "CCC"
+    repo.mkdir()
+    (repo / "cacherecycle.py").write_text(
+        'def spell(data, alphabet, *, wrap=True): return "漢" + data.hex()\n'
+        'def unspell(text, alphabet): return bytes.fromhex(text[1:])\n'
+        'def spell_alphabet(kinds): return "漢字"\n',
+        encoding="utf-8",
+    )
+    module, codec = _load_codec(repo)
+    assert module.spell_alphabet(64) == "漢字"
+    assert codec.alphabet_decode(codec.alphabet_encode(b"ACGT", "漢字"), "漢字") == b"ACGT"
 
 
-def test_cli_rejects_implicit_or_unavailable_pswb_checkout(tmp_path):
+def test_cli_rejects_implicit_or_unavailable_cccc_checkout(tmp_path):
     proc = subprocess.run(
-        [sys.executable, "-S", str(SCRIPT), "--pswb-root", str(tmp_path),
-         "--profile", str(tmp_path / "none.json")],
+        [sys.executable, "-S", str(SCRIPT), "--cccc-root", str(tmp_path)],
         capture_output=True, text=True, cwd=ROOT, timeout=15,
     )
     assert proc.returncode == 2
-    assert "alphabet_codec.py" in proc.stderr
+    assert "cacherecycle.py" in proc.stderr
 
 
 def test_optional_ssis_packer_explicitly_reduces_sequence_bytes():
@@ -108,7 +105,7 @@ def test_optional_ssis_packer_explicitly_reduces_sequence_bytes():
     raw = b"ACGT" * 256
     metrics = compare_sequence(raw, kind="dna", alphabet="漢😀", codec=DummyCodec,
                                packer=MockSQS1)
-    assert [m["method"] for m in metrics] == ["sqs1-base64url", "sqs1-spa1"]
+    assert [m["method"] for m in metrics] == ["sqs1-base64url", "sqs1-cccc-spell"]
     assert all(m["source_bytes"] == len(raw) for m in metrics)
     assert all(m["encoded_payload_bytes"] < len(raw) for m in metrics)
 
