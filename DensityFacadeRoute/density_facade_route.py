@@ -53,14 +53,6 @@ _LAYER_ALIASES: dict[str, str] = {
     "densityfacaderoute": "D",
     "morpho": "E",
     "morpho_grammar_minimal": "E",
-    # former names (旧名) kept as input aliases for backward compatibility
-    "zipilogue": "A",
-    "tessera": "B",
-    "tessera_talk": "B",
-    "shorthand_edge": "C",
-    "density_zip": "D",
-    "densityzip": "D",
-    "morpho_zip": "E",
     "identity": "identity",
     "skip": "identity",
     # Final token pass (B-owned; not a new layer letter).
