@@ -13,7 +13,7 @@ from MorphoGrammarMinimal import morpho_grammar_minimal as M
 from MorphoGrammarMinimal import morpho_grammar_minimal as mz
 from MorphoGrammarMinimal.morpho_grammar_minimal import pack_tokens
 from pathlib import Path
-from tests._helpers import load
+from importlib import import_module as load
 import ast
 import importlib.util
 import re
@@ -156,7 +156,7 @@ def test_non_numeric_alternative_keeps_shortening(text,expected):
 """MorphoGrammarMinimal: or/oder/ou between two numbers must not turn into a fraction-like "3 / 4"."""
 
 
-mz_morpho_or_between_numbers = load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+mz_morpho_or_between_numbers = load("MorphoGrammarMinimal.morpho_grammar_minimal")
 
 
 @pytest.mark.parametrize(

@@ -13,7 +13,7 @@ from RulePeerCodec.rulebook import _bounded
 from RulePeerCodec.rulebook import _extract_phrases
 from pathlib import Path
 from rulebook import RuleBook
-from tests._helpers import load as _load
+from importlib import import_module as _load
 import json
 import sys
 
@@ -26,7 +26,7 @@ import pytest
 
 
 def test_rulebook_grows_after_repeated_phrases(tmp_path):
-    rb = _load("rule_peer_codec_rulebook", "RulePeerCodec/rulebook.py")
+    rb = _load("RulePeerCodec.rulebook")
     book = rb.RuleBook.load(tmp_path / "book.json", threshold=3)
     phrase = "ready and waiting"
     for _ in range(2):
@@ -41,7 +41,7 @@ def test_rulebook_grows_after_repeated_phrases(tmp_path):
 
 
 def test_rulebook_encode_decode_roundtrip(tmp_path):
-    rb = _load("rule_peer_codec_rulebook", "RulePeerCodec/rulebook.py")
+    rb = _load("RulePeerCodec.rulebook")
     book = rb.RuleBook.load(tmp_path / "book.json")
     book.declare("status update complete", "r1")
     book.save()
@@ -53,7 +53,7 @@ def test_rulebook_encode_decode_roundtrip(tmp_path):
 
 
 def test_rulebook_declare_formats():
-    rb = _load("rule_peer_codec_rulebook", "RulePeerCodec/rulebook.py")
+    rb = _load("RulePeerCodec.rulebook")
     book = rb.RuleBook()
     assert book.ingest_line("rule: hello world => hw") is not None
     assert book._find_by_short("hw") is not None
@@ -63,7 +63,7 @@ def test_rulebook_declare_formats():
 
 
 def test_rule_sim_shortens_after_threshold(tmp_path, capsys):
-    z = _load("rule_peer_codec", "RulePeerCodec/rule_peer_codec.py")
+    z = _load("RulePeerCodec.rule_peer_codec")
     state = tmp_path / "sim.json"
     corpus = tmp_path / "corpus.txt"
     line = "agents stay ready and waiting forever"
@@ -96,8 +96,8 @@ def test_rule_sim_shortens_after_threshold(tmp_path, capsys):
 
 
 def test_rule_encode_with_optional_key(tmp_path, capsys):
-    z = _load("rule_peer_codec", "RulePeerCodec/rule_peer_codec.py")
-    rb = _load("rule_peer_codec_rulebook", "RulePeerCodec/rulebook.py")
+    z = _load("RulePeerCodec.rule_peer_codec")
+    rb = _load("RulePeerCodec.rulebook")
     state = tmp_path / "book.json"
     book = rb.RuleBook.load(state)
     book.declare("ping pong", "r1")
@@ -143,7 +143,7 @@ def test_rule_encode_with_optional_key(tmp_path, capsys):
 
 def test_crypto_roundtrip_still_works():
     """Do not regress classic RulePeerCodec envelope."""
-    z = _load("rule_peer_codec", "RulePeerCodec/rule_peer_codec.py")
+    z = _load("RulePeerCodec.rule_peer_codec")
     env = z.encode(b"hello bots", key="k")
     assert z.decode(env, key="k") == b"hello bots"
 

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from tests._helpers import load as _load
+from importlib import import_module as _load
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = json.loads((ROOT / "MorphoGrammarMinimal/fixtures/informal_candidates.json").read_text(encoding="utf-8"))
@@ -36,7 +36,7 @@ def _template(entry) -> str:
 
 
 def test_measurements_match_official_estimator():
-    tt = _load("sentence_calibrated_mosaic", "SentenceCalibratedMosaic/sentence_calibrated_mosaic.py")
+    tt = _load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
     for e in DATA["entries"]:
         tpl = _template(e)
         for c in e["candidates"]:
@@ -95,7 +95,7 @@ def test_ai_readability_is_unmeasured():
 
 
 def test_winner_matches_engine_and_legacy_aliases():
-    m = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     e = _entry("because")
     assert e["winner"] in m.CONJ_CANONICAL
     out = m.compress("We left because it rained.", unique=False, etymon=False)
@@ -106,7 +106,7 @@ def test_winner_matches_engine_and_legacy_aliases():
 
 def test_scored_winners_match_current_emit_without_changing_it():
     """採点の勝者は現行 emit と一致すること（この PR は emit を変えない）。"""
-    m = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     sentences = {
         "because": "We left because it rained.",
         "for": "This is for lunch.",
@@ -133,7 +133,7 @@ def test_scored_winners_match_current_emit_without_changing_it():
 
 
 def test_ledger_because_row_points_at_winner():
-    m = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     led = json.loads((ROOT / "ShorthandSessionEdge/ledger/conventions.json").read_text(encoding="utf-8"))
     row = next(c for c in led["conventions"] if c["id"] == "e-conj-because")
     assert row["to"] == _entry("because")["winner"]

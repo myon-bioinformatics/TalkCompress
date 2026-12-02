@@ -14,7 +14,8 @@ from pathlib import Path
 
 import pytest
 
-from tests._helpers import load, ns
+from importlib import import_module as load
+from tests._helpers import ns
 
 ROOT = Path(__file__).resolve().parents[1]
 CORPUS = ROOT / "tests" / "fixtures" / "pd_corpus"
@@ -61,7 +62,7 @@ def mid_n(pytestconfig) -> int:
 
 
 def _estimate_tokens(text: str) -> int:
-    t = load("sentence_calibrated_mosaic", "SentenceCalibratedMosaic/sentence_calibrated_mosaic.py")
+    t = load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
     return int(t.estimate_tokens(text))
 
 
@@ -300,17 +301,17 @@ def translated_texts() -> list[dict]:
 
 
 def _run_layers(text: str, layers: list[str]) -> str:
-    dz = load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
+    dz = load("DensityFacadeRoute.density_facade_route")
     return dz.run_pipeline(layers, text, ns())
 
 
 def _run_c(text: str) -> str:
-    se = load("shorthand_session_edge", "ShorthandSessionEdge/shorthand_session_edge.py")
+    se = load("ShorthandSessionEdge.shorthand_session_edge")
     return se.compress(text)
 
 
 def _run_e(text: str) -> str:
-    mz = load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    mz = load("MorphoGrammarMinimal.morpho_grammar_minimal")
     return mz.compress(text)
 
 

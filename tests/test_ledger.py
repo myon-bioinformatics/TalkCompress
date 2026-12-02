@@ -11,7 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 from shared import ledger as G
 from shared import lex_policy as L
-from tests._helpers import load as _load
+from importlib import import_module as _load
 import json
 import re
 import sys
@@ -85,7 +85,7 @@ def test_ledger_lex_under_below_and_凹凸():
 
 
 def test_shorthand_applies_ledger_under_and_凹凸():
-    s = _load("shorthand_session_edge", "ShorthandSessionEdge/shorthand_session_edge.py")
+    s = _load("ShorthandSessionEdge.shorthand_session_edge")
     out = s.compress("put it under the table")
     assert "下" in out
     assert "under" not in out.lower()
@@ -108,7 +108,7 @@ def test_shorthand_applies_ledger_under_and_凹凸():
 
 def test_morpho_does_not_apply_ledger_under():
     """E alone should leave under/凹凸 alone (C owns ledger lex)."""
-    m = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     out = m.compress("put it under the table", unique=False, etymon=False, counters=False)
     assert "under" in out.lower()
     assert "下" not in out
@@ -157,7 +157,7 @@ def test_ambiguity_gate_moreover_also():
 
 
 def test_shorthand_prefer_precision_flag():
-    s = _load("shorthand_session_edge", "ShorthandSessionEdge/shorthand_session_edge.py")
+    s = _load("ShorthandSessionEdge.shorthand_session_edge")
     short = s.compress("moreover we continue")
     assert "also" in short.lower()
     long = s.compress("moreover we continue", prefer_precision=True)
@@ -833,7 +833,7 @@ def test_emoji_family_synced():
     assert INFO_GLYPH not in apply_ledger_lex("インフォメーション")
     assert INFO_GLYPH not in apply_ledger_lex("información")
 
-    s = _load("shorthand_session_edge", "ShorthandSessionEdge/shorthand_session_edge.py")
+    s = _load("ShorthandSessionEdge.shorthand_session_edge")
     assert "♡" not in s.compress("heart")
     assert "🔥" not in s.compress("ファイア")
     assert "🔥" not in s.compress("fire")
@@ -963,7 +963,7 @@ def test_ever_family_no_matter_to_ever():
     bare = apply_ledger_lex("However, we disagree.")
     assert bare.startswith("However")
 
-    s = _load("shorthand_session_edge", "ShorthandSessionEdge/shorthand_session_edge.py")
+    s = _load("ShorthandSessionEdge.shorthand_session_edge")
     out = s.compress("No matter how hard it is, I will go.")
     assert "however" in out.lower()
     assert "no matter how" not in out.lower()
@@ -974,9 +974,9 @@ def test_ever_family_staged_before_final_zh_de_keeps_asap():
     """C then B-final-zh-de: -ever applies; ASAP stays preferred over 尽快."""
     from tests._helpers import ns
 
-    s = _load("shorthand_session_edge", "ShorthandSessionEdge/shorthand_session_edge.py")
-    t = _load("sentence_calibrated_mosaic", "SentenceCalibratedMosaic/sentence_calibrated_mosaic.py")
-    d = _load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
+    s = _load("ShorthandSessionEdge.shorthand_session_edge")
+    t = _load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
+    d = _load("DensityFacadeRoute.density_facade_route")
 
     src = (
         "No matter how hard it is, I will go to the train station "
@@ -1010,8 +1010,8 @@ def test_ever_family_staged_before_final_zh_de_keeps_asap():
 
 def test_however_hard_not_tho_after_ce():
     """Concessive/degree however (from no matter how or bare) must not become tho via E."""
-    c = _load("shorthand_session_edge", "ShorthandSessionEdge/shorthand_session_edge.py")
-    e = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    c = _load("ShorthandSessionEdge.shorthand_session_edge")
+    e = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     # C: no matter how → however
     after_c = c.compress("No matter how hard it is, I will go.")
     assert "however hard" in after_c.lower()
@@ -1128,7 +1128,7 @@ def test_eng_dev_qed_abbrev_tranche():
     assert apply_ledger_lex("iff") == "iff"  # bare iff ties (1→1): not a form
 
     # DEFAULT_MAP / Session compress
-    s = _load("shorthand_session_edge", "ShorthandSessionEdge/shorthand_session_edge.py")
+    s = _load("ShorthandSessionEdge.shorthand_session_edge")
     assert "LGTM" in s.compress("looks good to me")
     assert "PoC" in s.compress("proof of concept")
     assert "QED" in s.compress("quod erat demonstrandum")
@@ -1442,7 +1442,7 @@ def test_light_review_kiss_nan_e2e_aka():
     assert aka["metrics"]["token"]["delta"] < 0
     assert apply_ledger_lex("also known as Bob") == "aka Bob"
 
-    s = _load("shorthand_session_edge", "ShorthandSessionEdge/shorthand_session_edge.py")
+    s = _load("ShorthandSessionEdge.shorthand_session_edge")
     assert "keep it simple" not in s.DEFAULT_MAP
     assert "not a number" not in s.DEFAULT_MAP
     assert "end to end" not in s.DEFAULT_MAP

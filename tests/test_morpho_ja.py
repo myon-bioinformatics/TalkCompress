@@ -6,7 +6,7 @@
 """
 
 from shared import lex_policy as L
-from tests._helpers import load
+from importlib import import_module as load
 
 import pytest
 
@@ -16,7 +16,7 @@ import pytest
 """MorphoGrammarMinimal の既存の日本語崩れ（それから→esoから / してから→しら / えーと削除後の「。、」）。"""
 
 
-m = load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+m = load("MorphoGrammarMinimal.morpho_grammar_minimal")
 
 
 def c(s: str) -> str:

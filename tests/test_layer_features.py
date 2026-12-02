@@ -9,7 +9,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from tests._helpers import load as _load
+from importlib import import_module as _load
 import importlib
 import json
 import os
@@ -29,8 +29,8 @@ Cross-layer pipeline/compare → tests/integration/.
 
 def test_layer_ownership_matrix_classic_example():
     """Canonical C vs E alone: I'll/spelled/ℹ️ on C; E keeps long unique + articles."""
-    m = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
-    s = _load("shorthand_session_edge", "ShorthandSessionEdge/shorthand_session_edge.py")
+    m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
+    s = _load("ShorthandSessionEdge.shorthand_session_edge")
     classic = "um 私は will find out the information about three animals"
 
     from shared.lex_policy import INFO_GLYPH
@@ -58,7 +58,7 @@ def test_layer_ownership_matrix_classic_example():
 
 
 def test_shorthand_lexicon_load(tmp_path):
-    s = _load("shorthand_session_edge", "ShorthandSessionEdge/shorthand_session_edge.py")
+    s = _load("ShorthandSessionEdge.shorthand_session_edge")
     lex = tmp_path / "lex.json"
     lex.write_text(json.dumps({"continuous delivery": "CDel", "hello world": "hw"}), encoding="utf-8")
     sess = s.Session()
@@ -71,7 +71,7 @@ def test_shorthand_lexicon_load(tmp_path):
 
 
 def test_mosaic_rle_roundtrip():
-    t = _load("sentence_calibrated_mosaic", "SentenceCalibratedMosaic/sentence_calibrated_mosaic.py")
+    t = _load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
     src = "Hello there. World is fine. こんにちは。また今度。"
     mosaic = t.compress(src, rle=True)
     # Two EN sentences should share one lang tag at start of run
@@ -86,7 +86,7 @@ def test_mosaic_rle_roundtrip():
 
 
 def test_mosaic_rle_and_full_both_expand():
-    t = _load("sentence_calibrated_mosaic", "SentenceCalibratedMosaic/sentence_calibrated_mosaic.py")
+    t = _load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
     full = "en:Hello.|en:World.|ja:こんにちは。"
     rle = "en:Hello.|World.|ja:こんにちは。"
     assert "Hello" in t.expand(full)
@@ -95,14 +95,14 @@ def test_mosaic_rle_and_full_both_expand():
 
 
 def test_mosaic_stats():
-    t = _load("sentence_calibrated_mosaic", "SentenceCalibratedMosaic/sentence_calibrated_mosaic.py")
+    t = _load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
     st = t.stats("Hello. こんにちは。")
     assert st["sentences"] >= 2
     assert "en" in st["langs"] or "ja" in st["langs"]
 
 
 def test_mosaic_no_rle_still_works():
-    t = _load("sentence_calibrated_mosaic", "SentenceCalibratedMosaic/sentence_calibrated_mosaic.py")
+    t = _load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
     src = "Hello. World."
     mosaic = t.compress(src, rle=False)
     assert mosaic.count("en:") == 2
@@ -112,7 +112,7 @@ def test_mosaic_no_rle_still_works():
 
 
 def test_morpho_counters():
-    m = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     assert "3匹" in m.compress("I see 3 animals here")
     assert "2人" in m.compress("there are 2 people waiting")
     assert "5個" in m.compress("pack 5 pieces carefully")
@@ -120,7 +120,7 @@ def test_morpho_counters():
 
 
 def test_morpho_hex_nums():
-    m = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     out = m.compress("value is 255 here", hex_nums=True, counters=False)
     assert "0xff" in out
     bare = m.compress("value is 255 here", hex_nums=True, hex_prefix=False, counters=False)
@@ -131,7 +131,7 @@ def test_morpho_hex_nums():
 
 
 def test_morpho_pronoun_inventory():
-    m = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     # Case-split + indep. poss in core; deixis separate inventory.
     assert "I" in m.PRONOUN_CANONICAL and "U" in m.PRONOUN_CANONICAL
     assert "mine" in m.PRONOUN_CANONICAL and "ours" in m.PRONOUN_CANONICAL
@@ -195,7 +195,7 @@ def test_morpho_pronoun_inventory():
 
 
 def test_morpho_pronoun_bits():
-    m = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     # Case-split + indep. poss → N=26 → 5 bits
     assert len(m.PRONOUN_CANONICAL) >= 24
     assert "mine" in m.PRONOUN_CANONICAL
@@ -226,7 +226,7 @@ def test_morpho_pronoun_bits():
 
 
 def test_morpho_deixis_inventory():
-    m = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     assert "deixis" in m.list_closed_inventories()
     assert len(m.DEIXIS_CANONICAL) == 5
     assert m.deixis_inventory_bits() == 3
@@ -272,7 +272,7 @@ def test_lex_policy_expansions_smoke():
 
 
 def test_rule_peer_codec_aad_mac_separation():
-    z = _load("rule_peer_codec", "RulePeerCodec/rule_peer_codec.py")
+    z = _load("RulePeerCodec.rule_peer_codec")
     key = "shared"
     raw = b"same plaintext"
     env = z.encode(raw, key=key, aad="channel-alpha")
@@ -294,14 +294,14 @@ def test_rule_peer_codec_aad_mac_separation():
 
 
 def test_rule_peer_codec_empty_aad_roundtrip():
-    z = _load("rule_peer_codec", "RulePeerCodec/rule_peer_codec.py")
+    z = _load("RulePeerCodec.rule_peer_codec")
     env = z.encode(b"hello", key="k", aad="")
     assert z.decode(env, key="k") == b"hello"
     assert z.decode(env, key="k", aad=None) == b"hello"
 
 
 def test_rule_peer_codec_file_cli(tmp_path):
-    z = _load("rule_peer_codec", "RulePeerCodec/rule_peer_codec.py")
+    z = _load("RulePeerCodec.rule_peer_codec")
     src = tmp_path / "plain.bin"
     out = tmp_path / "env.txt"
     back = tmp_path / "back.bin"
@@ -318,7 +318,7 @@ def test_rule_peer_codec_file_cli(tmp_path):
 
 
 def test_morpho_strips_unquoted_articles_keeps_quoted():
-    m = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     out = m.compress('see the cat and "the" dog', unique=False, etymon=False, counters=False)
     assert "the cat" not in out.lower()
     assert "the" in out  # from quoted "the"
@@ -332,7 +332,7 @@ def test_morpho_digit_counters_without_spelled_default():
 
     Digit→counter (3 animals→3匹) lives in test_morpho_counters.
     """
-    m = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     assert "three" in m.compress("I see three animals here").lower()
     assert "3匹" not in m.compress("I see three animals here")
     assert "3匹" in m.compress("I see three animals here", spelled_nums=True)
@@ -345,7 +345,7 @@ def test_morpho_digit_counters_without_spelled_default():
 
 
 def test_morpho_does_not_contract_ill_by_default():
-    m = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     out = m.compress("I will go now", unique=False, etymon=False, counters=False)
     assert "I'll" not in out
     assert "I will" in out
@@ -353,7 +353,7 @@ def test_morpho_does_not_contract_ill_by_default():
 
 def test_shorthand_ill_and_spelled_numbers():
     """Focused C I'll + spelled→digit (full classic matrix → ownership test above)."""
-    s = _load("shorthand_session_edge", "ShorthandSessionEdge/shorthand_session_edge.py")
+    s = _load("ShorthandSessionEdge.shorthand_session_edge")
     out = s.compress("I will go now")
     assert "I'll" in out
     assert "I will" not in out
@@ -366,8 +366,8 @@ def test_morpho_information_to_info_glyph():
     """information→ℹ️ is C family=emoji; E etymon no longer rewrites it."""
     from shared.lex_policy import INFO_GLYPH, apply_etymon_align
 
-    m = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
-    s = _load("shorthand_session_edge", "ShorthandSessionEdge/shorthand_session_edge.py")
+    m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
+    s = _load("ShorthandSessionEdge.shorthand_session_edge")
     assert apply_etymon_align("information") == "information"
     assert INFO_GLYPH not in m.compress("send the information please")
     assert INFO_GLYPH not in s.compress("send the information please")
@@ -378,7 +378,7 @@ def test_morpho_information_to_info_glyph():
 
 
 def test_morpho_closed_inventory_bits_table():
-    m = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     assert set(m.list_closed_inventories()) >= {
         "pronoun",
         "article",
@@ -405,7 +405,7 @@ def test_morpho_closed_inventory_bits_table():
 
 
 def test_morpho_article_inventory():
-    m = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     assert m.ARTICLE_CANONICAL == ("∅",)
     assert m.canonicalize_closed("article", "the") == "∅"
     assert m.canonicalize_closed("article", "an") == "∅"
@@ -419,7 +419,7 @@ def test_morpho_article_inventory():
 
 
 def test_morpho_conjunction_inventory():
-    m = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     assert m.CONJ_CANONICAL == ("&", "/", "cuz", "therefore")  # ∴ token loser
     out = m.compress("cats and dogs or birds because rain therefore fly", unique=False, etymon=False)
     assert "&" in out and "/" in out and "cuz" in out and "bc" not in out.split() and "therefore" in out  # ∴ removed
@@ -435,7 +435,7 @@ def test_morpho_conjunction_inventory():
 
 
 def test_morpho_adverb_inventory():
-    m = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     assert m.ADVERB_CANONICAL == ("tho", "~", "especially")  # esp. token loser
     out = m.compress(
         "However, approximately very particularly ready",
@@ -459,7 +459,7 @@ def test_morpho_adverb_inventory():
 
 
 def test_morpho_auxiliary_inventory():
-    m = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     assert m.AUX_CANONICAL == ("can", "will", "must", "may")
     out = m.compress(
         "I could go and I would stay and I should rest and I might leave",
@@ -482,7 +482,7 @@ def test_morpho_auxiliary_inventory():
 
 
 def test_morpho_preposition_inventory():
-    m = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     assert m.PREP_CANONICAL == ("with", "for", "←", "@")  # w/, 4 token losers
     out = m.compress(
         "go for lunch from home with friends at noon without fear",
@@ -509,7 +509,7 @@ def test_morpho_preposition_inventory():
 
 
 def test_morpho_prep2_inventory():
-    m = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     assert m.PREP2_CANONICAL == ("of", "无", "内", "前", "after")  # de, 後 token losers
     assert m.prep2_inventory_bits() == 3  # N=5
     out = m.compress(
@@ -538,7 +538,7 @@ def test_morpho_prep2_inventory():
 
 def test_morpho_prep_compounds_and_legal_shorts():
     """Finite prep compounds + legal shorts (not prep2 N-inflation)."""
-    m = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     kw = dict(unique=False, etymon=False, counters=False)
     assert "通" in m.compress("throughout the year", **kw)
     assert "throughout" not in m.compress("throughout the year", **kw).lower()
@@ -571,7 +571,7 @@ def test_morpho_prep_compounds_and_legal_shorts():
 
 def test_morpho_prep_like_finite_set():
     """High-freq prep / prep-like adv finite shorts (not closed-N inflation)."""
-    m = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     kw = dict(unique=False, etymon=False, counters=False)
     assert m.compress("across the river", **kw).startswith("across")
     assert "along" in m.compress("along the road", **kw)
@@ -916,7 +916,7 @@ def test_morpho_prep_like_finite_set():
 
 def test_morpho_relative_pronouns():
     """関係代名詞: which→that / whom→who / long Romance|DE→que; gates hold."""
-    m = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     kw = dict(unique=False, etymon=False, counters=False)
     # EN which→that (restrictive + non-restrictive)
     assert "that" in m.compress("the book which is red", **kw)
@@ -947,7 +947,7 @@ def test_morpho_relative_pronouns():
 
 def test_morpho_objective_gap_fill_closed_thin():
     """Objective gap-fill: det/quant, conj purpose, reciprocal, hedges, colloquial aux."""
-    m = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     kw = dict(unique=False, etymon=False, counters=False)
     # determiners / quantifiers
     assert "∀" not in m.compress("every item counts", **kw)  # token-loser symbol removed
@@ -1001,7 +1001,7 @@ def test_morpho_objective_gap_fill_closed_thin():
 
 def test_morpho_aux_negation_and_affirmation():
     """Aux neg → !slot; affirmation keeps bare can/will/must/may; I'll stays C."""
-    m = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     out = m.compress(
         "I cannot go and I can't stay and I won't leave and I shouldn't rest "
         "and I mustn't shout and I may not enter and I might not wait",
@@ -1036,7 +1036,7 @@ def test_morpho_aux_negation_and_affirmation():
 
 def test_morpho_adverb_polarity():
     """not/never share polarity markers with aux; always→□ (∀=whatever)."""
-    m = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     out = m.compress("not ready and never late", unique=False, etymon=False, counters=False)
     # never→¬ removed (token loser); sentence-initial not kept
     assert "never" in out and "¬" not in out
@@ -1050,7 +1050,7 @@ def test_morpho_adverb_polarity():
 
 def test_morpho_particle_inventory():
     """JA particles → ∅/→/∈/〜 core (2bit); ext +|&|←; C ledger untouched."""
-    m = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     assert m.PARTICLE_CANONICAL == ("∅", "to", "in", "until")  # →/∈/〜 token losers
     assert m.particle_inventory_bits() == 2
     assert m.canonicalize_closed("particle", "に") == "to"
@@ -1080,7 +1080,7 @@ def test_morpho_particle_inventory():
 
 
 def test_morpho_density_closed_summary():
-    m = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     before = "I could go for lunch with you however very soon"
     after = m.compress(before, unique=False, etymon=False, counters=False)
     d = m.density(before, after)
@@ -1096,7 +1096,7 @@ def test_morpho_density_closed_summary():
 
 def test_morpho_compare_inventory():
     """Language-agnostic ≥/≤; JA/ZH/EN/ES/FR/DE; bare under/below untouched (C)."""
-    m = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     assert m.COMPARE_CANONICAL == ("≥", "≤")
     assert m.compare_inventory_bits() == 1
     ja = m.compress("18歳以上 かつ 60歳以下", unique=False, etymon=False, counters=False)
@@ -1134,7 +1134,7 @@ def test_morpho_compare_inventory():
 
 def test_morpho_from_arrow_and_ml_aliases():
     """from/から → ← canonical; fr alias; ES/FR/DE prep+subject fold when bits match."""
-    m = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     assert m.PREP_CANONICAL == ("with", "for", "←", "@")  # w/, 4 token losers
     assert m.PARTICLE_EXTENDED[-1] == "←"
     en = m.compress("from home", unique=False, etymon=False, counters=False)
@@ -1166,8 +1166,8 @@ def test_morpho_from_arrow_and_ml_aliases():
 
 def test_complementizer_that_deletion():
     import sys
-    from tests._helpers import load
-    m = load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    from importlib import import_module as load
+    m = load("MorphoGrammarMinimal.morpho_grammar_minimal")
     assert m.compress("I think that he is going") == "I think he is going"
     assert m.compress("She said that we will go") == "She said we will go"
     assert m.compress("I know that she left") == "I know she left"
@@ -1182,8 +1182,8 @@ def test_complementizer_that_deletion():
 
 
 def test_demonstrative_that_those_to_the():
-    from tests._helpers import load
-    m = load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    from importlib import import_module as load
+    m = load("MorphoGrammarMinimal.morpho_grammar_minimal")
     # determiner + noun → the
     assert m.compress("I like that book") == "I like the book"
     assert m.compress("I read those books") == "I read the books"
@@ -1209,7 +1209,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_morpho_expand_smoke():
-    m = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     compressed = m.compress("I see 3 animals and 2 people")
     assert "3匹" in compressed
     expanded = m.expand(compressed)
@@ -1226,7 +1226,7 @@ def test_morpho_expand_smoke():
 
 
 def test_morpho_expand_cli(capsys):
-    m = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     rc = m.main(["--mode", "expand", "--text", "3匹 and 2人"])
     assert rc == 0
     out = capsys.readouterr().out
@@ -1235,7 +1235,7 @@ def test_morpho_expand_cli(capsys):
 
 
 def test_shorthand_export_lexicon(tmp_path):
-    s = _load("shorthand_session_edge", "ShorthandSessionEdge/shorthand_session_edge.py")
+    s = _load("ShorthandSessionEdge.shorthand_session_edge")
     sess = s.Session()
     sess.declare("special widget", "SW")
     data = sess.export_lexicon()
@@ -1249,7 +1249,7 @@ def test_shorthand_export_lexicon(tmp_path):
 
 
 def test_shorthand_suggest_hereafter():
-    s = _load("shorthand_session_edge", "ShorthandSessionEdge/shorthand_session_edge.py")
+    s = _load("ShorthandSessionEdge.shorthand_session_edge")
     text = (
         "the continuous integration pipeline failed. "
         "fix continuous integration again. "
@@ -1262,7 +1262,7 @@ def test_shorthand_suggest_hereafter():
 
 
 def test_zip_frames_roundtrip():
-    z = _load("rule_peer_codec", "RulePeerCodec/rule_peer_codec.py")
+    z = _load("RulePeerCodec.rule_peer_codec")
     payloads = [b"msg one", b"msg two", b"msg three"]
     blob = z.encode_frames(payloads, key="frame-key", aad="batch")
     assert blob.count(b"\n") == 2
@@ -1271,7 +1271,7 @@ def test_zip_frames_roundtrip():
 
 
 def test_rule_peer_codec_key_requires_flag():
-    z = _load("rule_peer_codec", "RulePeerCodec/rule_peer_codec.py")
+    z = _load("RulePeerCodec.rule_peer_codec")
     ns = z.argparse.Namespace(key=None, key_file=None)
     # No environment-variable fallback: only --key / --key-file supply a key.
     import pytest
@@ -1307,7 +1307,7 @@ def test_lex_policy_load_dump(tmp_path):
 
 
 def test_mosaic_new_lang_cues():
-    t = _load("sentence_calibrated_mosaic", "SentenceCalibratedMosaic/sentence_calibrated_mosaic.py")
+    t = _load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
     assert "it" in t._CUES and "nl" in t._CUES and "id" in t._CUES and "sv" in t._CUES
     # Italian-ish
     assert t.detect_lang("Il gatto non è con la ragazza.") in ("it", "en", "es", "pt", "fr")
@@ -1317,7 +1317,7 @@ def test_mosaic_new_lang_cues():
 
 
 def test_mosaic_preserve_newlines():
-    t = _load("sentence_calibrated_mosaic", "SentenceCalibratedMosaic/sentence_calibrated_mosaic.py")
+    t = _load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
     src = "Hello there.\n\nこんにちは。"
     mosaic = t.compress(src, preserve_newlines=True)
     assert "¶" in mosaic
@@ -1339,7 +1339,7 @@ Window/profile/quality via DensityFacadeRoute → tests/integration/.
 
 
 def test_protect_keep_spans():
-    m = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     text = "um [[keep:thank you for your information]] please"
     out = m.compress(text, aggressive_fillers=True)
     assert "thank you for your information" in out
@@ -1348,7 +1348,7 @@ def test_protect_keep_spans():
 
 
 def test_protect_regex():
-    m = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     text = "um CODE_BLOCK_XYZ please thank you"
     out = m.compress(text, protect_regexes=[r"CODE_BLOCK_XYZ"])
     assert "CODE_BLOCK_XYZ" in out
@@ -1358,7 +1358,7 @@ def test_protect_regex():
 
 
 def test_pack_dev_loads():
-    s = _load("shorthand_session_edge", "ShorthandSessionEdge/shorthand_session_edge.py")
+    s = _load("ShorthandSessionEdge.shorthand_session_edge")
     m = s.load_pack("dev")
     assert "pull request" in m or "Pull request".lower() in {k.lower() for k in m}
     sess = s.Session()
@@ -1371,7 +1371,7 @@ def test_pack_dev_loads():
 
 
 def test_key_fingerprint_stable():
-    z = _load("rule_peer_codec", "RulePeerCodec/rule_peer_codec.py")
+    z = _load("RulePeerCodec.rule_peer_codec")
     a = z.key_fingerprint("secret-demo")
     b = z.key_fingerprint("secret-demo")
     c = z.key_fingerprint("other")
@@ -1382,14 +1382,14 @@ def test_key_fingerprint_stable():
 
 
 def test_rule_peer_codec_fingerprint_mode(capsys):
-    z = _load("rule_peer_codec", "RulePeerCodec/rule_peer_codec.py")
+    z = _load("RulePeerCodec.rule_peer_codec")
     rc = z.main(["fingerprint", "--key", "secret-demo"])
     assert rc == 0
     assert len(capsys.readouterr().out.strip()) == 16
 
 
 def test_rule_peer_codec_dry_run(capsys):
-    z = _load("rule_peer_codec", "RulePeerCodec/rule_peer_codec.py")
+    z = _load("RulePeerCodec.rule_peer_codec")
     rc = z.main(["encode", "--key", "k", "--dry-run", "--stats", "--text", "hello"])
     assert rc == 0
     captured = capsys.readouterr()
@@ -1441,7 +1441,7 @@ def test_policy_diff_cli(tmp_path, capsys):
 
 
 def test_prefer_ltr_latin_cjk_mix():
-    t = _load("sentence_calibrated_mosaic", "SentenceCalibratedMosaic/sentence_calibrated_mosaic.py")
+    t = _load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
     # Latin + CJK without hiragana
     s = "Hello 世界 code."
     lang_default = t.detect_lang(s, prefer_ltr=False)
@@ -1456,7 +1456,7 @@ def test_prefer_ltr_latin_cjk_mix():
 
 
 def test_script_mix_in_stats():
-    t = _load("sentence_calibrated_mosaic", "SentenceCalibratedMosaic/sentence_calibrated_mosaic.py")
+    t = _load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
     st = t.stats("Hello. 你好。")
     assert "script_mix" in st
     assert st["sentences"] >= 1
@@ -1478,7 +1478,7 @@ if str(ROOT) not in sys.path:
 
 
 def test_rulebook_export_import_merge(tmp_path):
-    rb = _load("rule_peer_codec_rulebook", "RulePeerCodec/rulebook.py")
+    rb = _load("RulePeerCodec.rulebook")
     alice = rb.RuleBook.load(tmp_path / "alice.json", threshold=3)
     alice.declare("status update complete", "r1")
     alice.declare("ready and waiting", "r2")
@@ -1499,13 +1499,13 @@ def test_rulebook_export_import_merge(tmp_path):
 
 
 def test_rulebook_set_threshold_and_cli(tmp_path, capsys):
-    rb = _load("rule_peer_codec_rulebook", "RulePeerCodec/rulebook.py")
+    rb = _load("RulePeerCodec.rulebook")
     book = rb.RuleBook.load(tmp_path / "book.json", threshold=5)
     book.set_threshold(2)
     assert book.threshold == 2
     book.save()
 
-    z = _load("rule_peer_codec", "RulePeerCodec/rule_peer_codec.py")
+    z = _load("RulePeerCodec.rule_peer_codec")
     rc = z.main(
         ["rule-threshold", "--state", str(tmp_path / "book.json"), "--threshold", "4"]
     )
@@ -1516,7 +1516,7 @@ def test_rulebook_set_threshold_and_cli(tmp_path, capsys):
 
 
 def test_rulebook_negotiate_multi_peer(tmp_path):
-    rb = _load("rule_peer_codec_rulebook", "RulePeerCodec/rulebook.py")
+    rb = _load("RulePeerCodec.rulebook")
     hub = rb.RuleBook.load(tmp_path / "hub.json")
     p1 = rb.RuleBook()
     p1.declare("continuous integration pipeline", "ci")
@@ -1533,7 +1533,7 @@ def test_rulebook_negotiate_multi_peer(tmp_path):
     assert hub._find_by_long("end to end test suite")
     assert hub._find_by_long("definition of done")
     # CLI path
-    z = _load("rule_peer_codec", "RulePeerCodec/rule_peer_codec.py")
+    z = _load("RulePeerCodec.rule_peer_codec")
     state = tmp_path / "cli_hub.json"
     rb.RuleBook.load(state).save()
     rc = z.main(
@@ -1556,7 +1556,7 @@ def test_rulebook_negotiate_multi_peer(tmp_path):
 
 
 def test_b_bank_new_entries_shorten():
-    t = _load("sentence_calibrated_mosaic", "SentenceCalibratedMosaic/sentence_calibrated_mosaic.py")
+    t = _load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
     # bust cache after bank edits
     t.load_translation_bank.cache_clear()
     chosen, lang, n = t.pick_shortest_translation("Good night.")
@@ -1568,7 +1568,7 @@ def test_b_bank_new_entries_shorten():
 
 
 def test_b_mosaic_with_translate_min_interaction():
-    t = _load("sentence_calibrated_mosaic", "SentenceCalibratedMosaic/sentence_calibrated_mosaic.py")
+    t = _load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
     t.load_translation_bank.cache_clear()
     text = "Good morning. 今日はとても良い天気ですね. See you later."
     plain = t.compress(text, rle=True, translate_min=False)
@@ -1610,7 +1610,7 @@ def test_c_ledger_spatial_and_conjunctions():
     assert "i.e." not in apply_ledger_lex("that is the plan")
     assert "i.e." not in apply_ledger_lex("a car, that is, a vehicle")  # i.e. token loser
 
-    s = _load("shorthand_session_edge", "ShorthandSessionEdge/shorthand_session_edge.py")
+    s = _load("ShorthandSessionEdge.shorthand_session_edge")
     out = s.compress("check left and right carefully")
     assert "左右" in out
     out2 = s.compress("moreover please advise")
@@ -1619,7 +1619,7 @@ def test_c_ledger_spatial_and_conjunctions():
 
 
 def test_c_chat_pack_and_map_growth():
-    s = _load("shorthand_session_edge", "ShorthandSessionEdge/shorthand_session_edge.py")
+    s = _load("ShorthandSessionEdge.shorthand_session_edge")
     assert "chat" in s.list_packs()
     sess = s.Session()
     sess.load_packs(["chat"])
@@ -1633,7 +1633,7 @@ def test_c_chat_pack_and_map_growth():
 
 
 def test_e_new_counters_and_grammar():
-    m = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     assert "3台" in m.compress("I have 3 cars ready")
     assert "2棟" in m.compress("build 2 buildings here")
     assert "5杯" in m.compress("drink 5 cups tonight")
@@ -1649,7 +1649,7 @@ def test_e_new_counters_and_grammar():
 
 
 def test_e_smart_quoted_articles_kept():
-    m = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     # straight quotes keep inner word
     assert "the" in m.compress('say "the" clearly', unique=False, etymon=False).lower()
     # smart quotes
@@ -1662,7 +1662,7 @@ def test_e_smart_quoted_articles_kept():
 
 
 def test_e_does_not_apply_c_ledger_or_ill_by_default():
-    m = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     out = m.compress("I will go under the table", unique=False, etymon=False, counters=False)
     assert "under" in out.lower()
     assert "I'll" not in out
