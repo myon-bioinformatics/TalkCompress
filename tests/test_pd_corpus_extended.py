@@ -10,7 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from tests._helpers import load, ns
+from importlib import import_module as load
+from tests._helpers import ns
 
 EXT = Path(__file__).resolve().parent / "fixtures" / "pd_corpus" / "extended"
 MANIFEST = json.loads((EXT / "manifest.json").read_text(encoding="utf-8"))
@@ -34,7 +35,7 @@ def test_extended_manifest_pins():
 
 @pytest.mark.parametrize("fname", FILES)
 def test_extended_corpus_zero_crash(fname):
-    dz = load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
+    dz = load("DensityFacadeRoute.density_facade_route")
     args = ns()
     lines = _lines(fname)
     rng = random.Random(fname)

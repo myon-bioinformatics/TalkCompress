@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from tests._helpers import load as _load
+from importlib import import_module as _load
 
 ROOT = Path(__file__).resolve().parents[1]
 FIX = json.loads((ROOT / "tests/fixtures/pd20_examples.json").read_text(encoding="utf-8"))
@@ -20,11 +20,11 @@ PD = ROOT / "tests/fixtures/pd_corpus"
 
 
 def _t():
-    return _load("sentence_calibrated_mosaic", "SentenceCalibratedMosaic/sentence_calibrated_mosaic.py")
+    return _load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
 
 
 def _lp():
-    return _load("lex_policy", "shared/lex_policy.py")
+    return _load("shared.lex_policy")
 
 
 @pytest.mark.parametrize("e", ENTRIES, ids=[e["id"] for e in ENTRIES])

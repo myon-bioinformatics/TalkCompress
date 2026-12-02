@@ -13,7 +13,8 @@ import json, re
 
 import pytest
 
-from tests._helpers import ROOT, load
+from importlib import import_module as load
+from tests._helpers import ROOT
 
 tiktoken = pytest.importorskip("tiktoken")
 _ENC = tiktoken.get_encoding("o200k_base")
@@ -97,7 +98,7 @@ def _english_ref(m, src: str, out: str) -> str | None:
 
 @pytest.fixture(scope="module")
 def m():
-    return load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    return load("MorphoGrammarMinimal.morpho_grammar_minimal")
 
 
 def _alternatives(pattern: str) -> list[str]:

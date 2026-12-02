@@ -166,9 +166,9 @@ def heldout(src: str) -> bool:
 
 
 def _est_mod():
-    from tests._helpers import load
+    from importlib import import_module as load
 
-    return load("token_cost_heuristic", "TokenCostHeuristic/token_cost_heuristic.py")
+    return load("TokenCostHeuristic.token_cost_heuristic")
 
 
 def _words(wl: Path) -> list[str]:

@@ -3,7 +3,8 @@ import re
 
 import pytest
 
-from tests._helpers import load, ns
+from importlib import import_module as load
+from tests._helpers import ns
 
 tiktoken = pytest.importorskip("tiktoken")
 ENC = tiktoken.get_encoding("o200k_base")
@@ -19,8 +20,8 @@ def wins(new: str, old: str) -> bool:
     return nt < ot or (nt == ot and nb < ob)
 
 
-m = load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
-dz = load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
+m = load("MorphoGrammarMinimal.morpho_grammar_minimal")
+dz = load("DensityFacadeRoute.density_facade_route")
 
 
 def _literal(pat: re.Pattern[str]) -> str:

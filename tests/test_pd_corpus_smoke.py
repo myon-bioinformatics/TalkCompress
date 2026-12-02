@@ -13,7 +13,8 @@ from pathlib import Path
 
 import pytest
 
-from tests._helpers import load, ns
+from importlib import import_module as load
+from tests._helpers import ns
 
 ROOT = Path(__file__).resolve().parents[1]
 CORPUS = ROOT / "tests" / "fixtures" / "pd_corpus"
@@ -82,7 +83,7 @@ def _slice_passage(rng: random.Random, passage: dict) -> tuple[str, dict]:
 
 
 def _estimate_tokens(text: str) -> int:
-    t = load("sentence_calibrated_mosaic", "SentenceCalibratedMosaic/sentence_calibrated_mosaic.py")
+    t = load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
     return int(t.estimate_tokens(text))
 
 
@@ -109,7 +110,7 @@ def test_pd_corpus_random_compress_ce(passages, pd_seed, pd_n):
     rng = random.Random(seed)
     chosen = rng.sample(passages, n)
 
-    dz = load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
+    dz = load("DensityFacadeRoute.density_facade_route")
     args = ns()
 
     results = []
@@ -145,7 +146,7 @@ def test_pd_corpus_random_compress_c_e_final(passages, pd_seed, pd_n):
     rng = random.Random(seed)
     chosen = rng.sample(passages, n)
 
-    dz = load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
+    dz = load("DensityFacadeRoute.density_facade_route")
     args = ns()
 
     for p in chosen:

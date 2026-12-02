@@ -50,9 +50,9 @@ def _u8(s: str) -> int:
 
 
 def _stdlib():
-    from tests._helpers import load
+    from importlib import import_module as load
 
-    return load("token_cost_heuristic", "TokenCostHeuristic/token_cost_heuristic.py").estimate_tokens
+    return load("TokenCostHeuristic.token_cost_heuristic").estimate_tokens
 
 
 def _report_cells() -> list[dict]:
