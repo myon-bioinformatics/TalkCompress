@@ -8,9 +8,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
-import paragraph_roundtrip as pr  # noqa: E402
-import paragraph_replay as rp  # noqa: E402
+from scripts import paragraph_roundtrip as pr
+from scripts import paragraph_replay as rp
 
 SOURCES = pr.load_json(pr.SOURCES)
 PARAS = {p["id"]: p for p in SOURCES["paragraphs"]}

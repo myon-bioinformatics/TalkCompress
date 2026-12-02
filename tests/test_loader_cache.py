@@ -32,3 +32,8 @@ assert all(name not in sys.modules for name in (
     "rule_peer_codec_rulebook", "rule_peer_codec", "density_facade_route"))
 """
     subprocess.run([sys.executable, "-S", "-c", code], cwd=root, check=True)
+
+
+def test_paragraph_callers_use_same_module():
+    from scripts import ai_readability, paragraph_replay
+    assert ai_readability.pr is paragraph_replay.pr is paragraph_roundtrip

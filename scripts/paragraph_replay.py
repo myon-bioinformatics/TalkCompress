@@ -30,8 +30,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
-import paragraph_roundtrip as pr  # noqa: E402
+if __name__ == "__main__" and not __package__:
+    sys.path.insert(0, str(ROOT))
+from scripts import paragraph_roundtrip as pr  # noqa: E402
 
 
 def replay(seed: int, item_id: str, d: Path | None = None, prompt: str | None = None) -> str | None:
