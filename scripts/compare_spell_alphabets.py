@@ -32,16 +32,17 @@ def samples():
     }
 
 
-def _metric(name, text, *, compressed, source_length, payload_length, payload):
+def _metric(name, text, *, compressed, source_length, payload_length, payload, count=None):
     return {
         "method": name, "display_codepoints": len(text),
         "utf8_bytes": len(text.encode("utf-8")),
         "source_bytes": source_length, "encoded_payload_bytes": payload_length,
         "deflate": compressed, "payload_sha256": hashlib.sha256(payload).hexdigest(),
+        "tokenizer_tokens": count(text) if count is not None else None,
     }
 
 
-def compare_bytes(raw, *, alphabet, codec):
+def compare_bytes(raw, *, alphabet, codec, count=None):
     """Measure *lossless* representations; reject an incorrectly decoded value."""
     if type(raw) is not bytes or len(raw) > MAX_BYTES:
         raise ValueError("input must be <= 8192 bytes")
@@ -65,14 +66,14 @@ def compare_bytes(raw, *, alphabet, codec):
             raise ValueError(name + " failed lossless round trip")
 
     return [
-        _metric("base64url", baseline, compressed=False, source_length=len(raw), payload_length=len(raw), payload=raw),
-        _metric("base64url-deflate", baseline_zip, compressed=compressed, source_length=len(raw), payload_length=len(prepared), payload=prepared),
-        _metric("cccc-spell", direct, compressed=False, source_length=len(raw), payload_length=len(raw), payload=raw),
-        _metric("cccc-spell-deflate", deflated, compressed=compressed, source_length=len(raw), payload_length=len(prepared), payload=prepared),
+        _metric("base64url", baseline, compressed=False, source_length=len(raw), payload_length=len(raw), payload=raw, count=count),
+        _metric("base64url-deflate", baseline_zip, compressed=compressed, source_length=len(raw), payload_length=len(prepared), payload=prepared, count=count),
+        _metric("cccc-spell", direct, compressed=False, source_length=len(raw), payload_length=len(raw), payload=raw, count=count),
+        _metric("cccc-spell-deflate", deflated, compressed=compressed, source_length=len(raw), payload_length=len(prepared), payload=prepared, count=count),
     ]
 
 
-def compare_sequence(raw, *, kind, alphabet, codec, packer):
+def compare_sequence(raw, *, kind, alphabet, codec, packer, count=None):
     """Compare SSIS domain packing before text encoding, using exact roundtrips."""
     if type(raw) is not bytes:
         raise TypeError("sequence input must be ASCII bytes")
@@ -90,9 +91,9 @@ def compare_sequence(raw, *, kind, alphabet, codec, packer):
         raise ValueError("SQS1/Base64 round trip failed")
     return [
         _metric("sqs1-base64url", b64, compressed=False, source_length=len(raw),
-                payload_length=len(packed), payload=packed),
+                payload_length=len(packed), payload=packed, count=count),
         _metric("sqs1-cccc-spell", text, compressed=False, source_length=len(raw),
-                payload_length=len(packed), payload=packed),
+                payload_length=len(packed), payload=packed, count=count),
     ]
 
 
@@ -135,9 +136,20 @@ def main(argv=None):
     parser.add_argument("--kind", choices=("dna", "rna", "protein"), help="kind of --input for optional SQS1 comparison")
     parser.add_argument("--input", type=Path, help="optional local input file, otherwise deterministic synthetic cases")
     parser.add_argument("--output", type=Path, help="exclusive JSON output, otherwise stdout")
+    parser.add_argument("--tokenizer", choices=("o200k_base", "cl100k_base"),
+                        help="optional real tokenizer, not a heuristic; requires existing tiktoken")
     args = parser.parse_args(argv)
     try:
         cccc, codec = _load_codec(args.cccc_root)
+        count, token_error = None, None
+        if args.tokenizer:
+            try:
+                from tokenizer_compat import _tik
+                count = _tik(args.tokenizer)
+                count("warmup")
+            except (ImportError, OSError, RuntimeError, ValueError, KeyError) as exc:
+                token_error = f"{type(exc).__name__}: {exc}"
+                count = None
         alphabet = args.alphabet if args.alphabet is not None else cccc.spell_alphabet(args.kinds)
         # Let CCCC validate the exact same alphabet contract it uses in spell().
         cccc.spell(b"", alphabet, wrap=False)
@@ -153,10 +165,10 @@ def main(argv=None):
         reports = []
         sequence_kinds = {"dna-acgt": "dna", "protein-20-aa": "protein"}
         for name, raw in cases.items():
-            metrics = compare_bytes(raw, alphabet=alphabet, codec=codec)
+            metrics = compare_bytes(raw, alphabet=alphabet, codec=codec, count=count)
             if packer and (kind := (args.kind if args.input else sequence_kinds.get(name))):
                 metrics.extend(compare_sequence(raw, kind=kind, alphabet=alphabet,
-                                                codec=codec, packer=packer))
+                                                codec=codec, packer=packer, count=count))
             reports.append({"name": name, "original_sha256": hashlib.sha256(raw).hexdigest(),
                             "original_bytes": len(raw), "methods": metrics})
         result = {
@@ -164,7 +176,9 @@ def main(argv=None):
             "profile": "custom" if args.alphabet is not None else f"CCCC:{args.kinds}",
             "alphabet_sha256": hashlib.sha256(alphabet.encode("utf-8")).hexdigest(),
             "alphabet_codepoints": len(alphabet),
-            "tokenizer_tokens": None,
+            "tokenizer_tokens": "per_method" if count is not None else None,
+            "tokenizer_name": args.tokenizer if count is not None else None,
+            "tokenizer_unavailable_reason": token_error,
             "tokenizer_note": "Requires a concrete tokenizer; no guessed token counts",
             "cases": reports,
             "limitations": "CCCC spells represent bytes with Unicode, not source compression; synthetic sequence inputs unless --input",
