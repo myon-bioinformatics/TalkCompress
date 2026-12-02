@@ -22,8 +22,6 @@ class TurnCost:
     recovery: int
     exact_roundtrip: bool
 
-
-
 def measure_transformed_session(
     messages: Sequence[str], *,
     setup_wire: str,
@@ -101,17 +99,6 @@ message, without transport framing; token callbacks must use unit='tokens'.
 The dictionary is the compact export JSON, including its metadata. This is
 an offline accounting experiment, not an LLM quality or transport benchmark.
 """
-    if recovery_messages is None:
-        recovery_messages = [""] * len(messages)
-    if len(recovery_messages) != len(messages):
-        raise ValueError("one recovery message is required per turn")
-
-    def cost(text: str) -> int:
-        value = count(text)
-        if type(value) is not int or value < 0:
-            raise ValueError("count must return a nonnegative integer")
-        return value
-
     # Snapshot: peer and sender use the same frozen rules.
     payload = book.export_rules()
     wire = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
