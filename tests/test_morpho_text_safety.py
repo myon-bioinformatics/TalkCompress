@@ -249,19 +249,9 @@ def test_noncomposable_interior_mark_word_before_bracket():
 ROOT = Path(__file__).resolve().parents[1]
 
 
-_spec = importlib.util.spec_from_file_location("quote_roundtrip", ROOT / "scripts/quote_roundtrip.py")
+from scripts import quote_roundtrip as qr
 
-
-qr = importlib.util.module_from_spec(_spec)
-
-
-sys.modules["quote_roundtrip"] = qr
-
-
-_spec.loader.exec_module(qr)
-
-
-mz_quote_normalize = qr.load_mz()
+mz_quote_normalize = qr.morpho
 
 
 @pytest.mark.parametrize(

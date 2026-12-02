@@ -78,12 +78,10 @@ def test_quoted_a_and_romance_guards_survive():
 
 
 def test_quote_audit_can_still_disable_both_normalization_passes():
-    path = Path(__file__).resolve().parents[1] / "scripts/quote_roundtrip.py"
-    spec = importlib.util.spec_from_file_location("quote_audit_fake_only", path)
-    qr = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(qr)
+    from scripts import quote_roundtrip as qr
+    from MorphoGrammarMinimal import morpho_grammar_minimal
     # len is a fake counter, not a tokenizer/accuracy measurement.
-    result = qr.check({"synthetic.txt": "“But no.”"}, qr.load_mz(), len)
+    result = qr.check({"synthetic.txt": "“But no.”"}, morpho_grammar_minimal, len)
     assert result["rows"]["curly"]["bytes"] > result["rows"]['Q""']["bytes"]
 
 

@@ -2,16 +2,14 @@
 
 from __future__ import annotations
 
-import importlib.util, re, sys
+import re
+from scripts import noun_case as nc
+from MorphoGrammarMinimal import morpho_grammar_minimal as morpho
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-_spec = importlib.util.spec_from_file_location("noun_case", ROOT / "scripts/noun_case.py")
-nc = importlib.util.module_from_spec(_spec)
-sys.modules["noun_case"] = nc
-_spec.loader.exec_module(nc)
 
 LEX = frozenset({"book", "cats", "day"})
 CLOSED = frozenset({"the", "my", "it", "with"})
@@ -23,8 +21,8 @@ def test_expand_alternation_forms():
 
 
 def test_lexicon_from_real_tables():
-    mz = nc.load_morpho()
-    assert nc.load_morpho() is mz
+    mz = morpho
+    assert nc.morpho is morpho
     lex = nc.noun_lexicon(mz)
     for w in ("cat", "cats", "people", "day", "days", "buses", "book", "idea", "sorts", "times"):
         assert w in lex
@@ -33,7 +31,7 @@ def test_lexicon_from_real_tables():
 
 
 def test_closed_surfaces_include_function_words():
-    closed = nc.closed_surfaces(nc.load_morpho())
+    closed = nc.closed_surfaces(morpho)
     for w in ("the", "my", "with", "because", "can", "u", "you", "w/o"):
         assert w in closed
     assert all(w == w.lower() for w in closed)
@@ -117,7 +115,7 @@ def test_load_corpus_reads_nested(tmp_path):
 
 
 def test_default_compress_unchanged_by_experiment():
-    mz = nc.load_morpho()
+    mz = morpho
     src = "I saw the book and that idea yesterday."
     before = mz.compress(src)
     nc.noun_lexicon(mz)
@@ -127,7 +125,7 @@ def test_default_compress_unchanged_by_experiment():
 def test_real_o200k_ordering_on_corpus():
     tiktoken = pytest.importorskip("tiktoken")
     enc = tiktoken.get_encoding("o200k_base")
-    mz = nc.load_morpho()
+    mz = morpho
     texts = dict(list(nc.load_corpus().items())[:5])
     res = nc.measure(texts, mz.compress, lambda t: len(enc.encode(t)), nc.noun_lexicon(mz), nc.closed_surfaces(mz))
     t = res["totals"]
@@ -171,7 +169,7 @@ def test_unicode_word_never_splits_determiner():
 
 
 def test_ambiguous_lexicon_and_det_adjectives():
-    lex = nc.noun_lexicon(nc.load_morpho())
+    lex = nc.noun_lexicon(morpho)
     assert "one" not in lex and "fish" not in lex
     for adj in ("own", "first", "proper", "real", "domestic", "dear"):
         assert adj in nc.DET_ADJECTIVES

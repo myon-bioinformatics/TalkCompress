@@ -155,3 +155,18 @@ def test_measure_and_main(capsys):
     pytest.importorskip("tiktoken")
     assert br.main([]) == 0 and "P2:" in capsys.readouterr().out
     assert br.main(["--json"]) == 0 and '"A"' in capsys.readouterr().out
+
+
+def test_noun_and_quote_experiments_share_canonical_morpho():
+    from MorphoGrammarMinimal import morpho_grammar_minimal as morpho
+    from scripts import noun_case, quote_roundtrip
+
+    assert noun_case.morpho is quote_roundtrip.morpho is morpho
+    subprocess.run(
+        [sys.executable, "-S", "-c",
+         "import sys; from scripts import noun_case, quote_roundtrip; "
+         "assert noun_case.morpho is quote_roundtrip.morpho; "
+         "assert 'morpho_grammar_minimal' not in sys.modules; "
+         "assert 'noun_case' not in sys.modules and 'quote_roundtrip' not in sys.modules"],
+        cwd=ROOT, check=True,
+    )
