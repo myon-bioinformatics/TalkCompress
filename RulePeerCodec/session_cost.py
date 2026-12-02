@@ -69,6 +69,8 @@ def measure_transformed_session(
         exact = exact and roundtrip
         if break_even is None and exact and compressed_total < raw_total:
             break_even = index
+    if not exact:
+        break_even = None
     return {
         "unit": unit,
         "setup": setup,
