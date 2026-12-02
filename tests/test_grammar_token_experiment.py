@@ -152,3 +152,82 @@ def test_existing_base64_baselines_and_full_recovery_are_accounted():
     assert row["session_utf8_full_resend"]["compressed_total"] == expected
     assert row["session_utf8_full_resend"]["beneficial"] is False
     assert row["session_tokens_full_resend"] is None
+
+
+def test_mixed_substitution_uses_all_four_scripts_even_for_four_symbols():
+    from scripts.grammar_token_experiment import _map_grammar
+
+    target = _map_grammar("ACGT", ALPHABETS["mixed"])["steps"][0]["target"]
+    assert len(target) == 4
+    for charset in ("hiragana", "katakana", "kanji", "emoji"):
+        assert len(set(target) & set(ALPHABETS[charset])) == 1
+
+
+@pytest.mark.parametrize("setup,original,encoded,recovered,profitable", [
+    (10, 6, 4, 5, 6), (11, 6, 4, 6, 6), (0, 6, 4, 1, 1),
+    (10, 4, 4, None, None), (0, 4, 4, 1, None), (0, 3, 4, None, None),
+])
+def test_equality_and_first_strict_saving(setup, original, encoded, recovered, profitable):
+    assert _break_even(setup, original, encoded, strict=False) == recovered
+    assert _break_even(setup, original, encoded) == profitable
+
+
+def test_qwen_loader_and_unavailable_measurement(monkeypatch):
+    from scripts import tokenizer_compat
+
+    names = []
+
+    def load(name):
+        names.append(name)
+        return len
+
+    monkeypatch.setattr(tokenizer_compat, "_hf", load)
+    counter, reason = load_counter("qwen3")
+    assert names == ["qwen3"]
+    assert reason is None and counter("") == 0 and counter("abc") == 3
+
+    def offline(name):
+        raise OSError("tokenizer file unavailable")
+
+    monkeypatch.setattr(tokenizer_compat, "_hf", offline)
+    counter, reason = load_counter("qwen3")
+    assert counter is None and "unavailable" in reason
+    row = experiment(codec=ExistingStyleFakeCodec, tokenizer=counter, repeats=1)["results"][0]
+    assert all(row[k] is None for k in ("tokenizer_tokens", "grammar_share_tokens",
+                                        "cost_recovered_tokens", "break_even_tokens"))
+    assert row["grammar_share_utf8_bytes"] > 0 and row["exact_roundtrip"]
+
+
+@pytest.mark.parametrize("name", ["o200k_base", "cl100k_base", "qwen3"])
+def test_measured_matrix_with_real_checkouts(name):
+    import csv
+    import os
+    from pathlib import Path
+    from scripts.compare_spell_alphabets import _load_codec, _load_packer
+
+    cccc = os.environ.get("TALKCOMPRESS_CCCC_ROOT")
+    ssis = os.environ.get("TALKCOMPRESS_SSIS_ROOT")
+    if not (cccc and ssis):
+        pytest.skip("set TALKCOMPRESS_CCCC_ROOT and TALKCOMPRESS_SSIS_ROOT for the measured matrix")
+    counter, reason = load_counter(name)
+    if counter is None:
+        pytest.skip(reason)
+    _, codec = _load_codec(cccc)
+    result = experiment(codec=codec, packer=_load_packer(ssis), tokenizer=counter,
+                        tokenizer_name=name, repeats=64)
+
+    path = Path(__file__).resolve().parents[1] / "docs/grammar-token-measurements.csv"
+    with path.open(encoding="utf-8", newline="") as stream:
+        expected = [r for r in csv.DictReader(stream) if r["tokenizer"] == name]
+    assert len(result["results"]) == len(expected) == 90
+    for row, reference in zip(result["results"], expected, strict=True):
+        assert row["exact_roundtrip"]
+        for key, value in reference.items():
+            if key != "tokenizer":
+                assert ("" if row[key] is None else str(row[key])) == value, (name, key, row["kind"])
+        for unit in ("tokens", "utf8"):
+            session = row[f"session_{unit}"]
+            expected_first = row[f"break_even_{unit}"]
+            assert session["first_saving_turn"] == (
+                expected_first if expected_first is not None and expected_first <= 64 else None)
+            assert session["compressed_total"] == session["setup"] + 64 * session["per_turn"]["encoded"]
