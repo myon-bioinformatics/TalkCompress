@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json, sys
 from pathlib import Path
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
@@ -22,6 +23,19 @@ def test_resolve_layer_aliases():
     assert c.resolve_layer("mosaic") == "B"
     assert c.resolve_layer("C") == "C"
     assert c.resolve_layer("morpho") == "E"
+
+
+def test_retired_layer_names_are_rejected_instead_of_aliased():
+    c = load("DensityFacadeRoute.density_facade_route")
+    obsolete = ("zipilogue", "tessera", "tessera_talk", "shorthand_edge",
+                "density_zip", "densityzip", "morpho_zip")
+    for old in obsolete:
+        with pytest.raises(SystemExit, match="unknown pipeline layer"):
+            c.parse_pipeline(old)
+    assert c.parse_pipeline(
+        "rule_peer_codec,sentence_calibrated_mosaic,shorthand_session_edge,morpho_grammar_minimal"
+    ) == ["A", "B", "C", "E"]
+    assert c.parse_pipeline("1,2,3,4") == ["A", "B", "C", "E"]
 
 
 def test_route_shorthand_via_density_facade_route():
