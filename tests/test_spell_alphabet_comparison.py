@@ -1,4 +1,7 @@
-"""Exact round-trip contract and UTF-8-vs-codepoint comparison; no PSWB checkout needed."""
+"""📜 scripts/compare_spell_alphabets.py: compare (base64url · DEFLATE · CCCC spell · SSIS SQS1), grammar (allowlisted reversible
+steps) and experiment (real tokens and the grammar's sharing cost)."""
+from __future__ import annotations
+
 import base64
 import hashlib
 import json
@@ -9,7 +12,10 @@ import zlib
 
 import pytest
 
-from scripts.compare_spell_alphabets import _load_codec, compare_bytes, compare_sequence, samples
+from RulePeerCodec.session_cost import measure_transformed_session
+from scripts.compare_spell_alphabets import (ALPHABETS, _break_even, _load_codec, _load_packer, _map_grammar, cases,
+                                             compare_bytes, compare_sequence, decode, encode, experiment, load_counter,
+                                             samples, validate)
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "compare_spell_alphabets.py"
@@ -83,7 +89,7 @@ def test_loads_only_explicit_cccc_module(tmp_path):
 
 def test_cli_rejects_implicit_or_unavailable_cccc_checkout(tmp_path):
     proc = subprocess.run(
-        [sys.executable, "-S", str(SCRIPT), "--cccc-root", str(tmp_path)],
+        [sys.executable, "-S", str(SCRIPT), "compare", "--cccc-root", str(tmp_path)],
         capture_output=True, text=True, cwd=ROOT, timeout=15,
     )
     assert proc.returncode == 2
@@ -133,3 +139,457 @@ def test_real_counter_hook_populates_only_measured_token_values():
     assert [m["tokenizer_tokens"] for m in counted] == [
         m["display_codepoints"] for m in counted]
     assert all(m["tokenizer_tokens"] is not None for m in counted)
+
+
+# ── 🧩 grammar ──
+
+class FakeCodec:
+    @staticmethod
+    def alphabet_encode(data, alphabet):
+        if alphabet not in (64, 4096, "ACGT"):
+            raise ValueError("invalid alphabet")
+        return "K" + data.hex()
+
+    @staticmethod
+    def alphabet_decode(text, alphabet):
+        if not text.startswith("K"):
+            raise ValueError("damaged spell")
+        return bytes.fromhex(text[1:])
+
+
+class FakeSSIS:
+    @staticmethod
+    def pack_sequence(sequence, kind):
+        if kind == "dna" and set(sequence) - set("ACGT"):
+            raise ValueError("ambiguous DNA")
+        if kind == "rna" and set(sequence) - set("ACGU"):
+            raise ValueError("ambiguous RNA")
+        if kind == "protein" and set(sequence) - set("ACDEFGHIKLMNPQRSTVWY"):
+            raise ValueError("unsupported protein")
+        return b"SQS1:" + kind.encode() + b":" + sequence.encode("ascii")
+
+    @staticmethod
+    def unpack_sequence(data, *, expected_kind):
+        prefix = b"SQS1:" + expected_kind.encode() + b":"
+        if not data.startswith(prefix):
+            raise ValueError("bad SQS1 kind")
+        return expected_kind, data[len(prefix):].decode("ascii")
+
+
+@pytest.mark.parametrize("kind,data", [
+    ("dna", b"ACGT" * 200), ("rna", b"ACGU" * 70),
+    ("protein", b"ACDEFGHIKLMNPQRSTVWY" * 35),
+])
+def test_ssis_deflate_cccc_composition_is_reversible(kind, data):
+    grammar = {"version": 1, "verify": "roundtrip", "steps": [
+        {"op": "ssis.pack", "kind": kind}, {"op": "deflate"},
+        {"op": "cccc.spell", "alphabet": 4096},
+    ]}
+    encoded = encode(data, grammar, codec=FakeCodec, packer=FakeSSIS)
+    assert type(encoded) is str
+    assert decode(encoded, grammar, codec=FakeCodec, packer=FakeSSIS) == data
+
+
+def test_mapping_unicode_and_emoji_are_reversible_without_global_registration():
+    grammar = {"version": 1, "steps": [
+        {"op": "text.map", "source": "ACGT", "target": "🍎🍊🍇🍓"},
+    ]}
+    assert encode(b"ACGT", grammar) == "🍎🍊🍇🍓"
+    assert decode("🍎🍊🍇🍓", grammar) == b"ACGT"
+    assert encode(b"ACGT", grammar) == "🍎🍊🍇🍓"
+    other = {"version": 1, "steps": [
+        {"op": "text.map", "source": "ACGT", "target": "🐉🍠⭐🌊"},
+    ]}
+    assert encode(b"ACGT", other) != encode(b"ACGT", grammar)
+    assert decode(encode(b"ACGT", other), other) == b"ACGT"
+
+
+@pytest.mark.parametrize("grammar", [
+    {"version": 2, "steps": [{"op": "text.map", "source": "AC", "target": "🍎🍊"}]},
+    {"version": True, "steps": [{"op": "text.map", "source": "AC", "target": "🍎🍊"}]},
+    {"version": 1, "steps": []},
+    {"version": 1, "steps": [{"op": "eval", "expr": "print(1)"}]},
+    {"version": 1, "verify": "none", "steps": [{"op": "text.map", "source": "AC", "target": "🍎🍊"}]},
+    {"version": 1, "steps": [{"op": "text.map", "source": "AC", "target": "🍎🍊", "shell": "x"}]},
+    {"version": 1, "steps": [{"op": "text.map", "source": "AA", "target": "🍎🍊"}]},
+    {"version": 1, "steps": [{"op": "text.map", "source": "AC", "target": "🍎🍎"}]},
+    {"version": 1, "steps": [{"op": "text.map", "source": "AC", "target": "A\u0301"}]},
+    {"version": 1, "steps": [{"op": "deflate"}]},
+    {"version": 1, "steps": [
+        {"op": "text.map", "source": "AC", "target": "🍎🍊"}, {"op": "deflate"}]},
+])
+def test_invalid_or_irreversible_grammar_is_rejected(grammar):
+    with pytest.raises((ValueError, TypeError)):
+        validate(grammar)
+
+
+def test_unknown_characters_corruption_and_missing_dependencies_fail():
+    mapping = {"version": 1, "steps": [
+        {"op": "text.map", "source": "ACGT", "target": "🍎🍊🍇🍓"},
+    ]}
+    with pytest.raises(ValueError):
+        encode(b"ACGN", mapping)
+    with pytest.raises(ValueError):
+        decode("🍎🍊🍇💥", mapping)
+    with pytest.raises(ValueError):
+        encode(b"A" * 8193, mapping)
+    with pytest.raises(ValueError):
+        decode("🍎" * 65537, mapping)
+    grammar = {"version": 1, "steps": [{"op": "cccc.spell", "alphabet": 4096}]}
+    with pytest.raises(ValueError, match="CCCC"):
+        encode(b"ok", grammar)
+    with pytest.raises(ValueError):
+        decode("broken", grammar, codec=FakeCodec)
+    with pytest.raises(ValueError, match="SSIS"):
+        encode(b"ACGT", {"version": 1, "steps": [
+            {"op": "ssis.pack", "kind": "dna"}, {"op": "text.map", "source": "AC", "target": "🍎🍊"},
+        ]})
+
+
+def test_deflate_bomb_truncation_and_trailing_bytes_are_rejected():
+    grammar = {"version": 1, "steps": [
+        {"op": "deflate"}, {"op": "cccc.spell", "alphabet": 64},
+    ]}
+    for invalid in (zlib.compress(b"A" * 70000), zlib.compress(b"ACGT")[:-1],
+                    zlib.compress(b"ACGT") + b"extra"):
+        with pytest.raises(ValueError):
+            decode("K" + invalid.hex(), grammar, codec=FakeCodec)
+    for payload in (b"", b"\x00", b"\x00\xff", bytes(range(255))):
+        text = encode(payload, grammar, codec=FakeCodec)
+        assert decode(text, grammar, codec=FakeCodec) == payload
+
+
+def test_real_cli_map_only_roundtrip_and_metrics(tmp_path):
+    spec = tmp_path / "grammar.json"
+    raw = tmp_path / "input.bin"
+    spell = tmp_path / "result.txt"
+    restored = tmp_path / "restored.bin"
+    spec.write_text(json.dumps({"version": 1, "steps": [
+        {"op": "text.map", "source": "ACGT", "target": "🍎🍊🍇🍓"},
+    ]}, ensure_ascii=False), encoding="utf-8")
+    raw.write_bytes(b"ACGT" * 3)
+    def run(mode, source, target):
+        return subprocess.run([sys.executable, "-S", str(SCRIPT), "grammar",
+            "--grammar", str(spec), "--input", str(source), "--output", str(target),
+            "--mode", mode], capture_output=True, text=True, timeout=15)
+    encoded = run("encode", raw, spell)
+    assert encoded.returncode == 0, encoded.stderr
+    metadata = json.loads(encoded.stdout)
+    assert metadata["roundtrip_verified"] is True
+    assert metadata["source_bytes"] == 12
+    assert metadata["display_codepoints"] == 12
+    assert metadata["utf8_bytes"] == 48
+    assert run("decode", spell, restored).returncode == 0
+    assert restored.read_bytes() == raw.read_bytes()
+    assert spec.exists()
+
+
+def test_cli_real_loaders_are_called_only_when_explicit(tmp_path):
+    cccc = tmp_path / "cccc"
+    ssis = tmp_path / "ssis" / "seqlib"
+    cccc.mkdir()
+    ssis.mkdir(parents=True)
+    (cccc / "cacherecycle.py").write_text(
+        "def spell(data, alphabet, *, wrap=False): return 'K' + data.hex()\n"
+        "def unspell(text, alphabet): return bytes.fromhex(text[1:])\n",
+        encoding="utf-8")
+    (ssis / "sequence_bitpack.py").write_text(
+        "def pack_sequence(seq, kind): return b'SQS1:' + seq.encode('ascii')\n"
+        "def unpack_sequence(data, *, expected_kind): return expected_kind, data[5:].decode('ascii')\n",
+        encoding="utf-8")
+    grammar = tmp_path / "grammar.json"
+    grammar.write_text(json.dumps({"version": 1, "steps": [
+        {"op": "ssis.pack", "kind": "dna"}, {"op": "cccc.spell", "alphabet": 64},
+    ]}), encoding="utf-8")
+    data = tmp_path / "data"
+    data.write_bytes(b"ACGT")
+    output = tmp_path / "out"
+    args = [sys.executable, "-S", str(SCRIPT), "grammar", "--grammar", str(grammar),
+            "--input", str(data), "--output", str(output), "--mode", "encode"]
+    missing = subprocess.run(args, capture_output=True, text=True, timeout=15)
+    assert missing.returncode == 2 and "--cccc-root" in missing.stderr
+    assert not output.exists()
+    ok = subprocess.run(args + ["--cccc-root", str(cccc),
+        "--ssis-root", str(tmp_path / "ssis")], capture_output=True, text=True, timeout=15)
+    assert ok.returncode == 0, ok.stderr
+    assert output.read_text(encoding="utf-8") == "K" + b"SQS1:ACGT".hex()
+
+
+def test_cli_leaves_existing_output_and_inputs_untouched(tmp_path):
+    spec = tmp_path / "grammar.json"
+    raw = tmp_path / "input.txt"
+    encoded = tmp_path / "encoded.txt"
+    spec.write_text(json.dumps({"version": 1, "steps": [
+        {"op": "text.map", "source": "ab", "target": "xy"},
+    ]}), encoding="utf-8")
+    raw.write_bytes(b"ab")
+    encoded.write_bytes(b"xy")
+    snapshots = {p: p.read_bytes() for p in (spec, raw, encoded)}
+    cases = [("encode", raw, raw), ("encode", raw, spec), ("decode", encoded, raw)]
+    for mode, source, destination in cases:
+        result = subprocess.run([sys.executable, "-S", str(SCRIPT), "grammar",
+            "--grammar", str(spec), "--input", str(source), "--output", str(destination),
+            "--mode", mode], capture_output=True, text=True, timeout=15)
+        assert result.returncode == 2, result.stderr
+        assert {p: p.read_bytes() for p in snapshots} == snapshots
+
+    oversized = tmp_path / "oversized.json"
+    oversized.write_bytes(b" " * (65536 + 1))
+    output = tmp_path / "not-created.txt"
+    result = subprocess.run([sys.executable, "-S", str(SCRIPT), "grammar",
+        "--grammar", str(oversized), "--input", str(raw), "--output", str(output),
+        "--mode", "encode"], capture_output=True, text=True, timeout=15)
+    assert result.returncode == 2 and "grammar too large" in result.stderr
+    assert not output.exists()
+
+
+# ── 🧪 experiment ──
+
+class ExistingStyleFakeCodec:
+    """Test double in the same shape as the grammar tests' FakeCodec."""
+
+    @staticmethod
+    def alphabet_encode(data, alphabet):
+        assert len(set(alphabet)) == 64
+        return "K" + data.hex()
+
+    @staticmethod
+    def alphabet_decode(text, alphabet):
+        if not text.startswith("K"):
+            raise ValueError("invalid spell")
+        return bytes.fromhex(text[1:])
+
+
+class ExistingStyleFakeSSIS:
+    @staticmethod
+    def pack_sequence(seq, kind):
+        allowed = {"dna": "ACGT", "rna": "ACGU", "protein": "ACDEFGHIKLMNPQRSTVWY"}[kind]
+        if set(seq) - set(allowed):
+            raise ValueError("unsupported residue")
+        return b"SQS1:" + kind.encode() + b":" + seq.encode("ascii")
+
+    @staticmethod
+    def unpack_sequence(data, *, expected_kind):
+        prefix = b"SQS1:" + expected_kind.encode() + b":"
+        if not data.startswith(prefix):
+            raise ValueError("wrong kind")
+        return expected_kind, data[len(prefix):].decode("ascii")
+
+
+def test_five_alphabets_are_distinct_nfc_safe_and_size_64():
+    import unicodedata
+    assert set(ALPHABETS) == {"hiragana", "katakana", "kanji", "emoji", "mixed"}
+    for alphabet in ALPHABETS.values():
+        assert len(alphabet) == len(set(alphabet)) == 64
+        assert unicodedata.normalize("NFC", alphabet) == alphabet
+        assert not any(c.isspace() for c in alphabet)
+
+
+def test_fixed_inputs_cover_four_kinds():
+    data = cases()
+    assert set(data) == {"dna", "rna", "protein", "json"}
+    assert set(data["dna"]) == set(b"ACGT")
+    assert set(data["rna"]) == set(b"ACGU")
+    assert b"ACDEFGHIKLMNPQRSTVWY" in data["protein"]
+    assert "🍠" in data["json"].decode("utf-8")
+
+
+def test_real_grammar_roundtrip_and_costs_are_separate():
+    result = experiment(codec=ExistingStyleFakeCodec, packer=ExistingStyleFakeSSIS,
+                        repeats=4)
+    rows = [r for r in result["results"] if r["status"] == "measured"]
+    assert len(rows) == 5 * (3 * 5 + 3)
+    assert all(row["exact_roundtrip"] for row in rows)
+    assert all(row["tokenizer_tokens"] is None and row["session_tokens"] is None for row in rows)
+    assert all(row["session_utf8"]["setup"] == row["grammar_share_utf8_bytes"] for row in rows)
+    assert all(row["session_utf8"]["original_total"] == row["original_utf8_bytes"] * 4 for row in rows)
+    assert all(row["session_utf8"]["per_turn"]["exact_roundtrip"] for row in rows)
+    emoji_dna = next(row for row in rows if row["kind"] == "dna"
+                     and row["charset"] == "emoji" and row["method"] == "text.map")
+    assert emoji_dna["utf8_bytes"] == 4 * emoji_dna["display_codepoints"]
+    assert emoji_dna["utf8_bytes"] > emoji_dna["original_utf8_bytes"]
+    assert emoji_dna["break_even_utf8"] is None
+
+
+def test_actual_counter_used_for_setup_payload_and_turns():
+    calls = []
+
+    def tokenizer(text):
+        calls.append(text)
+        return len(text) // 3 + (1 if text else 0)
+
+    result = experiment(codec=ExistingStyleFakeCodec, tokenizer=tokenizer,
+                        tokenizer_name="test-double", repeats=2)
+    row = next(row for row in result["results"] if row["method"] == "text.map")
+    assert row["tokenizer_tokens"] == tokenizer("x" * row["display_codepoints"])
+    assert row["grammar_share_tokens"] == row["session_tokens"]["setup"]
+    assert row["session_tokens"]["original_total"] == 2 * row["session_tokens"]["per_turn"]["original"]
+    assert row["session_tokens"]["exact_roundtrip"]
+    assert len(calls) > 0
+
+
+def test_break_even_is_strict_and_can_exceed_repeats():
+    assert _break_even(10, 6, 4) == 6
+    assert _break_even(10, 4, 4) is None
+    assert _break_even(10, 4, 6) is None
+    session = measure_transformed_session(
+        ["AAAA"] * 5, setup_wire="1234567890", encode=lambda _: "AA",
+        decode=lambda _: "AAAA", recovery_messages=["A"] * 5,
+    )
+    assert session["setup"] == 10
+    assert session["net_saved"] == -5
+    assert session["first_saving_turn"] is None
+    with pytest.raises(ValueError, match="recovery"):
+        measure_transformed_session(["a"], setup_wire="", encode=lambda x: x,
+                                    decode=lambda x: x, recovery_messages=[])
+
+
+def test_false_roundtrip_must_not_be_marked_beneficial():
+    session = measure_transformed_session(
+        ["AAAA"] * 4, setup_wire="", encode=lambda _: "X", decode=lambda _: "BAD",
+    )
+    assert session["exact_roundtrip"] is False
+    assert session["beneficial"] is False
+    assert session["first_saving_turn"] is None
+
+
+def test_no_fabricated_token_measurement_without_tokenizer(monkeypatch):
+    assert load_counter("none") == (None, "tokenizer not requested")
+    import scripts.tokenizer_compat as tc
+
+    def unavailable(_):
+        raise ImportError("tiktoken missing")
+
+    monkeypatch.setattr(tc, "_tik", unavailable)
+    counter, reason = load_counter("o200k_base")
+    assert counter is None and "ImportError" in reason
+    result = experiment(codec=ExistingStyleFakeCodec, repeats=1, tokenizer=counter)
+    assert result["tokenizer_tokens"] is None
+
+
+def test_missing_packer_never_approximates_ssis():
+    result = experiment(codec=ExistingStyleFakeCodec, repeats=1)
+    assert not any(row["method"].startswith("ssis.pack") for row in result["results"])
+
+
+def test_output_serializes_unicode_and_null_without_nan():
+    report = experiment(codec=ExistingStyleFakeCodec, repeats=1)
+    blob = json.dumps(report, ensure_ascii=False, allow_nan=False)
+    assert "🍠" not in blob
+    assert "tokenizer_tokens" in blob
+    assert "null" in blob
+
+def test_existing_base64_baselines_and_full_recovery_are_accounted():
+    result = experiment(codec=ExistingStyleFakeCodec, repeats=3)
+    assert set(result["baselines"]) == {"dna", "rna", "protein", "json"}
+    assert all([m["method"] for m in methods] == ["base64url", "base64url-deflate"]
+               for methods in result["baselines"].values())
+    row = next(r for r in result["results"] if r["status"] == "measured")
+    expected = row["session_utf8"]["compressed_total"] + 3 * row["original_utf8_bytes"]
+    assert row["session_utf8_full_resend"]["compressed_total"] == expected
+    assert row["session_utf8_full_resend"]["beneficial"] is False
+    assert row["session_tokens_full_resend"] is None
+
+
+def test_mixed_substitution_uses_all_four_scripts_even_for_four_symbols():
+
+    target = _map_grammar("ACGT", ALPHABETS["mixed"])["steps"][0]["target"]
+    assert len(target) == 4
+    for charset in ("hiragana", "katakana", "kanji", "emoji"):
+        assert len(set(target) & set(ALPHABETS[charset])) == 1
+
+
+@pytest.mark.parametrize("setup,original,encoded,recovered,profitable", [
+    (10, 6, 4, 5, 6), (11, 6, 4, 6, 6), (0, 6, 4, 1, 1),
+    (10, 4, 4, None, None), (0, 4, 4, 1, None), (0, 3, 4, None, None),
+])
+def test_equality_and_first_strict_saving(setup, original, encoded, recovered, profitable):
+    assert _break_even(setup, original, encoded, strict=False) == recovered
+    assert _break_even(setup, original, encoded) == profitable
+
+
+def test_qwen_loader_and_unavailable_measurement(monkeypatch):
+    from scripts import tokenizer_compat
+
+    names = []
+
+    def load(name):
+        names.append(name)
+        return len
+
+    monkeypatch.setattr(tokenizer_compat, "_hf", load)
+    counter, reason = load_counter("qwen3")
+    assert names == ["qwen3"]
+    assert reason is None and counter("") == 0 and counter("abc") == 3
+
+    def offline(name):
+        raise OSError("tokenizer file unavailable")
+
+    monkeypatch.setattr(tokenizer_compat, "_hf", offline)
+    counter, reason = load_counter("qwen3")
+    assert counter is None and "unavailable" in reason
+    row = experiment(codec=ExistingStyleFakeCodec, tokenizer=counter, repeats=1)["results"][0]
+    assert all(row[k] is None for k in ("tokenizer_tokens", "grammar_share_tokens",
+                                        "cost_recovered_tokens", "break_even_tokens"))
+    assert row["grammar_share_utf8_bytes"] > 0 and row["exact_roundtrip"]
+
+
+@pytest.mark.parametrize("name", ["o200k_base", "cl100k_base", "qwen3"])
+def test_measured_matrix_with_real_checkouts(name):
+    import csv
+    import io
+    import os
+
+    cccc = os.environ.get("TALKCOMPRESS_CCCC_ROOT")
+    ssis = os.environ.get("TALKCOMPRESS_SSIS_ROOT")
+    if not (cccc and ssis):
+        pytest.skip("set TALKCOMPRESS_CCCC_ROOT and TALKCOMPRESS_SSIS_ROOT for the measured matrix")
+    counter, reason = load_counter(name)
+    if counter is None:
+        pytest.skip(reason)
+    _, codec = _load_codec(cccc)
+    result = experiment(codec=codec, packer=_load_packer(ssis), tokenizer=counter,
+                        tokenizer_name=name, repeats=64)
+
+    doc = (ROOT / "docs/spell-alphabet-comparison.md").read_text(encoding="utf-8")
+    table = doc.split("```csv\n", 1)[1].split("```", 1)[0]                    # 📊 the pinned measurements
+    expected = [r for r in csv.DictReader(io.StringIO(table)) if r["tokenizer"] == name]
+    assert len(result["results"]) == len(expected) == 90
+    for row, reference in zip(result["results"], expected, strict=True):
+        assert row["exact_roundtrip"]
+        for key, value in reference.items():
+            if key != "tokenizer":
+                assert ("" if row[key] is None else str(row[key])) == value, (name, key, row["kind"])
+        for unit in ("tokens", "utf8"):
+            session = row[f"session_{unit}"]
+            expected_first = row[f"break_even_{unit}"]
+            assert session["first_saving_turn"] == (
+                expected_first if expected_first is not None and expected_first <= 64 else None)
+            assert session["compressed_total"] == session["setup"] + 64 * session["per_turn"]["encoded"]
+
+
+def test_inline_json_and_grammar_cli_preserve_wire(capsys, monkeypatch):
+    from scripts import compare_spell_alphabets as bench
+
+    monkeypatch.setattr(bench, "_load_codec", lambda _: (None, ExistingStyleFakeCodec))
+    source = ' "日本" '
+    grammar = json.dumps({"version": 1, "steps": [{"op": "cccc.spell",
+                                                  "alphabet": ALPHABETS["hiragana"]}]},
+                         ensure_ascii=False, indent=2)
+    bench.main(["experiment", "--cccc-root", ".", "--input-json", source, "--grammar-json", grammar,
+                "--tokenizer", "none", "--repeats", "2"])
+    doc = json.loads(capsys.readouterr().out)
+    assert doc["dataset"] == "inline-json"
+    row, = doc["results"]
+    assert row["exact_roundtrip"] and row["original_utf8_bytes"] == len(source.encode())
+    assert row["grammar_share_utf8_bytes"] == len(grammar.encode())
+    assert row["session_utf8"]["setup"] == len(grammar.encode())
+
+
+@pytest.mark.parametrize("options", [
+    {"input_json": "invalid"}, {"input_json": '"漢"' * 8192},
+    {"grammar_json": "{}"}, {"input_json": "0", "grammar_json": "null"},
+])
+def test_inline_invalid_inputs(options):
+    with pytest.raises(ValueError):
+        experiment(codec=ExistingStyleFakeCodec, **options)

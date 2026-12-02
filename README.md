@@ -30,24 +30,17 @@ TalkCompress は、**誰が、どの共有知識・規則を持てば理解で�
 
 案A / B / C の比較資料です。公式は案Aです。
 
-## 📜 PSWBの可変文字集合と圧縮率の比較（実験）
+## 📜 じゅもんを測る（実験）
 
-CCCC #37の**既存PSWB形式と互換な**`spell/unspell`を正本とし、
-バイト列変換の二重実装を作らず、Base64url・DEFLATE・CCCC spellを同じバイト列で
-比較する `scripts/compare_spell_alphabets.py` を追加しました。
-必要に応じてSSISのSQS1（DNA/RNA 2ビット・タンパク質5ビット）も比較できます。
+`scripts/compare_spell_alphabets.py` が、CCCC の `spell` / `unspell`（ふっかつのじゅもん）と SSIS の SQS1 をそのまま呼んで測る。符号化は複製しない。
 
-DNA・タンパク質・JSON・乱数バイトの合成例で、**文字数／UTF-8バイト数／完全復元**を
-分けて測ります。文字数が短くなることは圧縮率・実トークン数の改善を意味しません。
-[使用方法と検証対象](docs/spell-alphabet-comparison.md)。
+| | サブコマンド | 何をする |
+| --- | --- | --- |
+| 📏 | `compare` | 同じバイト列を base64url・DEFLATE・じゅもんで比べる（文字数・UTF-8・完全復元） |
+| 🧩 | `grammar` | 可逆な手順（DEFLATE・SQS1・じゅもん・1 対 1 置換）を JSON 文法で組んで encode / decode |
+| 🧪 | `experiment` | 文法を 1 回共有したときの実トークン数と、元が取れる回数 |
 
-### 🧩 一時文法で可逆な処理を組み合わせる
-
-scripts/temporary_grammar.py は、実行時に渡した JSON 文法の
-DEFLATE・SSIS SQS1・CCCC spell・厳格な文字置換を
-**逆順に復元できる範囲で**組み合わせる入口です。
-別のコーデックや辞書ストアを作らず、元バイト列との完全一致を検証します。
-[文法形式・利用方法・制約](docs/temporary-reversible-grammar.md)。
+文字数が減っても、UTF-8 のバイト数やトークン数が減るとは限らない。[使い方・実測・制約](docs/spell-alphabet-comparison.md)。
 
 ## 研究の見取り図と現在地
 
