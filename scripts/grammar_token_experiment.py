@@ -1,0 +1,217 @@
+"""Cost experiment for #239/#240: reusable reversible grammar, actual tokenizer only.
+
+Uses the canonical CCCC/SSIS loaders, temporary_grammar and RulePeerCodec's
+session accounting. No network, new codecs, or token heuristics. Synthetic data.
+
+    python -S scripts/grammar_token_experiment.py --cccc-root ../CaChereCyCle \
+        --ssis-root ../SciSeqInfSuites --tokenizer o200k_base \
+        --repeats 64 --output grammar-token-report.json
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import sys
+import unicodedata
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from RulePeerCodec.session_cost import measure_transformed_session, utf8_bytes
+from scripts.compare_spell_alphabets import _load_codec, _load_packer, samples
+from scripts.temporary_grammar import encode, decode
+
+# Each alphabet contains exactly 64 distinct, NFC-stable Unicode codepoints.
+# Emoji are single-codepoint (no variation selectors or ZWJ clusters).
+ALPHABETS = {
+    "hiragana": "".join(chr(c) for c in range(0x3041, 0x3081)),
+    "katakana": "".join(chr(c) for c in range(0x30A1, 0x30E1)),
+    "kanji": "".join(chr(c) for c in range(0x4E00, 0x4E40)),
+    "emoji": "".join(chr(c) for c in range(0x1F600, 0x1F640)),
+}
+ALPHABETS["mixed"] = "".join(value[:16] for value in ALPHABETS.values())
+
+
+def cases() -> dict[str, bytes]:
+    """Reuse #239's fixed samples; add a deterministic RNA counterpart."""
+    original = samples()
+    return {
+        "dna": original["dna-acgt"],
+        "rna": original["dna-acgt"].replace(b"T", b"U"),
+        "protein": original["protein-20-aa"],
+        "json": original["world-json"],
+    }
+
+
+def load_counter(name: str):
+    """Reuse tokenizer_compat's *real* o200k/cl100k implementation if present.
+
+    No heuristic fallback: unavailable tokenizers produce null measurements.
+    """
+    if name == "none":
+        return None, "tokenizer not requested"
+    try:
+        from scripts.tokenizer_compat import _tik
+        counter = _tik(name)  # uses the existing mid-sentence leading-space policy
+        counter("warmup")  # detect broken/missing tokenizer before reporting success
+    except (ImportError, OSError, RuntimeError, ValueError, KeyError) as exc:
+        return None, f"{type(exc).__name__}: {exc}"
+    cache: dict[str, int] = {"": 0}
+
+    def measured(value: str) -> int:
+        if value not in cache:
+            measured_value = counter(value)
+            if type(measured_value) is not int or measured_value < 0:
+                raise ValueError("tokenizer returned invalid token count")
+            cache[value] = measured_value
+        return cache[value]
+
+    return measured, None
+
+
+def _map_grammar(original: str, alphabet: str):
+    source = "".join(sorted(set(original)))
+    if not (2 <= len(source) <= len(alphabet)):
+        return None
+    if any(c.isspace() or unicodedata.category(c)[0] in "CM"
+           or unicodedata.normalize("NFC", c) != c for c in source):
+        return None
+    return {"version": 1, "steps": [{"op": "text.map", "source": source,
+                                     "target": alphabet[:len(source)]}]}
+
+
+def _grammars(original: str, kind: str, alphabet: str, *, packer):
+    specs = [
+        ("text.map", _map_grammar(original, alphabet)),
+        ("cccc.spell", {"version": 1, "steps": [
+            {"op": "cccc.spell", "alphabet": alphabet}]}),
+        ("deflate+cccc.spell", {"version": 1, "steps": [
+            {"op": "deflate"}, {"op": "cccc.spell", "alphabet": alphabet}]}),
+    ]
+    if packer is not None and kind in ("dna", "rna", "protein"):
+        specs.extend([
+            ("ssis.pack+cccc.spell", {"version": 1, "steps": [
+                {"op": "ssis.pack", "kind": kind},
+                {"op": "cccc.spell", "alphabet": alphabet}]}),
+            ("ssis.pack+deflate+cccc.spell", {"version": 1, "steps": [
+                {"op": "ssis.pack", "kind": kind}, {"op": "deflate"},
+                {"op": "cccc.spell", "alphabet": alphabet}]}),
+        ])
+    return specs
+
+
+def _session(original: str, encoded: str, wire: str, *, repeats: int, count, unit: str):
+    # A fixed message repeated N times: exact byte-level decoding is performed
+    # before the cost calculation, and the same text is reused for each turn.
+    def encode_known(text):
+        if text != original:
+            raise ValueError("unexpected original")
+        return encoded
+
+    def decode_known(text):
+        if text != encoded:
+            raise ValueError("unexpected encoding")
+        return original
+
+    return measure_transformed_session(
+        [original] * repeats, setup_wire=wire,
+        encode=encode_known, decode=decode_known, count=count, unit=unit,
+    )
+
+
+def _compact(session: dict) -> dict:
+    return {k: v for k, v in session.items() if k != "turns"} | {"per_turn": session["turns"][0]}
+
+
+def _break_even(setup: int, original: int, encoded: int):
+    saving = original - encoded
+    return setup // saving + 1 if saving > 0 else None
+
+
+def experiment(*, codec, packer=None, tokenizer=None, tokenizer_name="none", repeats=64):
+    if type(repeats) is not int or not 1 <= repeats <= 4096:
+        raise ValueError("repeats must be 1..4096")
+    report = []
+    for kind, raw in cases().items():
+        original = raw.decode("utf-8")
+        for charset, alphabet in ALPHABETS.items():
+            # Let the actual CCCC implementation validate each alphabet.
+            codec.alphabet_encode(b"", alphabet)
+            for variant, grammar in _grammars(original, kind, alphabet, packer=packer):
+                if grammar is None:
+                    report.append({"kind": kind, "charset": charset, "method": variant,
+                                   "status": "not_applicable", "reason": "unsupported source characters"})
+                    continue
+                transformed = encode(raw, grammar, codec=codec, packer=packer)
+                restored = decode(transformed, grammar, codec=codec, packer=packer)
+                if restored != raw:
+                    raise ValueError("lossless verification failed")
+                wire = json.dumps(grammar, ensure_ascii=False, separators=(",", ":"))
+                bytes_session = _session(original, transformed, wire, repeats=repeats,
+                                         count=utf8_bytes, unit="utf8_bytes")
+                token_session = (_session(original, transformed, wire, repeats=repeats,
+                                          count=tokenizer, unit="tokens")
+                                 if tokenizer is not None else None)
+                report.append({
+                    "kind": kind, "charset": charset, "method": variant,
+                    "status": "measured", "original_sha256": hashlib.sha256(raw).hexdigest(),
+                    "grammar_sha256": hashlib.sha256(wire.encode("utf-8")).hexdigest(),
+                    "original_codepoints": len(original), "original_utf8_bytes": len(raw),
+                    "display_codepoints": len(transformed),
+                    "utf8_bytes": utf8_bytes(transformed),
+                    "tokenizer_tokens": tokenizer(transformed) if tokenizer is not None else None,
+                    "original_tokenizer_tokens": tokenizer(original) if tokenizer is not None else None,
+                    "grammar_share_utf8_bytes": utf8_bytes(wire),
+                    "grammar_share_tokens": tokenizer(wire) if tokenizer is not None else None,
+                    "exact_roundtrip": True,
+                    "session_utf8": _compact(bytes_session),
+                    "session_tokens": _compact(token_session) if token_session else None,
+                    "break_even_utf8": _break_even(bytes_session["setup"],
+                                                    bytes_session["turns"][0]["original"],
+                                                    bytes_session["turns"][0]["encoded"]),
+                    "break_even_tokens": (_break_even(token_session["setup"],
+                                                       token_session["turns"][0]["original"],
+                                                       token_session["turns"][0]["encoded"])
+                                          if token_session else None),
+                })
+    return {
+        "schema": "talkcompress-grammar-token-experiment/1", "dataset": "synthetic-fixed",
+        "repeats": repeats, "tokenizer": tokenizer_name if tokenizer is not None else None,
+        "tokenizer_tokens": "measured" if tokenizer is not None else None,
+        "token_policy": "tokenizer_compat._tik: leading space for nonempty text; no chat template",
+        "session_policy": "grammar JSON sent once; each message tokenized separately; no retries, framing or codec distribution",
+        "results": report,
+    }
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--cccc-root", type=Path, required=True)
+    p.add_argument("--ssis-root", type=Path)
+    p.add_argument("--tokenizer", choices=("none", "o200k_base", "cl100k_base"), default="o200k_base")
+    p.add_argument("--repeats", type=int, default=64)
+    p.add_argument("--output", type=Path)
+    args = p.parse_args(argv)
+    try:
+        _, codec = _load_codec(args.cccc_root)
+        packer = _load_packer(args.ssis_root) if args.ssis_root else None
+        counter, unavailable = load_counter(args.tokenizer)
+        output = experiment(codec=codec, packer=packer, tokenizer=counter,
+                            tokenizer_name=args.tokenizer, repeats=args.repeats)
+        output["tokenizer_unavailable_reason"] = unavailable
+        payload = json.dumps(output, ensure_ascii=False, indent=2, sort_keys=True, allow_nan=False) + "\n"
+        if args.output:
+            with args.output.open("x", encoding="utf-8") as stream:
+                stream.write(payload)
+        else:
+            print(payload, end="")
+    except (OSError, ValueError, TypeError, UnicodeError) as exc:
+        p.exit(2, f"{p.prog}: error: {exc}\n")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
