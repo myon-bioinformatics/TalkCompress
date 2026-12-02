@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
-from tests._helpers import load as _load, ns
+from importlib import import_module as _load
+from tests._helpers import ns
 
 
 def _mosaic():
-    return _load("sentence_calibrated_mosaic", "SentenceCalibratedMosaic/sentence_calibrated_mosaic.py")
+    return _load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
 
 
 def _density():
-    return _load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
+    return _load("DensityFacadeRoute.density_facade_route")
 
 
 def test_asap_acronym_beats_zh_densifier():
@@ -343,7 +344,7 @@ def test_nl_in_final_phrase_langs():
 def test_phrase_bank_pairs_dual_metric_wins():
     """Every active pair must shrink token AND utf8_bits."""
     t = _mosaic()
-    morpho = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    morpho = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     for src, dst, lang in t.zh_de_phrase_pairs():
         assert lang in t.FINAL_PHRASE_LANGS
         assert t.estimate_tokens(dst) < t.estimate_tokens(src)

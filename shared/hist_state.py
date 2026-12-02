@@ -23,10 +23,9 @@ from __future__ import annotations
 import argparse, json, re, sys
 from pathlib import Path
 
-try:  # package import (pytest, DensityFacadeRoute)
-    from shared.keep_check import check, extract_exact
-except ImportError:  # run as a script from shared/
-    from keep_check import check, extract_exact
+if __name__ == '__main__' and not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from shared.keep_check import check, extract_exact
 
 DECIDED_RE = re.compile(
     r"\b(?:decided|agreed|go with|will use|chose|adopt(?:ed)?)\b|決定|採用|合意|にする|で行く",

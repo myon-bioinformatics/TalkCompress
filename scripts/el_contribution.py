@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from tests._helpers import load  # noqa: E402
+from importlib import import_module as load
 
 _NAMES = (
     "FINAL_TENSE_LANGS",
@@ -64,7 +64,7 @@ def _bank_flips(t) -> list[dict[str, str]]:
 
 
 def measure() -> dict:
-    t = load("sentence_calibrated_mosaic", "SentenceCalibratedMosaic/sentence_calibrated_mosaic.py")
+    t = load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
     texts = _texts()
     a = _run(t, texts, drop_el=False)
     b = _run(t, texts, drop_el=True)

@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from tests._helpers import load
+from importlib import import_module as load
 import copy
 import json
 import reaudit_a_3bot_roundtrip as reaudit_a
@@ -33,7 +33,7 @@ REG = tm.form_registry(json.loads(tm.CONJ_PATH.read_text(encoding="utf-8"))["con
 
 
 def _t():
-    return load("sentence_calibrated_mosaic", "SentenceCalibratedMosaic/sentence_calibrated_mosaic.py")
+    return load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
 
 
 def _c(form, lang, shape="compound"):

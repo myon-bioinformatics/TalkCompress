@@ -13,8 +13,8 @@
 from __future__ import annotations
 
 from pathlib import Path
-from tests._helpers import load
-from tests._helpers import load as _load
+from importlib import import_module as load
+from importlib import import_module as _load
 import importlib.util
 import json
 import roundtrip as rt
@@ -42,7 +42,7 @@ BY_SRC = {e["from"][0]: e for e in BANK["entries"]}
 
 
 def _t():
-    return _load("sentence_calibrated_mosaic", "SentenceCalibratedMosaic/sentence_calibrated_mosaic.py")
+    return _load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
 
 
 def test_de_in_tense_langs():
@@ -235,7 +235,7 @@ WENN = next(e for e in BANK_de_wenn["examples_not_registered"] if e["id"] == "we
 
 
 def _t_de_wenn():
-    return load("sentence_calibrated_mosaic", "SentenceCalibratedMosaic/sentence_calibrated_mosaic.py")
+    return load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
 
 
 def _o200k():
@@ -543,7 +543,7 @@ FIX = ROOT / "SentenceCalibratedMosaic/fixtures"
 
 
 def _t_label_fix_vou_sair_this_vira_fiz():
-    return load("sentence_calibrated_mosaic", "SentenceCalibratedMosaic/sentence_calibrated_mosaic.py")
+    return load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
 
 
 def _read(name):

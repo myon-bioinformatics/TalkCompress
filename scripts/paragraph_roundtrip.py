@@ -42,7 +42,7 @@ Usage::
 """
 from __future__ import annotations
 
-import argparse, difflib, hashlib, importlib.util, json, os, random, re, subprocess, sys, unicodedata
+import argparse, difflib, hashlib, json, os, random, re, subprocess, sys, unicodedata
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -54,9 +54,9 @@ SOURCES = DIR / "sources.json"
 RUN = "para20261113"
 SEEDS = (1, 2, 3)
 
-if str(ROOT / "scripts") not in sys.path:
-    sys.path.insert(0, str(ROOT / "scripts"))
-from roundtrip import norm  # noqa: E402  (same normaliser as the sentence round-trips)
+if __name__ == "__main__" and not __package__:
+    sys.path.insert(0, str(ROOT))
+from scripts.roundtrip import norm  # noqa: E402  (same normaliser as the sentence round-trips)
 
 # ---------------------------------------------------------------------------------------------
 # Official paragraph restore prompt (approved by the owner 2026-11-13, t1203). Changing the text
@@ -105,33 +105,9 @@ def path(kind: str, seed: int | None = None, d: Path | None = None) -> Path:
 
 # --- compression -------------------------------------------------------------------------------
 
-_DZ = None
-
-
 def density():
-    """DensityFacadeRoute with a per-process layer cache (the CLI re-executes each layer per hop)."""
-    global _DZ
-    if _DZ is None:
-        cache: dict[str, object] = {}
-
-        def load(name: str, rel: str):
-            if name not in cache:
-                spec = importlib.util.spec_from_file_location(name, ROOT / rel)
-                mod = importlib.util.module_from_spec(spec)
-                sys.modules[name] = mod
-                spec.loader.exec_module(mod)
-                cache[name] = mod
-            sys.modules[name] = cache[name]
-            return cache[name]
-
-        for p in ("", "shared", "TokenCostHeuristic", "RulePeerCodec", "SentenceCalibratedMosaic",
-                  "ShorthandSessionEdge", "DensityFacadeRoute", "MorphoGrammarMinimal"):
-            q = str(ROOT / p) if p else str(ROOT)
-            if q not in sys.path:
-                sys.path.insert(0, q)
-        _DZ = load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
-        _DZ._load = load
-    return _DZ
+    from DensityFacadeRoute import density_facade_route
+    return density_facade_route
 
 
 def compress(method: str, text: str) -> str:

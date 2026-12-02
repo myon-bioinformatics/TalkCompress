@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import pytest
 
-from tests._helpers import load, ns
+from importlib import import_module as load
+from tests._helpers import ns
 
-dz = load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
-lp = load("lex_policy", "shared/lex_policy.py")
+dz = load("DensityFacadeRoute.density_facade_route")
+lp = load("shared.lex_policy")
 
 
 def _ce(s: str) -> str:

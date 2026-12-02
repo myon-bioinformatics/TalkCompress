@@ -43,10 +43,10 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-for _p in (ROOT / "scripts", ROOT / "shared"):
+for _p in (ROOT, ROOT / "scripts", ROOT / "shared"):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
-import paragraph_roundtrip as pr  # noqa: E402  (pack, prompt, rule scoring: shared, not copied)
+from scripts import paragraph_roundtrip as pr  # noqa: E402  (pack, prompt, rule scoring: shared, not copied)
 
 CATALOG = ROOT / "shared/l3_models.json"
 DEFAULTS = {

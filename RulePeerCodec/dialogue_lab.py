@@ -9,10 +9,10 @@ from __future__ import annotations
 import argparse, hashlib, json, re, time, unicodedata, urllib.request
 from pathlib import Path
 
-try:
-    from RulePeerCodec.rulebook import RuleBook
-except ImportError:
-    from rulebook import RuleBook
+if __name__ == '__main__' and not __package__:
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from RulePeerCodec.rulebook import RuleBook
 
 FIELDS = {'service', 'environment', 'action', 'condition', 'retries', 'keep_backup'}
 INSTRUCTION = (

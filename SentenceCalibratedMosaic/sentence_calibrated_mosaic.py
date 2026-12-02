@@ -39,10 +39,9 @@ import argparse, functools, json, re, sys, unicodedata
 from collections import Counter; from concurrent.futures import as_completed, ThreadPoolExecutor; from functools import lru_cache; from pathlib import Path; from typing import Any
 
 # Token costs live in TokenCostHeuristic (shared estimator); re-exported for callers.
-_TCH_DIR = str(Path(__file__).resolve().parents[1] / "TokenCostHeuristic")
-if _TCH_DIR not in sys.path:
-    sys.path.insert(0, _TCH_DIR)
-from token_cost_heuristic import (  # noqa: E402,F401
+if __name__ == '__main__' and not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from TokenCostHeuristic.token_cost_heuristic import (  # noqa: E402,F401
     DEFAULT_EN_WORDLIST,
     DEFAULT_O200K_CALIB,
     _BRAHMIC_RATES,

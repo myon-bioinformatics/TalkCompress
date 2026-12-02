@@ -945,10 +945,10 @@ def build(gate=None) -> tuple[dict, dict, str]:
     Exception (#29): languages in ``ROUNDTRIP_ENFORCED_LANGS`` (nl, <100M speakers)
     are always gated — a form is adopted only when its recorded AI round-trip status
     is ``pass`` (restore rate >= lt100m threshold 0.9); unverified forms are dropped."""
-    from tests._helpers import load
+    from importlib import import_module as load
 
     _RT_DATA.clear()
-    t = load("sentence_calibrated_mosaic", "SentenceCalibratedMosaic/sentence_calibrated_mosaic.py")
+    t = load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
     conj = json.loads(CONJ_PATH.read_text(encoding="utf-8"))["conj"]
     existing = _existing_sources(t)
     reg = form_registry(conj)

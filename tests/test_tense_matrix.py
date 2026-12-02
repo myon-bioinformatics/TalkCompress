@@ -11,7 +11,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import tense_matrix as tm  # noqa: E402
 
-from tests._helpers import load as _load
+from importlib import import_module as _load
 
 
 def load_vendored(name, relpath):
@@ -35,7 +35,7 @@ _CELL_BY_ID = {f"mx-{c['verb']}-{c['tense']}-{c['subject']}": c for c in CELLS}
 
 
 def _t():
-    return _load("sentence_calibrated_mosaic", "SentenceCalibratedMosaic/sentence_calibrated_mosaic.py")
+    return _load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
 
 
 def test_generator_outputs_up_to_date():

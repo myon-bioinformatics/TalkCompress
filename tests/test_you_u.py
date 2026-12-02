@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from tests._helpers import load
+from importlib import import_module as load
 
-t = load("sentence_calibrated_mosaic", "SentenceCalibratedMosaic/sentence_calibrated_mosaic.py")
+t = load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
 
 
 def test_u_is_cheaper_by_utf8_at_equal_tokens():

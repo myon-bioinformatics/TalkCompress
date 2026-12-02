@@ -12,11 +12,12 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tests._helpers import load, ns  # noqa: E402
+from importlib import import_module as load
+from tests._helpers import ns
 
 
 def test_resolve_layer_aliases():
-    c = load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
+    c = load("DensityFacadeRoute.density_facade_route")
     assert c.resolve_layer("1") == "A"
     assert c.resolve_layer("mosaic") == "B"
     assert c.resolve_layer("C") == "C"
@@ -24,13 +25,13 @@ def test_resolve_layer_aliases():
 
 
 def test_route_shorthand_via_density_facade_route():
-    c = load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
+    c = load("DensityFacadeRoute.density_facade_route")
     out = c.transform_line("C", "for your information", ns())
     assert "FYI" in out
 
 
 def test_route_jsonl_via_density_facade_route():
-    c = load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
+    c = load("DensityFacadeRoute.density_facade_route")
     raw = json.dumps({"role": "user", "text": "thank you"}, ensure_ascii=False)
     out = c.process_jsonl(raw, ns(), default_layer="C")
     obj = json.loads(out)
@@ -39,7 +40,7 @@ def test_route_jsonl_via_density_facade_route():
 
 
 def test_route_rule_peer_codec_via_density_facade_route():
-    c = load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
+    c = load("DensityFacadeRoute.density_facade_route")
     n = ns(key="route-key", mode="encode")
     env = c.transform_line("A", "hi", n)
     n.mode = "decode"
@@ -48,7 +49,7 @@ def test_route_rule_peer_codec_via_density_facade_route():
 
 
 def test_convo_lexicon_flag(tmp_path):
-    c = load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
+    c = load("DensityFacadeRoute.density_facade_route")
     lex = tmp_path / "lex.json"
     lex.write_text(json.dumps({"special phrase": "SP"}), encoding="utf-8")
     out = c.transform_line("C", "use the special phrase now", ns(lexicon=str(lex)))
@@ -56,7 +57,7 @@ def test_convo_lexicon_flag(tmp_path):
 
 
 def test_convo_file_and_out(tmp_path):
-    c = load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
+    c = load("DensityFacadeRoute.density_facade_route")
     inp = tmp_path / "in.txt"
     outp = tmp_path / "out.txt"
     inp.write_text("for your information", encoding="utf-8")
@@ -66,7 +67,7 @@ def test_convo_file_and_out(tmp_path):
 
 
 def test_budget_shrinks():
-    c = load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
+    c = load("DensityFacadeRoute.density_facade_route")
     text = "um thank you for your information please let me know as soon as possible"
     out = c.run_budget(text, ns(), budget=40, layers=["C", "E"])
     assert len(out) < len(text)
@@ -74,14 +75,14 @@ def test_budget_shrinks():
 
 
 def test_budget_passthrough_when_under():
-    c = load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
+    c = load("DensityFacadeRoute.density_facade_route")
     text = "hi"
     out = c.run_budget(text, ns(), budget=100, layers=["C", "E"])
     assert out == text
 
 
 def test_budget_cli_stats(capsys):
-    c = load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
+    c = load("DensityFacadeRoute.density_facade_route")
     rc = c.main(
         [
             "--budget",
@@ -101,7 +102,7 @@ def test_budget_cli_stats(capsys):
 
 
 def test_role_layers_jsonl():
-    c = load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
+    c = load("DensityFacadeRoute.density_facade_route")
     raw = "\n".join(
         [
             json.dumps({"role": "system", "text": "Keep this exact system prompt."}),
@@ -119,7 +120,7 @@ def test_role_layers_jsonl():
 
 
 def test_role_layers_cli(tmp_path):
-    c = load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
+    c = load("DensityFacadeRoute.density_facade_route")
     inp = tmp_path / "chat.jsonl"
     inp.write_text(
         json.dumps({"role": "user", "text": "for your information"})
@@ -147,14 +148,14 @@ def test_role_layers_cli(tmp_path):
 
 
 def test_parse_role_layers_plus():
-    c = load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
+    c = load("DensityFacadeRoute.density_facade_route")
     m = c.parse_role_layers("user=C+E,system=skip")
     assert m["user"] == ["C", "E"]
     assert m["system"] == "identity"
 
 
 def test_auto_returns_nonempty():
-    c = load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
+    c = load("DensityFacadeRoute.density_facade_route")
     text = "Hello there friend. こんにちは世界。Thanks for your information."
     layers = c.choose_auto_layers(text, ns())
     assert layers
@@ -165,7 +166,7 @@ def test_auto_returns_nonempty():
 
 
 def test_auto_cli(capsys):
-    c = load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
+    c = load("DensityFacadeRoute.density_facade_route")
     rc = c.main(["--auto", "--text", "lol as soon as possible please"])
     assert rc == 0
     out = capsys.readouterr().out.strip()
@@ -174,7 +175,7 @@ def test_auto_cli(capsys):
 
 
 def test_auto_machine_appends_a_when_key():
-    c = load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
+    c = load("DensityFacadeRoute.density_facade_route")
     layers = c.choose_auto_layers("hello world asap", ns(auto_machine=True, key="secret"))
     assert "A" in layers
 
@@ -183,7 +184,7 @@ def test_convo_lex_policy_flag(tmp_path):
     import shared.lex_policy as lp
 
     backup = lp.dump_policy()
-    c = load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
+    c = load("DensityFacadeRoute.density_facade_route")
     pol = tmp_path / "p.json"
     pol.write_text(
         json.dumps({"fillers_en": ["zzzzz"], "fillers_ja": []}),
@@ -199,7 +200,7 @@ def test_convo_lex_policy_flag(tmp_path):
 
 
 def test_window_keeps_last_n():
-    c = load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
+    c = load("DensityFacadeRoute.density_facade_route")
     raw = "\n".join(
         [
             json.dumps({"role": "user", "text": "one ASAP"}),
@@ -219,7 +220,7 @@ def test_window_keeps_last_n():
 
 
 def test_window_keep_system():
-    c = load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
+    c = load("DensityFacadeRoute.density_facade_route")
     raw = "\n".join(
         [
             json.dumps({"role": "system", "text": "SYSTEM_PROMPT_KEEP"}),
@@ -242,7 +243,7 @@ def test_window_keep_system():
 
 
 def test_window_budget_drops_oldest():
-    c = load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
+    c = load("DensityFacadeRoute.density_facade_route")
     raw = "\n".join(
         [
             json.dumps({"role": "user", "text": "AAAAAAAAAA"}),
@@ -262,7 +263,7 @@ def test_window_budget_drops_oldest():
 
 
 def test_apply_window_unit():
-    c = load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
+    c = load("DensityFacadeRoute.density_facade_route")
     rows = [
         {"role": "system", "text": "S"},
         {"role": "user", "text": "a"},
@@ -275,14 +276,14 @@ def test_apply_window_unit():
 
 
 def test_profile_load_mcp_short():
-    c = load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
+    c = load("DensityFacadeRoute.density_facade_route")
     prof = c.load_profile("mcp-short")
     assert prof.get("pipeline") == "C,E"
     assert prof.get("aggressive_fillers") is True
 
 
 def test_profile_cli_override(capsys):
-    c = load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
+    c = load("DensityFacadeRoute.density_facade_route")
     rc = c.main(
         [
             "--profile",
@@ -299,7 +300,7 @@ def test_profile_cli_override(capsys):
 
 
 def test_profile_machine_needs_key():
-    c = load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
+    c = load("DensityFacadeRoute.density_facade_route")
     try:
         c.main(["--profile", "machine", "--text", "hello"])
         assert False, "expected SystemExit"
@@ -308,7 +309,7 @@ def test_profile_machine_needs_key():
 
 
 def test_min_ratio_fail():
-    c = load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
+    c = load("DensityFacadeRoute.density_facade_route")
     rc = c.main(
         [
             "--layer",
@@ -323,7 +324,7 @@ def test_min_ratio_fail():
 
 
 def test_min_ratio_allow_weak():
-    c = load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
+    c = load("DensityFacadeRoute.density_facade_route")
     rc = c.main(
         [
             "--layer",
@@ -339,7 +340,7 @@ def test_min_ratio_allow_weak():
 
 
 def test_protect_via_convo():
-    c = load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
+    c = load("DensityFacadeRoute.density_facade_route")
     rc = c.main(
         [
             "--layer",
@@ -352,7 +353,7 @@ def test_protect_via_convo():
 
 
 def test_pack_via_convo(capsys):
-    c = load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
+    c = load("DensityFacadeRoute.density_facade_route")
     rc = c.main(
         [
             "--layer",
@@ -369,7 +370,7 @@ def test_pack_via_convo(capsys):
 
 
 def test_fingerprint_key_cli(capsys):
-    c = load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
+    c = load("DensityFacadeRoute.density_facade_route")
     rc = c.main(["--fingerprint-key", "--key", "secret-demo", "--layer", "C", "--text", "x"])
     assert rc == 0
     err = capsys.readouterr().err.strip()
@@ -377,8 +378,8 @@ def test_fingerprint_key_cli(capsys):
 
 
 def test_density_facade_route_rule_state_without_key(tmp_path):
-    c = load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
-    rb = load("rule_peer_codec_rulebook", "RulePeerCodec/rulebook.py")
+    c = load("DensityFacadeRoute.density_facade_route")
+    rb = load("RulePeerCodec.rulebook")
     state = tmp_path / "book.json"
     book = rb.RuleBook.load(state)
     book.declare("alpha beta gamma", "r1")
@@ -393,7 +394,7 @@ def test_density_facade_route_rule_state_without_key(tmp_path):
 
 def test_density_facade_route_translate_min_wires_to_b(capsys):
     """D only routes --translate-min into SentenceCalibratedMosaic (B)."""
-    h = load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
+    h = load("DensityFacadeRoute.density_facade_route")
     rc = h.main(
         ["--layer", "B", "--translate-min", "--text", "Good morning. See you later."]
     )

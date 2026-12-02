@@ -16,7 +16,7 @@ from __future__ import annotations
 import importlib.util
 from collections import Counter
 from pathlib import Path
-from tests._helpers import load
+from importlib import import_module as load
 from types import SimpleNamespace
 
 import copy
@@ -177,7 +177,7 @@ def test_parent_judge_table_is_unchanged():
 
 
 def test_failed_future_candidates_removed_and_labels_match_runtime():
-    t = load("tessera_el_gate", "SentenceCalibratedMosaic/sentence_calibrated_mosaic.py")
+    t = load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
     bank = fixture("es_fr_tense.json")
     for entry in bank["entries"]:
         if entry["id"] not in {"find-fut-1s", "find-fut-goingto-1s", "take-fut-1s", "take-fut-goingto-1s"}:
@@ -455,15 +455,15 @@ def test_passing_forms_restored_and_failing_forms_reversed():
 
 @pytest.mark.parametrize("raw,out", [("I will take", "tomaré"), ("I will find", "acharei")])
 def test_restored_futures_convert_at_runtime(raw, out):
-    from tests._helpers import load
-    talk = load("rt4_tense_guard", "SentenceCalibratedMosaic/sentence_calibrated_mosaic.py")
+    from importlib import import_module as load
+    talk = load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
     assert talk.apply_es_fr_tense(raw) == out
 
 
 @pytest.mark.parametrize("raw", ["as a result", "for this reason"])
 def test_reversed_phrases_stay_english_at_runtime(raw):
-    from tests._helpers import load
-    talk = load("rt4_phrase_guard", "SentenceCalibratedMosaic/sentence_calibrated_mosaic.py")
+    from importlib import import_module as load
+    talk = load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
     assert talk.apply_zh_de_phrases(raw) == raw
 
 
@@ -869,8 +869,8 @@ def test_quarantined_failure_evidence_and_sources_reserved(name, removed):
     assert len(reversed_entries) == removed
     assert all(e["lang"] == "pt" and "0/9" in e["why_dropped"] and "actual restorations" in e["why_dropped"] for e in reversed_entries)
     if name != "pt_el_latin_phrases":
-        from tests._helpers import load
-        talk = load("pt_source_guard", "SentenceCalibratedMosaic/sentence_calibrated_mosaic.py")
+        from importlib import import_module as load
+        talk = load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
         reserved = tm._existing_sources(talk)
         assert all(s.lower() in reserved for e in reversed_entries for s in e["from"])
 
@@ -1131,7 +1131,7 @@ def test_scoped_zh_evidence(form, eid, restored, completed, loaded):
 
 
 def test_runtime_pairs_after_gate():
-    t = load("mosaic_zh_gate", "SentenceCalibratedMosaic/sentence_calibrated_mosaic.py")
+    t = load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
     zh_entry_forms = {e["to"] for e in fixture("zh_de_phrases.json")["entries"] if e["lang"] == "zh"}
     loaded = {r for _, r, lg in t.zh_de_phrase_pairs() if lg == "zh"} & zh_entry_forms
     # 电话 (phone number) is back via the reaudit_b_4bot context round-trip.

@@ -134,8 +134,8 @@ def test_bank_data_follows_the_results():
                                      ("it will go", "ira"), ("this will go", "this ira"), ("I arrived", "arrivé"),
                                      ("it will come", "virá"), ("I tried", "essayé"), ("we thought", "we thought")])
 def test_runtime_conversion(raw, out):
-    from tests._helpers import load
-    talk = load("reaudit_a_runtime", "SentenceCalibratedMosaic/sentence_calibrated_mosaic.py")
+    from importlib import import_module as load
+    talk = load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
     assert talk.apply_es_fr_tense(raw) == out
 
 
