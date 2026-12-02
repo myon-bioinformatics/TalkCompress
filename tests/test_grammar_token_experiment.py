@@ -141,3 +141,14 @@ def test_output_serializes_unicode_and_null_without_nan():
     assert "🍠" not in blob
     assert "tokenizer_tokens" in blob
     assert "null" in blob
+
+def test_existing_base64_baselines_and_full_recovery_are_accounted():
+    result = experiment(codec=ExistingStyleFakeCodec, repeats=3)
+    assert set(result["baselines"]) == {"dna", "rna", "protein", "json"}
+    assert all([m["method"] for m in methods] == ["base64url", "base64url-deflate"]
+               for methods in result["baselines"].values())
+    row = next(r for r in result["results"] if r["status"] == "measured")
+    expected = row["session_utf8"]["compressed_total"] + 3 * row["original_utf8_bytes"]
+    assert row["session_utf8_full_resend"]["compressed_total"] == expected
+    assert row["session_utf8_full_resend"]["beneficial"] is False
+    assert row["session_tokens_full_resend"] is None
