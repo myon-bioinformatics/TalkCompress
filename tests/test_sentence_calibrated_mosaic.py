@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from SentenceCalibratedMosaic import sentence_calibrated_mosaic as T
 from SentenceCalibratedMosaic import sentence_calibrated_mosaic as t
-from tests._helpers import load as _load
+from importlib import import_module as _load
 import unicodedata
 
 import pytest
@@ -26,7 +26,7 @@ Unlike C ShorthandSessionEdge, B does not apply the agreed ledger patches.
 
 
 def _mosaic():
-    return _load("sentence_calibrated_mosaic", "SentenceCalibratedMosaic/sentence_calibrated_mosaic.py")
+    return _load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
 
 
 # --- LID / RLE mosaic (keep expanding patterns) ---

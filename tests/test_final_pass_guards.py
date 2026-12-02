@@ -16,7 +16,7 @@ from SentenceCalibratedMosaic.sentence_calibrated_mosaic import _subject_aux_var
 from SentenceCalibratedMosaic.sentence_calibrated_mosaic import apply_es_fr_tense
 from SentenceCalibratedMosaic.sentence_calibrated_mosaic import tense_matrix_pairs
 from pathlib import Path
-from tests._helpers import load as _load
+from importlib import import_module as _load
 import json
 import re
 
@@ -283,7 +283,7 @@ CONNECTORS = ["that", "which", "who", "if", "when", "because", "", "and"]
 
 
 def _t():
-    return _load("sentence_calibrated_mosaic", "SentenceCalibratedMosaic/sentence_calibrated_mosaic.py")
+    return _load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
 
 
 def _embedded_sources():
