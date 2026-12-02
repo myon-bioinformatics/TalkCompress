@@ -23,6 +23,65 @@ class TurnCost:
     exact_roundtrip: bool
 
 
+
+def measure_transformed_session(
+    messages: Sequence[str], *,
+    setup_wire: str,
+    encode: Callable[[str], str],
+    decode: Callable[[str], str],
+    count: Callable[[str], int] = utf8_bytes,
+    unit: str = "utf8_bytes",
+    recovery_messages: Sequence[str] | None = None,
+) -> dict:
+    """Account for one shared wire grammar and N exact reversible messages.
+
+    Same accounting as RuleBook sessions, but caller supplies an existing
+    encoder/decoder. The codec and its binaries are not sent over the wire.
+    """
+    if recovery_messages is None:
+        recovery_messages = [""] * len(messages)
+    if len(recovery_messages) != len(messages):
+        raise ValueError("one recovery message is required per turn")
+    if type(setup_wire) is not str:
+        raise TypeError("setup_wire must be text")
+
+    def cost(text: str) -> int:
+        if type(text) is not str:
+            raise TypeError("encode/decode/count inputs must be text")
+        value = count(text)
+        if type(value) is not int or value < 0:
+            raise ValueError("count must return a nonnegative integer")
+        return value
+
+    setup = cost(setup_wire)
+    turns = []
+    raw_total = 0
+    compressed_total = setup
+    break_even = None
+    exact = True
+    for index, (original, recovery) in enumerate(zip(messages, recovery_messages), 1):
+        encoded = encode(original)
+        roundtrip = decode(encoded) == original
+        turn = TurnCost(cost(original), cost(encoded), cost(recovery), roundtrip)
+        turns.append(asdict(turn))
+        raw_total += turn.original
+        compressed_total += turn.encoded + turn.recovery
+        exact = exact and roundtrip
+        if break_even is None and exact and compressed_total < raw_total:
+            break_even = index
+    return {
+        "unit": unit,
+        "setup": setup,
+        "turns": turns,
+        "original_total": raw_total,
+        "compressed_total": compressed_total,
+        "net_saved": raw_total - compressed_total,
+        "first_saving_turn": break_even,
+        "exact_roundtrip": exact,
+        "beneficial": exact and compressed_total < raw_total,
+    }
+
+
 def measure_session(
     book: RuleBook,
     messages: Sequence[str],
@@ -51,38 +110,16 @@ an offline accounting experiment, not an LLM quality or transport benchmark.
             raise ValueError("count must return a nonnegative integer")
         return value
 
-    # Snapshot: neither observation nor auto-adoption changes the experiment.
+    # Snapshot: peer and sender use the same frozen rules.
     payload = book.export_rules()
     wire = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
     peer = RuleBook(auto_adopt=False)
     peer.import_rules(json.loads(wire), merge=False)
-    setup = cost(wire)
-    turns = []
-    raw_total = 0
-    compressed_total = setup
-    break_even = None
-    exact = True
-    for index, (text, recovery) in enumerate(zip(messages, recovery_messages), 1):
-        encoded = book.encode_with_rules(text)
-        turn = TurnCost(cost(text), cost(encoded), cost(recovery),
-                        peer.decode_with_rules(encoded) == text)
-        turns.append(asdict(turn))
-        raw_total += turn.original
-        compressed_total += turn.encoded + turn.recovery
-        exact = exact and turn.exact_roundtrip
-        if break_even is None and compressed_total < raw_total:
-            break_even = index
-    return {
-        "unit": unit,
-        "setup": setup,
-        "turns": turns,
-        "original_total": raw_total,
-        "compressed_total": compressed_total,
-        "net_saved": raw_total - compressed_total,
-        "first_saving_turn": break_even,
-        "exact_roundtrip": exact,
-        "beneficial": exact and compressed_total < raw_total,
-    }
+    return measure_transformed_session(
+        messages, setup_wire=wire, encode=book.encode_with_rules,
+        decode=peer.decode_with_rules, count=count, unit=unit,
+        recovery_messages=recovery_messages,
+    )
 
 
 def main() -> None:
