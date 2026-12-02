@@ -249,33 +249,19 @@ def ensure_lex_breakdown(convention: dict[str, Any]) -> dict[str, Any]:
 
 
 
-def _load_layer(mod_name: str, rel: str) -> Any:
-    """Load a sibling layer module by path (B/E are not package imports)."""
-    import importlib.util
-    import sys
-
-    if mod_name in sys.modules:
-        return sys.modules[mod_name]
-    path = _ROOT / rel
-    spec = importlib.util.spec_from_file_location(mod_name, path)
-    if spec is None or spec.loader is None:
-        raise ImportError(f"cannot load {path}")
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[mod_name] = mod
-    spec.loader.exec_module(mod)
-    return mod
-
-
 def _estimator() -> Any:
-    return _load_layer("token_cost_heuristic", "TokenCostHeuristic/token_cost_heuristic.py")
+    from TokenCostHeuristic import token_cost_heuristic
+    return token_cost_heuristic
 
 
 def _mosaic() -> Any:
-    return _load_layer("sentence_calibrated_mosaic", "SentenceCalibratedMosaic/sentence_calibrated_mosaic.py")
+    from SentenceCalibratedMosaic import sentence_calibrated_mosaic
+    return sentence_calibrated_mosaic
 
 
 def _morpho() -> Any:
-    return _load_layer("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    from MorphoGrammarMinimal import morpho_grammar_minimal
+    return morpho_grammar_minimal
 
 
 def _ratio(before: int, after: int) -> float | None:

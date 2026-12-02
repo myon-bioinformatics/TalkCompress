@@ -29,6 +29,9 @@ from __future__ import annotations
 import argparse, base64, hashlib, hmac, secrets, struct, sys, unicodedata
 from pathlib import Path; from typing import Final
 
+if __name__ == '__main__' and not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 MAGIC: Final[bytes] = b"RPC1"
 VERSION: Final[int] = 1
 NONCE_LEN: Final[int] = 16
@@ -250,20 +253,6 @@ def _read_key(args: argparse.Namespace) -> bytes | str:
     raise SystemExit("provide --key or --key-file")
 
 
-def _load_rulebook():
-    """Import sibling rulebook module without requiring package install."""
-    import importlib.util
-
-    rb_path = Path(__file__).resolve().parent / "rulebook.py"
-    spec = importlib.util.spec_from_file_location("rule_peer_codec_rulebook", rb_path)
-    if spec is None or spec.loader is None:
-        raise SystemExit(f"cannot load {rb_path}")
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules["rule_peer_codec_rulebook"] = mod
-    spec.loader.exec_module(mod)
-    return mod
-
-
 def _rule_text(args: argparse.Namespace) -> str:
     if args.file:
         return Path(args.file).read_text(encoding="utf-8")
@@ -402,7 +391,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.mode.startswith("rule-"):
         import json as _json
 
-        rb = _load_rulebook()
+        from RulePeerCodec import rulebook as rb
         if not args.state:
             raise SystemExit(f"{args.mode} requires --state PATH")
         book = rb.RuleBook.load(args.state, threshold=args.threshold)

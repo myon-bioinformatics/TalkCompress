@@ -1,22 +1,34 @@
-"""Layer modules are executed once per pytest process."""
-
-from __future__ import annotations
-
+"""Canonical imports use Python's normal module cache, not global aliases."""
+import subprocess
 import sys
+from pathlib import Path
 
-from tests._helpers import load
-
-
-def test_load_returns_same_module_object():
-    a = load("rule_peer_codec_rulebook", "RulePeerCodec/rulebook.py")
-    b = load("rule_peer_codec_rulebook", "RulePeerCodec/rulebook.py")
-    assert a is b
-    assert sys.modules["rule_peer_codec_rulebook"] is a
+from DensityFacadeRoute import density_facade_route as density
+from MorphoGrammarMinimal import morpho_grammar_minimal as morpho
+from RulePeerCodec import rulebook
+from shared import ledger
+from scripts import paragraph_roundtrip
 
 
-def test_density_layer_loader_reuses_morpho_grammar_minimal():
-    first = load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
-    density = load("density_facade_route", "DensityFacadeRoute/density_facade_route.py")
-    again = density._load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
-    assert again is first
-    assert load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py") is first
+def test_runtime_and_measurements_share_the_canonical_modules():
+    assert ledger._morpho() is morpho
+    assert paragraph_roundtrip.density() is density
+    assert sys.modules["RulePeerCodec.rulebook"] is rulebook
+
+
+def test_clean_process_has_no_short_name_aliases():
+    root = Path(__file__).resolve().parents[1]
+    code = """
+import sys
+from DensityFacadeRoute import density_facade_route as density
+from MorphoGrammarMinimal import morpho_grammar_minimal as morpho
+from SentenceCalibratedMosaic import sentence_calibrated_mosaic
+from RulePeerCodec import rulebook, rule_peer_codec
+from shared import ledger
+assert ledger._morpho() is morpho
+assert density.main(["--layer", "E", "--text", "a cat"]) == 0
+assert all(name not in sys.modules for name in (
+    "morpho_grammar_minimal", "sentence_calibrated_mosaic", "token_cost_heuristic",
+    "rule_peer_codec_rulebook", "rule_peer_codec", "density_facade_route"))
+"""
+    subprocess.run([sys.executable, "-S", "-c", code], cwd=root, check=True)

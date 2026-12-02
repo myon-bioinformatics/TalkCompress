@@ -25,10 +25,12 @@ Agreed human conventions (under/below→下, 凹凸, …) live under
 
 from __future__ import annotations
 
-import argparse, importlib.util, json, pathlib, re, sys
+import argparse, json, pathlib, re, sys
 from typing import Any
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+if __name__ == '__main__' and not __package__:
+    sys.path.insert(0, str(ROOT))
 
 _LAYER_ALIASES: dict[str, str] = {
     "1": "A",
@@ -74,17 +76,6 @@ _LAYER_ALIASES: dict[str, str] = {
 
 FINAL_ZH_DE_STEP = "B-final-zh-de"
 FINAL_TOKEN_STEP = FINAL_ZH_DE_STEP  # preferred name
-
-
-def _load(mod_name: str, rel: str):
-    path = ROOT / rel
-    spec = importlib.util.spec_from_file_location(mod_name, path)
-    if spec is None or spec.loader is None:
-        raise ImportError(f"cannot load {path}")
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[mod_name] = mod
-    spec.loader.exec_module(mod)
-    return mod
 
 
 def resolve_layer(raw: str) -> str:
@@ -460,7 +451,7 @@ def _run_a(text: str, args: argparse.Namespace, *, decode: bool = False) -> str:
     --key alone → classic envelope.
     both → rule-encode then envelope (or unwrap then rule-decode).
     """
-    z = _load("rule_peer_codec", "RulePeerCodec/rule_peer_codec.py")
+    from RulePeerCodec import rule_peer_codec as z
     key = _resolve_zip_key(args)
     rule_state = getattr(args, "rule_state", None)
     aad = getattr(args, "aad", None) or ""
@@ -472,7 +463,7 @@ def _run_a(text: str, args: argparse.Namespace, *, decode: bool = False) -> str:
     rb_mod = None
     book = None
     if rule_state:
-        rb_mod = _load("rule_peer_codec_rulebook", "RulePeerCodec/rulebook.py")
+        from RulePeerCodec import rulebook as rb_mod
         book = rb_mod.RuleBook.load(rule_state)
 
     if decode:
@@ -497,7 +488,7 @@ def _run_a(text: str, args: argparse.Namespace, *, decode: bool = False) -> str:
 
 
 def _run_b(text: str, args: argparse.Namespace) -> str:
-    t = _load("sentence_calibrated_mosaic", "SentenceCalibratedMosaic/sentence_calibrated_mosaic.py")
+    from SentenceCalibratedMosaic import sentence_calibrated_mosaic as t
     mode = getattr(args, "mode", None) or "compress"
     langs = None
     if args.langs:
@@ -531,7 +522,7 @@ def _run_b(text: str, args: argparse.Namespace) -> str:
 
 
 def _run_c(text: str, args: argparse.Namespace) -> str:
-    s = _load("shorthand_session_edge", "ShorthandSessionEdge/shorthand_session_edge.py")
+    from ShorthandSessionEdge import shorthand_session_edge as s
     sess = s.Session()
     packs = getattr(args, "pack", None)
     if packs:
@@ -557,7 +548,7 @@ def _run_c(text: str, args: argparse.Namespace) -> str:
 
 
 def _run_e(text: str, args: argparse.Namespace) -> str:
-    m = _load("morpho_grammar_minimal", "MorphoGrammarMinimal/morpho_grammar_minimal.py")
+    from MorphoGrammarMinimal import morpho_grammar_minimal as m
     mode = getattr(args, "mode", None) or "compress"
     if mode == "expand":
         return m.expand(text, counters=not getattr(args, "no_counters", False))
@@ -592,7 +583,7 @@ def _run_e(text: str, args: argparse.Namespace) -> str:
 
 def _run_final_zh_de(text: str, args: argparse.Namespace) -> str:
     """B final token pass — compounds/ZH densifiers + ES/FR tense + zh|de minify."""
-    t = _load("sentence_calibrated_mosaic", "SentenceCalibratedMosaic/sentence_calibrated_mosaic.py")
+    from SentenceCalibratedMosaic import sentence_calibrated_mosaic as t
     bank = getattr(args, "translation_bank", None) or None
     if isinstance(bank, str) and not bank.strip():
         bank = None
@@ -939,8 +930,6 @@ def process_jsonl(
     if getattr(args, "hist_state", False) and window is not None:
         # G2: old rows become one state block (placed after system rows); the last
         # `window` rows stay verbatim. A budget, if set, still drops oldest afterwards.
-        if str(ROOT) not in sys.path:
-            sys.path.insert(0, str(ROOT))
         from shared.hist_state import summarize_old
 
         transformed_rows, _, _ = summarize_old(transformed_rows, window)
@@ -1313,7 +1302,7 @@ def main(argv: list[str] | None = None) -> int:
         key = _resolve_zip_key(args)
         if not key:
             raise SystemExit("--fingerprint-key requires --key or --key-file")
-        z = _load("rule_peer_codec", "RulePeerCodec/rule_peer_codec.py")
+        from RulePeerCodec import rule_peer_codec as z
         fp = z.key_fingerprint(key)
         print(fp, file=sys.stderr)
         return 0
@@ -1346,8 +1335,6 @@ def main(argv: list[str] | None = None) -> int:
                 )
 
     if getattr(args, "lex_policy", None):
-        if str(ROOT) not in sys.path:
-            sys.path.insert(0, str(ROOT))
         from shared.lex_policy import load_policy
 
         load_policy(args.lex_policy)
