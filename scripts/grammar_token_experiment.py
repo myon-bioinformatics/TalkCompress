@@ -21,7 +21,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from RulePeerCodec.session_cost import measure_transformed_session, utf8_bytes
-from scripts.compare_spell_alphabets import _load_codec, _load_packer, samples
+from scripts.compare_spell_alphabets import _load_codec, _load_packer, samples, compare_bytes
 from scripts.temporary_grammar import encode, decode
 
 # Each alphabet contains exactly 64 distinct, NFC-stable Unicode codepoints.
@@ -103,7 +103,7 @@ def _grammars(original: str, kind: str, alphabet: str, *, packer):
     return specs
 
 
-def _session(original: str, encoded: str, wire: str, *, repeats: int, count, unit: str):
+def _session(original: str, encoded: str, wire: str, *, repeats: int, count, unit: str, full_resend=False):
     # A fixed message repeated N times: exact byte-level decoding is performed
     # before the cost calculation, and the same text is reused for each turn.
     def encode_known(text):
@@ -119,6 +119,7 @@ def _session(original: str, encoded: str, wire: str, *, repeats: int, count, uni
     return measure_transformed_session(
         [original] * repeats, setup_wire=wire,
         encode=encode_known, decode=decode_known, count=count, unit=unit,
+        recovery_messages=[original] * repeats if full_resend else None,
     )
 
 
@@ -135,7 +136,11 @@ def experiment(*, codec, packer=None, tokenizer=None, tokenizer_name="none", rep
     if type(repeats) is not int or not 1 <= repeats <= 4096:
         raise ValueError("repeats must be 1..4096")
     report = []
+    baselines = {}
     for kind, raw in cases().items():
+        baselines[kind] = [m for m in compare_bytes(raw, alphabet=ALPHABETS["hiragana"],
+                                                   codec=codec, count=tokenizer)
+                           if m["method"].startswith("base64url")]
         original = raw.decode("utf-8")
         for charset, alphabet in ALPHABETS.items():
             # Let the actual CCCC implementation validate each alphabet.
@@ -168,7 +173,13 @@ def experiment(*, codec, packer=None, tokenizer=None, tokenizer_name="none", rep
                     "grammar_share_tokens": tokenizer(wire) if tokenizer is not None else None,
                     "exact_roundtrip": True,
                     "session_utf8": _compact(bytes_session),
+                    "session_utf8_full_resend": _compact(_session(
+                        original, transformed, wire, repeats=repeats, count=utf8_bytes,
+                        unit="utf8_bytes", full_resend=True)),
                     "session_tokens": _compact(token_session) if token_session else None,
+                    "session_tokens_full_resend": (_compact(_session(
+                        original, transformed, wire, repeats=repeats, count=tokenizer,
+                        unit="tokens", full_resend=True)) if tokenizer is not None else None),
                     "break_even_utf8": _break_even(bytes_session["setup"],
                                                     bytes_session["turns"][0]["original"],
                                                     bytes_session["turns"][0]["encoded"]),
@@ -183,7 +194,7 @@ def experiment(*, codec, packer=None, tokenizer=None, tokenizer_name="none", rep
         "tokenizer_tokens": "measured" if tokenizer is not None else None,
         "token_policy": "tokenizer_compat._tik: leading space for nonempty text; no chat template",
         "session_policy": "grammar JSON sent once; each message tokenized separately; no retries, framing or codec distribution",
-        "results": report,
+        "baselines": baselines, "results": report,
     }
 
 
