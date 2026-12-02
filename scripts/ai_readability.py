@@ -245,7 +245,8 @@ def build_llama(dest: Path, commit: str = DEFAULTS["llama_commit"]) -> dict:
             raise SystemExit(f"fetched {head}, expected {commit}")
         run("cmake", "-S", ".", "-B", "build", "-DCMAKE_BUILD_TYPE=Release", "-DBUILD_SHARED_LIBS=OFF",
             "-DGGML_NATIVE=OFF", "-DGGML_AVX2=ON", "-DGGML_FMA=ON", "-DGGML_F16C=ON", "-DLLAMA_CURL=OFF",
-            "-DLLAMA_BUILD_TESTS=OFF", "-DLLAMA_BUILD_EXAMPLES=OFF")
+            "-DLLAMA_BUILD_TESTS=OFF", "-DLLAMA_BUILD_EXAMPLES=OFF",
+            "-DLLAMA_USE_PREBUILT_UI=OFF")   # 🌐 the server is used as an API: no web UI, so no download of the UI's moving "latest"
         run("cmake", "--build", "build", "--target", "llama-server", "-j", str(os.cpu_count() or 2))
         dest.mkdir(parents=True, exist_ok=True)
         for f in (src / "build/bin").iterdir():
