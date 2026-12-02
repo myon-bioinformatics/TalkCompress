@@ -231,3 +231,30 @@ def test_measured_matrix_with_real_checkouts(name):
             assert session["first_saving_turn"] == (
                 expected_first if expected_first is not None and expected_first <= 64 else None)
             assert session["compressed_total"] == session["setup"] + 64 * session["per_turn"]["encoded"]
+
+
+def test_inline_json_and_grammar_cli_preserve_wire(capsys, monkeypatch):
+    from scripts import grammar_token_experiment as bench
+
+    monkeypatch.setattr(bench, "_load_codec", lambda _: (None, ExistingStyleFakeCodec))
+    source = ' "日本" '
+    grammar = json.dumps({"version": 1, "steps": [{"op": "cccc.spell",
+                                                  "alphabet": ALPHABETS["hiragana"]}]},
+                         ensure_ascii=False, indent=2)
+    bench.main(["--cccc-root", ".", "--input-json", source, "--grammar-json", grammar,
+                "--tokenizer", "none", "--repeats", "2"])
+    doc = json.loads(capsys.readouterr().out)
+    assert doc["dataset"] == "inline-json"
+    row, = doc["results"]
+    assert row["exact_roundtrip"] and row["original_utf8_bytes"] == len(source.encode())
+    assert row["grammar_share_utf8_bytes"] == len(grammar.encode())
+    assert row["session_utf8"]["setup"] == len(grammar.encode())
+
+
+@pytest.mark.parametrize("options", [
+    {"input_json": "invalid"}, {"input_json": '"漢"' * 8192},
+    {"grammar_json": "{}"}, {"input_json": "0", "grammar_json": "null"},
+])
+def test_inline_invalid_inputs(options):
+    with pytest.raises(ValueError):
+        experiment(codec=ExistingStyleFakeCodec, **options)
