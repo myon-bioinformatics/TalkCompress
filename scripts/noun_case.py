@@ -17,12 +17,13 @@ Noun detection is mechanical and reuses existing MorphoGrammarMinimal tables onl
 
 Usage::
 
-    uv run python scripts/noun_case.py [--top 15] [--json]
+    uv run python -m scripts.noun_case [--top 15] [--json]
 """
 
 from __future__ import annotations
 
-import argparse, importlib.util, json, re, sys, unicodedata
+import argparse, json, re, unicodedata
+from MorphoGrammarMinimal import morpho_grammar_minimal as morpho
 from pathlib import Path; from types import ModuleType; from typing import Callable
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,18 +46,6 @@ DET_ADJECTIVES = frozenset(
 )
 _SENT_END = re.compile(r"(?:^|[.!?]\s+|\n\s*)$")
 _ALT_RE = re.compile(r"\(\?:([a-z|?()]+)\)|\(([a-z|]+)\)")
-
-
-def load_morpho() -> ModuleType:
-    """Import MorphoGrammarMinimal by path (same module the repo tests use)."""
-    name = "morpho_grammar_minimal"
-    if name in sys.modules:
-        return sys.modules[name]
-    spec = importlib.util.spec_from_file_location(name, ROOT / "MorphoGrammarMinimal/morpho_grammar_minimal.py")
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
-    spec.loader.exec_module(mod)  # type: ignore[union-attr]
-    return mod
 
 
 def expand_alternation(body: str) -> set[str]:
@@ -274,7 +263,7 @@ def main(argv: list[str] | None = None) -> int:
     import tiktoken
 
     enc = tiktoken.get_encoding("o200k_base")
-    mz = load_morpho()
+    mz = morpho
     res = measure(
         load_corpus(), mz.compress, lambda t: len(enc.encode(t)), noun_lexicon(mz), closed_surfaces(mz)
     )

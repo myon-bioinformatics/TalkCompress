@@ -6,12 +6,13 @@ every corpus file that uses curly quotes; mismatches are listed.
 
 Usage::
 
-    uv run python scripts/quote_roundtrip.py [--json]
+    uv run python -m scripts.quote_roundtrip [--json]
 """
 
 from __future__ import annotations
 
-import argparse, importlib.util, json, re, sys
+import argparse, json, re
+from MorphoGrammarMinimal import morpho_grammar_minimal as morpho
 from pathlib import Path; from typing import Callable
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -33,14 +34,6 @@ def restore_quotes(text: str) -> str:
         else:
             out.append(ch)
     return "".join(out)
-
-
-def load_mz():
-    spec = importlib.util.spec_from_file_location("morpho_grammar_minimal", ROOT / "MorphoGrammarMinimal/morpho_grammar_minimal.py")
-    mz = importlib.util.module_from_spec(spec)
-    sys.modules["morpho_grammar_minimal"] = mz
-    spec.loader.exec_module(mz)  # type: ignore[union-attr]
-    return mz
 
 
 def to_corner(text: str) -> str:
@@ -96,7 +89,7 @@ def main(argv: list[str] | None = None) -> int:
 
     enc = tiktoken.get_encoding("o200k_base")
     texts = {p.name: p.read_text(encoding="utf-8") for p in sorted(CORPUS.rglob("*.txt"))}
-    res = check(texts, load_mz(), lambda t: len(enc.encode(t)))
+    res = check(texts, morpho, lambda t: len(enc.encode(t)))
     if args.json:
         print(json.dumps(res, indent=1))
         return 0

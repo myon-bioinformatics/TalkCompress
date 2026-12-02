@@ -42,6 +42,25 @@ TalkCompress は、**誰が、どの共有知識・規則を持てば理解で�
 
 文字数が減っても、UTF-8 のバイト数やトークン数が減るとは限らない。[使い方・実測・制約](docs/spell-alphabet-comparison.md)。
 
+## 圧縮・可逆変換の使い分け
+
+- [QueRyu](https://github.com/myon-bioinformatics/QueRyu): 取得・標準tar・一時DEFLATE圧縮・SHA-256検証
+- [CaChereCyCle (CCCC)](https://github.com/myon-bioinformatics/CaChereCyCle): spell/unspellによる可逆文字符号化・公開資産ストア
+- [TalkCompress](https://github.com/myon-bioinformatics/TalkCompress): 共有文法・変換手順・文字数/UTF-8/実トークン費用の比較
+- [SciSeqInfSuites](https://github.com/myon-bioinformatics/SciSeqInfSuites): DNA/RNA/タンパク質の配列ビット詰め SQS1
+
+- scripts/compare_spell_alphabets.py は compare（方式比較）・grammar（実行単位の可逆JSON文法）・experiment（文法共有費用と実トークン比較）に集約済み。CCCCとSSISは明示したチェックアウトから読み、コピーや新しいランタイム依存は増やさない。
+- grammar は deflate / ssis.pack / cccc.spell / text.map の1〜8手順、原本最大8192バイト、中間最大65536。文法は自動同梱されず受信側にも同じJSONと互換な実装が必要。大容量tarや染色体の一時保管はQueRyuを使う。この実験APIの上限は維持する。
+- 固定270行の測定（4入力×5文字集合×方式、3 tokenizer）あり。64回利用で共有費用込みの削減条件は UTF-8 35/90、o200k_base 40/90、cl100k_base 35/90、Qwen3 42/90。合成試料であり実ゲノムへの一般化はしない。利用できない tokenizer の結果は null（推定値に置き換えない）。
+- 自然言語の意味保持・略語化と、バイト単位の完全復元を保証する可逆文法は別の機能。文字数・UTF-8容量・トークン数は別々に計測する。
+
+```sh
+python -S scripts/compare_spell_alphabets.py compare --cccc-root ../CaChereCyCle --kinds 4096 --ssis-root ../SciSeqInfSuites
+python -S scripts/compare_spell_alphabets.py experiment --cccc-root ../CaChereCyCle --input-json '{"score":42}' --grammar-json '{"version":1,"steps":[{"op":"deflate"},{"op":"cccc.spell","alphabet":64}]}' --tokenizer none
+```
+
+文法の例・encode/decode・固定実測表は [spell-alphabet-comparison.md](docs/spell-alphabet-comparison.md)。
+
 ## 研究の見取り図と現在地
 
 層は「常にこの順で短くなる」「番号が大きいほど優れる」という順位ではありません。共有台帳の有無、言語知識、許容する省略に応じて使い分けます。目標は層を行き来できることですが、現状の pipeline は変換の順次適用であり、任意の変換を元に戻せる仕組みではありません。

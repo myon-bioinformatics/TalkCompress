@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from MorphoGrammarMinimal import morpho_grammar_minimal as mz
 from MorphoGrammarMinimal.morpho_grammar_minimal import compress
 from MorphoGrammarMinimal.morpho_grammar_minimal import expand
 from MorphoGrammarMinimal.morpho_grammar_minimal import restore_a_hyphen
@@ -259,18 +260,6 @@ def test_u2011_outside_protected_still_folded(keep):
 ROOT = Path(__file__).resolve().parents[1]
 
 
-_spec = importlib.util.spec_from_file_location("morpho_grammar_minimal", ROOT / "MorphoGrammarMinimal/morpho_grammar_minimal.py")
-
-
-mz = importlib.util.module_from_spec(_spec)
-
-
-sys.modules.setdefault("morpho_grammar_minimal", mz)
-
-
-_spec.loader.exec_module(mz)
-
-
 @pytest.mark.parametrize(
     ("src", "out"),
     [
@@ -412,12 +401,6 @@ def test_article_casefold_is_scoped(src, want):
 # ──── article_combining ───────────────────────────────────────────
 
 """NFD combining marks: ``a\u0301`` (á) is never the article ``a``."""
-
-
-sys.modules.setdefault("morpho_grammar_minimal", mz)
-
-
-_spec.loader.exec_module(mz)
 
 
 NFD = lambda s: unicodedata.normalize("NFD", s)  # noqa: E731
