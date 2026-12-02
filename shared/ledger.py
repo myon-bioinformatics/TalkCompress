@@ -45,17 +45,15 @@ Breakdown (``breakdown``, 内訳): one flat compact string on ``kind=lex`` — p
 
 from __future__ import annotations
 
-import json, re
+import json, re, sys
 from functools import lru_cache; from pathlib import Path; from typing import Any
 # ⚡ compiled once per pattern: these loops build more patterns than re's own cache keeps (512),
 # so re.sub / re.search recompiled on almost every call (95% of the pipeline's time)
 _rx = lru_cache(maxsize=8192)(re.compile)
 
-# Also support direct CLI execution with shared/ on sys.path.
-if __package__:
-    from .unicode_boundary import mark_pattern
-else:
-    from unicode_boundary import mark_pattern
+if __name__ == '__main__' and not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from shared.unicode_boundary import mark_pattern
 
 # Preserve the existing kana/CJK and symbol substring policy.
 _LATIN_EDGE_CH = r"[^\W\u3040-\u30ff\u3400-\u9fff]"

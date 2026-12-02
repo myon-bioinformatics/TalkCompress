@@ -26,6 +26,8 @@ import hashlib, json, re, sys
 from dataclasses import dataclass; from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+if __name__ == '__main__' and not __package__:
+    sys.path.insert(0, str(ROOT))
 NEW_TOKENIZER_FACTOR = 1.3  # docs: "approximately 30 percent more" on 4.7+ and Mythos
 
 _MODEL_RE = re.compile(r"^claude-(?:(?P<family>[a-z]+)-)?(?P<major>\d+)(?:-(?P<minor>\d{1,2})(?!\d))?", re.IGNORECASE)
@@ -56,10 +58,7 @@ def uses_new_tokenizer(model: str) -> bool:
 
 
 def _estimate(text: str) -> int:
-    est_dir = ROOT / "TokenCostHeuristic"
-    if str(est_dir) not in sys.path:
-        sys.path.insert(0, str(est_dir))
-    from token_cost_heuristic import estimate_tokens
+    from TokenCostHeuristic.token_cost_heuristic import estimate_tokens
 
     return estimate_tokens(text)
 

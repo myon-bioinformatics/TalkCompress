@@ -12,7 +12,6 @@ from RulePeerCodec.rulebook import RuleBook
 from RulePeerCodec.rulebook import _bounded
 from RulePeerCodec.rulebook import _extract_phrases
 from pathlib import Path
-from rulebook import RuleBook
 from importlib import import_module as _load
 import json
 import sys
@@ -224,7 +223,6 @@ def test_corpus_rules_do_not_overlap_and_roundtrip():
 ROOT = Path(__file__).resolve().parents[1]
 
 
-sys.path.insert(0, str(ROOT / "RulePeerCodec"))
 
 
 @pytest.mark.parametrize("short", [r"C:\new\1x", r"\g<0>!", r"a\tb", "\\"])
@@ -256,7 +254,7 @@ def test_ascii_and_nonascii_case_still_fold() -> None:
 
 
 def test_ascii_case_match_helper() -> None:
-    from rulebook import _ascii_case_match
+    from RulePeerCodec.rulebook import _ascii_case_match
 
     assert _ascii_case_match("Kind", "kind")
     assert not _ascii_case_match("\u212aind", "kind")

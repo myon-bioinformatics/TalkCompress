@@ -25,10 +25,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-try:  # package import (pytest, DensityFacadeRoute)
-    from shared.keep_check import check
-except ImportError:  # run as a script from shared/
-    from keep_check import check
+if __name__ == '__main__' and not __package__:
+    sys.path.insert(0, str(ROOT))
+from shared.keep_check import check
 
 _ABBREV_GUARDS = r"(?<!\b[eE]\.g\.)(?<!\b[iI]\.e\.)(?<!\b[cC]f\.)(?<!\b[vV]s\.)(?<!\bMr\.)(?<!\bMrs\.)(?<!\bMs\.)(?<!\bDr\.)(?<!\betc\.)"
 # etc. は文末にもなるので、後ろが大文字なら分割する
@@ -83,8 +82,7 @@ def main(argv: list[str] | None = None) -> int:
         "count_drops": report.count_drops,
     }
     if args.tokens:
-        sys.path.insert(0, str(ROOT / "TokenCostHeuristic"))
-        from token_cost_heuristic import estimate_tokens
+        from TokenCostHeuristic.token_cost_heuristic import estimate_tokens
 
         summary["tokens"] = {
             "prose": estimate_tokens(source),
