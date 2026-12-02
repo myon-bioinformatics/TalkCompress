@@ -15,7 +15,7 @@ Forms per bracket pair ``LR``:
 
 Usage::
 
-    uv run python scripts/bracket_chunk.py [--json]
+    uv run python -m scripts.bracket_chunk [--json]
 """
 
 from __future__ import annotations
@@ -143,15 +143,9 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
-    import importlib.util
-    import sys
-
     import tiktoken
 
-    spec = importlib.util.spec_from_file_location("morpho_grammar_minimal", ROOT / "MorphoGrammarMinimal/morpho_grammar_minimal.py")
-    mz = importlib.util.module_from_spec(spec)
-    sys.modules["morpho_grammar_minimal"] = mz
-    spec.loader.exec_module(mz)  # type: ignore[union-attr]
+    from MorphoGrammarMinimal import morpho_grammar_minimal as mz
     enc = tiktoken.get_encoding("o200k_base")
     res = measure(load_corpus(), mz.compress, lambda t: len(enc.encode(t)))
     if args.json:

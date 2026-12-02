@@ -11,19 +11,16 @@ MorphoGrammarMinimal output; baseline is the unchanged output (lowercase variant
 
 Usage::
 
-    uv run python scripts/bracket_roles.py [--json]
+    uv run python -m scripts.bracket_roles [--json]
 """
 
 from __future__ import annotations
 
-import argparse, importlib.util, json, re, sys, unicodedata
-from pathlib import Path; from typing import Callable
+import argparse, json, re, unicodedata
+from typing import Callable
 
-ROOT = Path(__file__).resolve().parents[1]
-_spec = importlib.util.spec_from_file_location("bracket_chunk", ROOT / "scripts/bracket_chunk.py")
-bc = importlib.util.module_from_spec(_spec)
-sys.modules.setdefault("bracket_chunk", bc)
-_spec.loader.exec_module(bc)  # type: ignore[union-attr]
+from scripts import bracket_chunk as bc
+
 
 _QUOTE_RE = re.compile(r"[\"“]([^\"“”\n]*)[\"”]")
 
@@ -81,10 +78,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     import tiktoken
 
-    spec = importlib.util.spec_from_file_location("morpho_grammar_minimal", ROOT / "MorphoGrammarMinimal/morpho_grammar_minimal.py")
-    mz = importlib.util.module_from_spec(spec)
-    sys.modules["morpho_grammar_minimal"] = mz
-    spec.loader.exec_module(mz)  # type: ignore[union-attr]
+    from MorphoGrammarMinimal import morpho_grammar_minimal as mz
     enc = tiktoken.get_encoding("o200k_base")
     rows = measure(bc.load_corpus(), mz.compress, lambda t: len(enc.encode(t)))
     if args.json:

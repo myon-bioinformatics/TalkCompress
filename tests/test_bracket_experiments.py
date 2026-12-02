@@ -6,10 +6,12 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-import importlib.util
-import sys
 import unicodedata
+import subprocess
+import sys
+from pathlib import Path
+
+from scripts import bracket_chunk as bc, bracket_roles as br
 
 import pytest
 
@@ -22,16 +24,16 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 
 
-_spec = importlib.util.spec_from_file_location("bracket_chunk", ROOT / "scripts/bracket_chunk.py")
-
-
-bc = importlib.util.module_from_spec(_spec)
-
-
-sys.modules["bracket_chunk"] = bc
-
-
-_spec.loader.exec_module(bc)
+def test_canonical_imports_do_not_register_legacy_names():
+    assert br.bc is bc
+    subprocess.run(
+        [sys.executable, "-S", "-c",
+         "import sys; from scripts import bracket_chunk, bracket_roles; "
+         "assert bracket_roles.bc is bracket_chunk; "
+         "assert 'bracket_chunk' not in sys.modules; "
+         "assert 'bracket_roles' not in sys.modules"],
+        cwd=ROOT, check=True,
+    )
 
 
 def test_wrap_forms():
@@ -108,18 +110,6 @@ def test_chunk_boundaries():
 # ──── bracket_roles ───────────────────────────────────────────────
 
 """Role-differentiated bracket experiment (scripts/bracket_roles.py)."""
-
-
-_spec_bracket_roles = importlib.util.spec_from_file_location("bracket_roles", ROOT / "scripts/bracket_roles.py")
-
-
-br = importlib.util.module_from_spec(_spec_bracket_roles)
-
-
-sys.modules["bracket_roles"] = br
-
-
-_spec_bracket_roles.loader.exec_module(br)
 
 
 S = "in possession of good fortune, for Paris, must"
