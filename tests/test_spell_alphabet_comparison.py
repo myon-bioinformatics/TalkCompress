@@ -116,3 +116,20 @@ def test_optional_ssis_packer_explicitly_reduces_sequence_bytes():
     with pytest.raises(ValueError, match="SSIS bitpacking failed"):
         compare_sequence(raw, kind="dna", alphabet="漢😀", codec=DummyCodec,
                          packer=BrokenSQS1)
+
+def test_real_counter_hook_populates_only_measured_token_values():
+    calls = []
+
+    def concrete_counter(text):
+        calls.append(text)
+        return len(text)
+
+    raw = b"ACGT" * 20
+    baseline = compare_bytes(raw, alphabet="漢😀", codec=DummyCodec)
+    assert all(m["tokenizer_tokens"] is None for m in baseline)
+    counted = compare_bytes(raw, alphabet="漢😀", codec=DummyCodec,
+                            count=concrete_counter)
+    assert len(calls) == len(counted)
+    assert [m["tokenizer_tokens"] for m in counted] == [
+        m["display_codepoints"] for m in counted]
+    assert all(m["tokenizer_tokens"] is not None for m in counted)
