@@ -92,3 +92,15 @@ Qwen/Qwen3-0.6B の tokenizer は `c1899de289a04d12100db370d81485cdf75e47ca`。
 再送を行う場合は明示した full_resend の費用だけを加算する。
 トークンの区切りは既存 tokenizer_compat の先頭スペース付き方式に固定する。
 他のモデルへ結果を一般化しない。
+
+## 引数からJSONを測定する
+
+Bash / zsh では次の1行で、入力・文法・結果のファイルを用意せずに計測できる。
+
+~~~sh
+python scripts/grammar_token_experiment.py --cccc-root ../CaChereCyCle --input-json '{"score":42}' --grammar-json '{"version":1,"steps":[{"op":"deflate"},{"op":"cccc.spell","alphabet":64}]}' --tokenizer o200k_base
+~~~
+
+結果は標準出力に出る。本文も文法も、シェルが渡した空白を含む UTF-8 を計上する。
+`--grammar-json` を省くと同じ本文で5文字集合を比較する。両方を省くと固定サンプルを測定する。
+本文の上限は既存実装の8192バイト。染色体規模の圧縮率や復元性能は未計測である。

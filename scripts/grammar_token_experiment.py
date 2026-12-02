@@ -24,7 +24,7 @@ if str(ROOT) not in sys.path:
 
 from RulePeerCodec.session_cost import measure_transformed_session, utf8_bytes
 from scripts.compare_spell_alphabets import _load_codec, _load_packer, samples, compare_bytes
-from scripts.temporary_grammar import encode, decode
+from scripts.temporary_grammar import MAX_INTERMEDIATE, MAX_SOURCE, encode, decode
 from scripts.tokenizer_compat import HF_TOKENIZERS, TIKTOKEN
 
 # Each alphabet contains exactly 64 distinct, NFC-stable Unicode codepoints.
@@ -134,68 +134,88 @@ def _break_even(setup: int, original: int, encoded: int, *, strict=True):
     return setup // saving + 1 if strict else max(1, (setup + saving - 1) // saving)
 
 
-def experiment(*, codec, packer=None, tokenizer=None, tokenizer_name="none", repeats=64):
+def experiment(*, codec, packer=None, tokenizer=None, tokenizer_name="none", repeats=64,
+               input_json=None, grammar_json=None):
     if type(repeats) is not int or not 1 <= repeats <= 4096:
         raise ValueError("repeats must be 1..4096")
+    inputs = cases()
+    if input_json is not None:
+        raw = input_json.encode("utf-8")
+        if len(raw) > MAX_SOURCE:
+            raise ValueError(f"JSON input exceeds {MAX_SOURCE} UTF-8 bytes")
+        json.loads(input_json)
+        inputs = {"json": raw}
+    if grammar_json is not None:
+        if input_json is None:
+            raise ValueError("--grammar-json requires --input-json")
+        if len(grammar_json.encode("utf-8")) > MAX_INTERMEDIATE:
+            raise ValueError("grammar too large")
+        supplied_grammar = json.loads(grammar_json)
+        if not isinstance(supplied_grammar, dict):
+            raise ValueError("grammar must be a JSON object")
     report = []
     baselines = {}
-    for kind, raw in cases().items():
+    for kind, raw in inputs.items():
         baselines[kind] = [m for m in compare_bytes(raw, alphabet=ALPHABETS["hiragana"],
                                                    codec=codec, count=tokenizer)
                            if m["method"].startswith("base64url")]
         original = raw.decode("utf-8")
-        for charset, alphabet in ALPHABETS.items():
-            # Let the actual CCCC implementation validate each alphabet.
-            codec.alphabet_encode(b"", alphabet)
-            for variant, grammar in _grammars(original, kind, alphabet, packer=packer):
-                if grammar is None:
-                    report.append({"kind": kind, "charset": charset, "method": variant,
-                                   "status": "not_applicable", "reason": "unsupported source characters"})
-                    continue
-                wire = json.dumps(grammar, ensure_ascii=False, separators=(",", ":"))
-                send, receive = _message_codec(grammar, wire, codec, packer)
-                transformed = send(original)
-                if receive(transformed).encode("utf-8") != raw:
-                    raise ValueError("lossless verification failed")
-                messages = [original] * repeats
-                session = partial(measure_transformed_session, messages, setup_wire=wire,
-                                  encode=send, decode=receive)
-                bytes_session = session(count=utf8_bytes, unit="utf8_bytes")
-                token_session = session(count=tokenizer, unit="tokens") if tokenizer is not None else None
-                report.append({
-                    "kind": kind, "charset": charset, "method": variant,
-                    "status": "measured", "original_sha256": hashlib.sha256(raw).hexdigest(),
-                    "grammar_sha256": hashlib.sha256(wire.encode("utf-8")).hexdigest(),
-                    "original_codepoints": len(original), "original_utf8_bytes": len(raw),
-                    "display_codepoints": len(transformed),
-                    "utf8_bytes": utf8_bytes(transformed),
-                    "tokenizer_tokens": tokenizer(transformed) if tokenizer is not None else None,
-                    "original_tokenizer_tokens": tokenizer(original) if tokenizer is not None else None,
-                    "grammar_share_codepoints": len(wire),
-                    "grammar_share_utf8_bytes": utf8_bytes(wire),
-                    "grammar_share_tokens": tokenizer(wire) if tokenizer is not None else None,
-                    "exact_roundtrip": True,
-                    "session_utf8": _compact(bytes_session),
-                    "session_utf8_full_resend": _compact(session(
-                        count=utf8_bytes, unit="utf8_bytes", recovery_messages=messages)),
-                    "session_tokens": _compact(token_session) if token_session else None,
-                    "session_tokens_full_resend": (_compact(session(
-                        count=tokenizer, unit="tokens", recovery_messages=messages)) if tokenizer is not None else None),
-                    "cost_recovered_utf8": _break_even(utf8_bytes(wire), len(raw),
-                                                        utf8_bytes(transformed), strict=False),
-                    "cost_recovered_tokens": (_break_even(token_session["setup"], tokenizer(original),
-                                                          tokenizer(transformed), strict=False)
-                                              if token_session else None),
-                    "break_even_utf8": _break_even(bytes_session["setup"],
-                                                    bytes_session["turns"][0]["original"],
-                                                    bytes_session["turns"][0]["encoded"]),
-                    "break_even_tokens": (_break_even(token_session["setup"],
-                                                       token_session["turns"][0]["original"],
-                                                       token_session["turns"][0]["encoded"])
+        if grammar_json is None:
+            variants = ((charset, variant, grammar)
+                        for charset, alphabet in ALPHABETS.items()
+                        for variant, grammar in _grammars(original, kind, alphabet, packer=packer))
+        else:
+            variants = [("custom", "supplied-grammar", supplied_grammar)]
+        for charset, variant, grammar in variants:
+            if grammar is None:
+                report.append({"kind": kind, "charset": charset, "method": variant,
+                               "status": "not_applicable", "reason": "unsupported source characters"})
+                continue
+            wire = grammar_json if grammar_json is not None else json.dumps(grammar, ensure_ascii=False, separators=(",", ":"))
+            send, receive = _message_codec(grammar, wire, codec, packer)
+            transformed = send(original)
+            if receive(transformed).encode("utf-8") != raw:
+                raise ValueError("lossless verification failed")
+            messages = [original] * repeats
+            session = partial(measure_transformed_session, messages, setup_wire=wire,
+                              encode=send, decode=receive)
+            bytes_session = session(count=utf8_bytes, unit="utf8_bytes")
+            token_session = session(count=tokenizer, unit="tokens") if tokenizer is not None else None
+            report.append({
+                "kind": kind, "charset": charset, "method": variant,
+                "status": "measured", "original_sha256": hashlib.sha256(raw).hexdigest(),
+                "grammar_sha256": hashlib.sha256(wire.encode("utf-8")).hexdigest(),
+                "original_codepoints": len(original), "original_utf8_bytes": len(raw),
+                "display_codepoints": len(transformed),
+                "utf8_bytes": utf8_bytes(transformed),
+                "tokenizer_tokens": tokenizer(transformed) if tokenizer is not None else None,
+                "original_tokenizer_tokens": tokenizer(original) if tokenizer is not None else None,
+                "grammar_share_codepoints": len(wire),
+                "grammar_share_utf8_bytes": utf8_bytes(wire),
+                "grammar_share_tokens": tokenizer(wire) if tokenizer is not None else None,
+                "exact_roundtrip": True,
+                "session_utf8": _compact(bytes_session),
+                "session_utf8_full_resend": _compact(session(
+                    count=utf8_bytes, unit="utf8_bytes", recovery_messages=messages)),
+                "session_tokens": _compact(token_session) if token_session else None,
+                "session_tokens_full_resend": (_compact(session(
+                    count=tokenizer, unit="tokens", recovery_messages=messages)) if tokenizer is not None else None),
+                "cost_recovered_utf8": _break_even(utf8_bytes(wire), len(raw),
+                                                    utf8_bytes(transformed), strict=False),
+                "cost_recovered_tokens": (_break_even(token_session["setup"], tokenizer(original),
+                                                      tokenizer(transformed), strict=False)
                                           if token_session else None),
-                })
+                "break_even_utf8": _break_even(bytes_session["setup"],
+                                                bytes_session["turns"][0]["original"],
+                                                bytes_session["turns"][0]["encoded"]),
+                "break_even_tokens": (_break_even(token_session["setup"],
+                                                   token_session["turns"][0]["original"],
+                                                   token_session["turns"][0]["encoded"])
+                                      if token_session else None),
+            })
     return {
-        "schema": "talkcompress-grammar-token-experiment/1", "dataset": "synthetic-fixed",
+        "schema": "talkcompress-grammar-token-experiment/1",
+        "dataset": "inline-json" if input_json is not None else "synthetic-fixed",
         "repeats": repeats, "tokenizer": tokenizer_name if tokenizer is not None else None,
         "tokenizer_tokens": "measured" if tokenizer is not None else None,
         "token_policy": "tokenizer_compat: leading space for nonempty text; no chat template",
@@ -209,6 +229,8 @@ def main(argv=None):
     p.add_argument("--cccc-root", type=Path, required=True)
     p.add_argument("--ssis-root", type=Path)
     p.add_argument("--tokenizer", choices=("none", *TIKTOKEN, *HF_TOKENIZERS), default="o200k_base")
+    p.add_argument("--input-json", help="measure this literal JSON document, preserving whitespace")
+    p.add_argument("--grammar-json", help="measure one literal grammar with --input-json")
     p.add_argument("--repeats", type=int, default=64)
     p.add_argument("--output", type=Path)
     args = p.parse_args(argv)
@@ -217,7 +239,8 @@ def main(argv=None):
         packer = _load_packer(args.ssis_root) if args.ssis_root else None
         counter, unavailable = load_counter(args.tokenizer)
         output = experiment(codec=codec, packer=packer, tokenizer=counter,
-                            tokenizer_name=args.tokenizer, repeats=args.repeats)
+                            tokenizer_name=args.tokenizer, repeats=args.repeats,
+                            input_json=args.input_json, grammar_json=args.grammar_json)
         output["requested_tokenizer"] = args.tokenizer
         output["tokenizer_unavailable_reason"] = unavailable
         if counter is not None:
