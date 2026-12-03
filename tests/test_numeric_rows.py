@@ -56,3 +56,43 @@ class NumericRowsTests(unittest.TestCase):
                     b'bad!'+packet[4:]):
             with self.assertRaises(ValueError):
                 unpack_integer_rows(bad)
+
+    def test_explicit_bit_rows_every_width_and_signedness(self):
+        from talkcompress import pack_integer_rows, unpack_integer_rows
+        for bits in range(1, 65):
+            for signed in (False, True):
+                low = -(1 << (bits-1)) if signed else 0
+                high = (1 << (bits-1))-1 if signed else (1 << bits)-1
+                rows = [[low, 0, high], [high, low, 0], [0, high, low]]
+                packet = pack_integer_rows(rows, columns=3, bits=bits, signed=signed)
+                self.assertEqual(packet[:4], b'TNB1')
+                self.assertEqual(len(packet), 14 + (9*bits+7)//8)
+                self.assertEqual(unpack_integer_rows(packet), (3, rows))
+                # Independent bit-string oracle for the payload.
+                stream = ''.join(f'{v & ((1 << bits)-1):0{bits}b}' for row in rows for v in row)
+                stream += '0' * (-len(stream) % 8)
+                self.assertEqual(packet[14:], bytes(int(stream[i:i+8], 2)
+                                                   for i in range(0, len(stream), 8)))
+                for value in (low-1, high+1):
+                    with self.assertRaises(ValueError):
+                        pack_integer_rows([[value]], columns=1, bits=bits, signed=signed)
+        self.assertEqual(unpack_integer_rows(pack_integer_rows([], columns=3, bits=6, signed=False)), (3, []))
+
+    def test_explicit_bits_reject_malformed_and_keep_default(self):
+        from talkcompress import pack_integer_rows, unpack_integer_rows
+        packet = pack_integer_rows([[15, 0, 3]], columns=3, bits=4, signed=False)
+        self.assertEqual(packet[14:], b'\xf0\x30')
+        for bad in (packet[:-1], packet+b'\0', packet[:-1]+b'\x31',
+                    packet[:12]+b'\0'+packet[13:], packet[:13]+b'\x02'+packet[14:]):
+            with self.assertRaises(ValueError):
+                unpack_integer_rows(bad)
+        for bits in (0, 65, True, 3.0):
+            with self.assertRaises(ValueError):
+                pack_integer_rows([[0]], columns=1, bits=bits)
+        for value in (True, 1.0, None):
+            with self.assertRaises(ValueError):
+                pack_integer_rows([[value]], columns=1, bits=6)
+        with self.assertRaises(ValueError):
+            pack_integer_rows([[1]], columns=1, signed=False)
+        self.assertEqual(pack_integer_rows([[1]], columns=1)[:4], b'TNI1')
+

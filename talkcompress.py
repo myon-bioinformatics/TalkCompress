@@ -91,9 +91,9 @@ def unpack_numeric_rows(packet):
     return unpack(packet)
 
 
-def pack_integer_rows(rows, *, columns):
+def pack_integer_rows(rows, *, columns, bits=None, signed=True):
     from RulePeerCodec.numeric_rows import pack_integer_rows as pack
-    return pack(rows, columns=columns)
+    return pack(rows, columns=columns, bits=bits, signed=signed)
 
 
 def unpack_integer_rows(packet):
