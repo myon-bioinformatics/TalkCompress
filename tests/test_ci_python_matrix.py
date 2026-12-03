@@ -78,7 +78,7 @@ def test_runtime_guard_rejects_mislabeled_interpreter():
 
 def test_shared_failure_handoff_includes_change_detection():
     collector = WORKFLOW.read_text().split("\n  failure-identity:\n", 1)[1]
-    assert "needs: [changes, test, browser]" in collector
+    assert "needs: [changes, test, browser, python-result-parity]" in collector
     assert "if: ${{ !cancelled() }}" in collector
     assert "producer-failed: ${{ contains(needs.*.result, 'failure') }}" in collector
     assert "contents: read" in collector and "actions: read" in collector
