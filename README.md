@@ -55,8 +55,8 @@ TalkCompress は、**誰が、どの共有知識・規則を持てば理解で�
 - 自然言語の意味保持・略語化と、バイト単位の完全復元を保証する可逆文法は別の機能。文字数・UTF-8容量・トークン数は別々に計測する。
 
 ```sh
-python -S scripts/compare_spell_alphabets.py compare --cccc-root ../CaChereCyCle --kinds 4096 --ssis-root ../SciSeqInfSuites
-python -S scripts/compare_spell_alphabets.py experiment --cccc-root ../CaChereCyCle --input-json '{"score":42}' --grammar-json '{"version":1,"steps":[{"op":"deflate"},{"op":"cccc.spell","alphabet":64}]}' --tokenizer none
+python -S talkcompress.py compare --cccc-root ../CaChereCyCle --kinds 4096 --ssis-root ../SciSeqInfSuites
+python -S talkcompress.py experiment --cccc-root ../CaChereCyCle --input-json '{"score":42}' --grammar-json '{"version":1,"steps":[{"op":"deflate"},{"op":"cccc.spell","alphabet":64}]}' --tokenizer none
 ```
 
 文法の例・encode/decode・固定実測表は [spell-alphabet-comparison.md](docs/spell-alphabet-comparison.md)。
@@ -186,42 +186,66 @@ uvx --from git+https://github.com/myon-bioinformatics/BrowserTestKit evidence-gi
 
 ## 使い方
 
-共通入口は `DensityFacadeRoute`（`uv run python DensityFacadeRoute/density_facade_route.py ...`）。 Zip 系は **RulePeerCodec (A)** / **DensityFacadeRoute (D)** / **MorphoGrammarMinimal (E)** をフルネームで区別。 各層の詳細はサブディレクトリの README を参照。サンプルは [examples/](examples/)。
+横断利用の公開入口はルートの `talkcompress.py`。自然言語の処理は `text`、
+バイト完全復元の処理は `snapshot` / `grammar`、評価は `session` / `experiment` / `compare` に分ける。
+内部実装は各層と既存実験モジュールの責務のまま。
+
+```sh
+python -S talkcompress.py --help
+python -S talkcompress.py snapshot --mode encode --base before.json --input after.json --output packet.json
+python -S talkcompress.py snapshot --mode decode --base before.json --input packet.json --output restored.json
+python -S talkcompress.py text --layer C --text "as soon as possible"
+uv run --locked python talkcompress.py session --input before.json --input after.json --tokenizer all
+```
+
+Pythonからは `import talkcompress` で、`make_update` / `apply_update`、
+`encode_grammar` / `decode_grammar`、`json_dictionary_candidates`、
+`measure_snapshot_session` / `measure_snapshot_matrix`、
+`estimate_tokens` / `load_counter` を明示的に呼べる。
+`estimate_tokens` は推定専用であり実測に置き換えない。
+`snapshot` の既定UTF-8モードのみ、同じ固定SHAの `talkcompress.py` と
+`RulePeerCodec/snapshot_delta.py` の2ファイルで実行可能。
+他の機能は担当モジュール・辞書・任意の実tokenizer等も必要。
+横断のCLI呼び出しは固定SHAのチェックアウトを使用し、
+ルートファイル単体をコピーして全機能が動くとはみなさない。
+
+
+自然言語層の内部ファサードは `DensityFacadeRoute`（公開CLIの `text` が委譲する）。 Zip 系は **RulePeerCodec (A)** / **DensityFacadeRoute (D)** / **MorphoGrammarMinimal (E)** をフルネームで区別。 各層の詳細はサブディレクトリの README を参照。サンプルは [examples/](examples/)。
 
 ```bash
 uv sync
-uv run python DensityFacadeRoute/density_facade_route.py --layer 3 --text "as soon as possible"
-uv run python DensityFacadeRoute/density_facade_route.py --layer A --key 'shared' --text "hello bots"
+uv run python talkcompress.py text --layer 3 --text "as soon as possible"
+uv run python talkcompress.py text --layer A --key 'shared' --text "hello bots"
 # A 共有ルール台帳（鍵なしでも可。頻出フレーズが r1… に育つ）
 uv run python RulePeerCodec/rule_peer_codec.py rule-sim --state /tmp/book.json --threshold 3 --text $'ready and waiting\nready and waiting\nready and waiting\nready and waiting'
-uv run python DensityFacadeRoute/density_facade_route.py --layer A --rule-state /tmp/book.json --text "ready and waiting"
-uv run python DensityFacadeRoute/density_facade_route.py --layer E --stats --text "私は ready and waiting"
+uv run python talkcompress.py text --layer A --rule-state /tmp/book.json --text "ready and waiting"
+uv run python talkcompress.py text --layer E --stats --text "私は ready and waiting"
 
 # パイプライン（層を順に適用）
-uv run python DensityFacadeRoute/density_facade_route.py --pipeline C,E --text "um thank you for your information"
+uv run python talkcompress.py text --pipeline C,E --text "um thank you for your information"
 
 # 予算: 既定 C,E を繰り返し、len<=N か縮小停止まで。最短結果を返す
-uv run python DensityFacadeRoute/density_facade_route.py --budget 40 --stats --text "um thank you for your information please"
+uv run python talkcompress.py text --budget 40 --stats --text "um thank you for your information please"
 
 # ヒューリスティック自動選択（B/C/E。鍵付きで --auto-machine なら末尾に A）
-uv run python DensityFacadeRoute/density_facade_route.py --auto --text "Hello. こんにちは。Thanks for your information."
+uv run python talkcompress.py text --auto --text "Hello. こんにちは。Thanks for your information."
 
 # 役割別層（JSONL）。identity/skip は無変更。マルチ段は user=C+E
-uv run python DensityFacadeRoute/density_facade_route.py --jsonl --role-layers 'user=C,assistant=E,system=identity' \
+uv run python talkcompress.py text --jsonl --role-layers 'user=C,assistant=E,system=identity' \
   --file examples/sample_chat.jsonl
 
 # 変換トレース（stderr JSON）
-uv run python DensityFacadeRoute/density_facade_route.py --pipeline C,E --trace --text "um thank you"
+uv run python talkcompress.py text --pipeline C,E --trace --text "um thank you"
 
 # 層の密度比較（JSON Lines）
-uv run python DensityFacadeRoute/density_facade_route.py --compare --text "I have 3 animals and 2 people"
+uv run python talkcompress.py text --compare --text "I have 3 animals and 2 people"
 
 # ファイル入出力 / RulePeerCodec AAD・鍵ファイル
-uv run python DensityFacadeRoute/density_facade_route.py --layer C --file in.txt --out out.txt
-uv run python DensityFacadeRoute/density_facade_route.py --layer A --key-file ./key.txt --aad chat --file plain.txt --out env.txt
+uv run python talkcompress.py text --layer C --file in.txt --out out.txt
+uv run python talkcompress.py text --layer A --key-file ./key.txt --aad chat --file plain.txt --out env.txt
 
 # 語彙ポリシー上書き（プロセス内） / MorphoGrammarMinimal 16進・expand
-uv run python DensityFacadeRoute/density_facade_route.py --layer E --lex-policy policy.json --text "..."
+uv run python talkcompress.py text --layer E --lex-policy policy.json --text "..."
 uv run python MorphoGrammarMinimal/morpho_grammar_minimal.py --mode expand --text "3匹"
 uv run python MorphoGrammarMinimal/morpho_grammar_minimal.py --hex-nums --text "retry 255 times"
 
@@ -251,22 +275,22 @@ uv run pytest -q
 ```bash
 # スライディング窓（JSONL）: 圧縮後に末尾 N 件。--keep-system で system は落とさない
 # --window と --budget 併用時: 先に行ごと圧縮 → window → さらに古い行から budget まで削除
-uv run python DensityFacadeRoute/density_facade_route.py --pipeline C,E --jsonl --window 3 --keep-system \
+uv run python talkcompress.py text --pipeline C,E --jsonl --window 3 --keep-system \
   --file examples/window_chat.jsonl
 
 # 名前付きプロファイル（CLI が上書き）。profiles/mcp-short.json など
-uv run python DensityFacadeRoute/density_facade_route.py --profile mcp-short --text "um thank you for your information"
-uv run python DensityFacadeRoute/density_facade_route.py --profile chat-mosaic --text "Hello. こんにちは。"
+uv run python talkcompress.py text --profile mcp-short --text "um thank you for your information"
+uv run python talkcompress.py text --profile chat-mosaic --text "Hello. こんにちは。"
 
 # 品質ゲート（既定は非厳格）。shrink 不足で終了コード 1。--allow-weak で警告のみ
-uv run python DensityFacadeRoute/density_facade_route.py --layer C --min-ratio 0.5 --text "xyzzy" || true
+uv run python talkcompress.py text --layer C --min-ratio 0.5 --text "xyzzy" || true
 
 # ドメインパック / 保護スパン（[[keep:...]] はラッパ除去・中身そのまま）
-uv run python DensityFacadeRoute/density_facade_route.py --layer C --pack mcp --pack dev --text "model context protocol"
-uv run python DensityFacadeRoute/density_facade_route.py --layer E --text '[[keep:thank you for your information]] please'
+uv run python talkcompress.py text --layer C --pack mcp --pack dev --text "model context protocol"
+uv run python talkcompress.py text --layer E --text '[[keep:thank you for your information]] please'
 
 # RulePeerCodec 鍵指紋（鍵自体は出さない） / encode dry-run
-uv run python DensityFacadeRoute/density_facade_route.py --fingerprint-key --key 'shared'
+uv run python talkcompress.py text --fingerprint-key --key 'shared'
 uv run python RulePeerCodec/rule_peer_codec.py fingerprint --key 'shared'
 uv run python RulePeerCodec/rule_peer_codec.py encode --key k --dry-run --stats --text hello
 
@@ -284,10 +308,10 @@ uv run python RulePeerCodec/rule_peer_codec.py rule-threshold --state book.json 
 uv run python RulePeerCodec/rule_peer_codec.py rule-negotiate --state book.json --import /tmp/p1.json --peer /tmp/p2.json
 
 # B: 翻訳トークン最短をハブ経由（D は配線のみ）
-uv run python DensityFacadeRoute/density_facade_route.py --layer B --translate-min --text "Good morning. See you later."
+uv run python talkcompress.py text --layer B --translate-min --text "Good morning. See you later."
 
 # 最終トークン削減（複合形/ZH densifier・ES/FR 短時制・zh|de；--auto でも末尾に付く）
-uv run python DensityFacadeRoute/density_facade_route.py --pipeline C,E --final-zh-de \
+uv run python talkcompress.py text --pipeline C,E --final-zh-de \
   --text "I will go to the train station as soon as possible."
 
 # C: 台帳（左右・前後・接続詞英語短形）/ chat パック

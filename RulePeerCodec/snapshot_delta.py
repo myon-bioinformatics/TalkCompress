@@ -6,7 +6,9 @@ Offsets are Unicode codepoints. A full packet needs no previous snapshot.
 """
 from __future__ import annotations
 
+import argparse
 from difflib import SequenceMatcher
+from pathlib import Path
 import hashlib
 import json
 
@@ -157,3 +159,87 @@ def apply_update(base, wire):
     if _digest(restored) != packet["sha256"]:
         raise ValueError("snapshot target hash mismatch")
     return restored
+
+
+def _utf8_bytes(text):
+    return len(text.encode("utf-8"))
+
+
+def read_utf8(path, limit):
+    with path.open("rb") as stream:
+        raw = stream.read(limit + 1)
+    if len(raw) > limit:
+        raise ValueError("input exceeds byte limit")
+    return raw.decode("utf-8")
+
+
+def run_cli(args, parser, *, load_counter=None, tokenizer_provenance=None):
+    """Read and write verified packets using the same codec as the Python API."""
+    try:
+        base = read_utf8(args.base, MAX_SNAPSHOT_BYTES) if args.base else None
+        tokenizer_source = packet_tokens = selection_unit = None
+        if args.mode == "encode":
+            incoming = read_utf8(args.input, MAX_SNAPSHOT_BYTES)
+            counter = _utf8_bytes
+            if args.tokenizer != "none":
+                if load_counter is None or tokenizer_provenance is None:
+                    # Only exact-token mode needs the full research checkout.
+                    try:
+                        from scripts.compare_spell_alphabets import load_counter, _tokenizer_provenance
+                    except ImportError as exc:
+                        raise ValueError("exact token mode requires the full TalkCompress checkout") from exc
+                    tokenizer_provenance = _tokenizer_provenance
+                counter, unavailable = load_counter(args.tokenizer, exact_wire=True)
+                if counter is None:
+                    raise ValueError("requested tokenizer unavailable: " + str(unavailable))
+            wire = make_update(base, incoming, count=counter)
+            restored = apply_update(base, wire)
+            output = wire
+            selection_unit = "utf8_bytes" if args.tokenizer == "none" else "tokens"
+            if selection_unit == "tokens":
+                tokenizer_source = tokenizer_provenance(args.tokenizer)
+                packet_tokens = counter(wire)
+        else:
+            if args.tokenizer != "none":
+                raise ValueError("decoder does not use a tokenizer")
+            wire = read_utf8(args.input, MAX_PACKET_BYTES)
+            restored = apply_update(base, wire)
+            output = restored
+        packet = json.loads(wire)
+        # Validate all data before opening an exclusive output. No text-mode
+        # newline conversion, no overwrite of the base, packet or target.
+        with args.output.open("xb") as stream:
+            stream.write(output.encode("utf-8"))
+        print(json.dumps({
+            "schema": "talkcompress-snapshot-result/1", "mode": args.mode,
+            "kind": packet["kind"], "base_sha256": packet.get("base_sha256"),
+            "sha256": packet["sha256"], "packet_utf8_bytes": len(wire.encode("utf-8")),
+            "restored_utf8_bytes": len(restored.encode("utf-8")),
+            "selection_unit": selection_unit,
+            "tokenizer": args.tokenizer if tokenizer_source is not None else None,
+            "tokenizer_source": tokenizer_source, "packet_tokenizer_tokens": packet_tokens,
+            "roundtrip_verified": True,
+        }, sort_keys=True))
+    except (OSError, ValueError, TypeError, UnicodeError) as exc:
+        parser.exit(2, f"{parser.prog}: error: {exc}\n")
+    return 0
+
+
+def add_cli_arguments(parser, *, tokenizers=None):
+    """One parser definition shared by the repository entry and research CLI."""
+    parser.add_argument("--mode", choices=("encode", "decode"), required=True)
+    parser.add_argument("--base", type=Path, help="previous snapshot; omit for a full packet")
+    parser.add_argument("--input", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--tokenizer", choices=tokenizers, default="none",
+                        help="encode only: select by exact tokens rather than UTF-8 bytes")
+    return parser
+
+
+def main(argv=None):
+    parser = add_cli_arguments(argparse.ArgumentParser(description=__doc__))
+    return run_cli(parser.parse_args(argv), parser)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

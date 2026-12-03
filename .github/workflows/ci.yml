@@ -55,6 +55,7 @@ jobs:
       - name: Compile subproject entries
         run: |
           python -m py_compile \
+            talkcompress.py \
             RulePeerCodec/rule_peer_codec.py \
             SentenceCalibratedMosaic/sentence_calibrated_mosaic.py \
             ShorthandSessionEdge/shorthand_session_edge.py \
