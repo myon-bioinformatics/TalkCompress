@@ -132,13 +132,14 @@ jobs:
           retention-days: 14
 
   failure-identity:
-    needs: [test, browser]
+    needs: [changes, test, browser]
     if: ${{ !cancelled() }}
     permissions:
       contents: read
       actions: read
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-junit-identity.yml@main
     with:
+      producer-failed: ${{ contains(needs.*.result, 'failure') }}
       commit-sha: ${{ github.event.pull_request.head.sha || github.sha }}
       expected-reports: ${{ needs.browser.result == 'skipped' && '["junit-py3.15/pytest-3.15.xml"]' || '["junit-py3.15/pytest-3.15.xml","junit-pybrowser/pytest-browser.xml"]' }}
       artifact-pattern: "junit-py*"
