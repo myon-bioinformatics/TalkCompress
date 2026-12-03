@@ -62,14 +62,20 @@ def candidates(raw, *, max_bytes):
     Keys-only means discover entries from keys, then replace matching string
     lexemes in either position. Never learn from a different corpus implicitly.
     """
-    text = _source(raw, max_bytes)
+    yield from session_candidates((raw,), max_bytes=max_bytes)
+
+
+def session_candidates(training, *, max_bytes):
+    """Learn a frozen dictionary from explicitly supplied JSON documents only."""
     all_strings = Counter()
     keys = Counter()
-    for match in _STRING.finditer(text):
-        lexeme = match.group()
-        all_strings[lexeme] += 1
-        if _KEY_SUFFIX.match(text, match.end()):
-            keys[lexeme] += 1
+    for raw in training:
+        text = _source(raw, max_bytes)
+        for match in _STRING.finditer(text):
+            lexeme = match.group()
+            all_strings[lexeme] += 1
+            if _KEY_SUFFIX.match(text, match.end()):
+                keys[lexeme] += 1
     seen = set()
     for label, counts in (("keys", keys), ("strings", all_strings)):
         ranked = sorted(
@@ -79,7 +85,16 @@ def candidates(raw, *, max_bytes):
                 -counts[lexeme] * (len(lexeme.encode("utf-8")) - 5), lexeme),
         )
         for limit in (8, 32, MAX_ENTRIES):
-            entries = ranked[:limit]
+            entries = []
+            size = 0
+            for entry in ranked:
+                length = len(entry.encode("utf-8"))
+                if size + length > max_bytes:
+                    continue
+                entries.append(entry)
+                size += length
+                if len(entries) == limit:
+                    break
             signature = tuple(entries)
             if entries and signature not in seen:
                 validate_entries(entries, max_bytes=max_bytes)

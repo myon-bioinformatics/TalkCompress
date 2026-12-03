@@ -1,11 +1,12 @@
-# 📜 じゅもんを測る（compare · grammar · experiment）
+# 📜 じゅもんを測る（compare · grammar · experiment · session）
 
-`scripts/compare_spell_alphabets.py` の 3 つのサブコマンド。じゅもんは CCCC の `spell` / `unspell`、配列の詰め込みは SSIS の SQS1 を使い、どちらも**明示したチェックアウトのパス**から読む（clone・vendor・写し・ネットワークなし）。JSON語彙辞書は RulePeerCodec が担当する。
+`scripts/compare_spell_alphabets.py` の 4 つのサブコマンド。じゅもんは CCCC の `spell` / `unspell`、配列の詰め込みは SSIS の SQS1 を使い、どちらも**明示したチェックアウトのパス**から読む（clone・vendor・写し・ネットワークなし）。JSON語彙辞書は RulePeerCodec が担当する。
 
 | | サブコマンド | 何をする |
 | --- | --- | --- |
 | 📏 | `compare` | 同じバイト列を base64url・DEFLATE・CCCC spell（＋ SSIS SQS1）で表し、文字数・UTF-8 バイト数・完全復元を比べる |
 | 🧩 | `grammar` | 許可した可逆な手順（`deflate` · `ssis.pack` · `cccc.spell` · `text.map` · `json.lexicon`）を JSON 文法で組み、encode / decode |
+| 🔁 | `session` | 異なる時点のスナップショットの差分と凍結辞書を比較 |
 | 🧪 | `experiment` | 文法を 1 回共有して本文を繰り返すときの、実トークン数・共有費用・元が取れる回数 |
 
 **見える文字数が減ることは、バイト圧縮でもトークン削減でもない。**
@@ -112,6 +113,20 @@ RDF語彙・型・言語タグ・関係の正本であり、QueRyuのDB転送契
 [Lossless Prompt Compression via Dictionary-Encoding and In-Context Learning (2026)](https://arxiv.org/abs/2604.13066)。
 HDT/Jellyとの形式互換や研究結果の再現を主張しない。
 固定270行の実測はこのオプションを使用していない。
+
+### 異なる時点のスナップショット（差分・共有辞書）
+
+```sh
+uv run --locked python scripts/compare_spell_alphabets.py session \
+  --input before.json --input after.json --input later.json \
+  --json-lexicon --tokenizer o200k_base --output session.json
+```
+
+- 2〜16ファイルを時系列順に明示する。各ファイル最大256 KiB、UTF-8をバイト読込する。
+- `snapshot.delta` は全文、1箇所の置換、行単位の差分を候補にする。Unicodeコードポイントの開始/終了位置と置換文字列を送信する。行差分は4096行・256編集以内。前版/復元後のSHA-256を照合し、前版欠落・破損・順序違いを拒否する。全文パケットは復旧に使用可能。ハッシュは認証ではない。
+- 各更新はハッシュ/ヘッダーを含めた実際のパケットを数え、UTF-8または選択したtokenizerごとに最小を選ぶ。同額なら全文。セッション全体の共有宣言・初回全文・各パケットを含め、独立と連結の双方でrawと比較する。tokenizer未取得はnull。固定270行の先頭空白方式とは異なり、sessionは先頭空白を加えない。
+- `--json-lexicon` は既存の語彙辞書を最初のスナップショットだけで学習し、後続の異なるJSONを同じ辞書で符号化する。`--training-json` で明示した別資料にも対応。後続データを暗黙に学習しない。学習資料と各入力のSHA-256を記録する。語彙辞書だけは従来8192バイト上限を維持し、超過時は不適用理由を記録する。
+- 比較対象はUTF-8文字列の完全復元。RDFの論理差分、グラフ同型判定、DBへの書き込み、LLM理解は対象外。実際のONTOスナップショットはONTOの既存export等で生成する。フレームは既存8 MiB上限。
 
 ### 実測
 

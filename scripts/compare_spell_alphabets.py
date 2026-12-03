@@ -704,8 +704,17 @@ def _grammar(args, parser):
     return 0
 
 
-def _experiment(args, parser):
+def _tokenizer_provenance(name):
     from importlib import metadata
+    from scripts.tokenizer_compat import HF_TOKENIZERS
+
+    if name in HF_TOKENIZERS:
+        repo, revision = HF_TOKENIZERS[name]
+        return {"tokenizers": metadata.version("tokenizers"), "repo": repo, "revision": revision}
+    return {"tiktoken": metadata.version("tiktoken")}
+
+
+def _experiment(args, parser):
     try:
         _, codec = _load_codec(args.cccc_root)
         packer = _load_packer(args.ssis_root) if args.ssis_root else None
@@ -728,13 +737,7 @@ def _experiment(args, parser):
         output["requested_tokenizer"] = args.tokenizer
         output["tokenizer_unavailable_reason"] = unavailable
         if counter is not None or wire_counter is not None:
-            from scripts.tokenizer_compat import HF_TOKENIZERS
-            if args.tokenizer in HF_TOKENIZERS:
-                repo, revision = HF_TOKENIZERS[args.tokenizer]
-                output["tokenizer_source"] = {"tokenizers": metadata.version("tokenizers"),
-                                              "repo": repo, "revision": revision}
-            else:
-                output["tokenizer_source"] = {"tiktoken": metadata.version("tiktoken")}
+            output["tokenizer_source"] = _tokenizer_provenance(args.tokenizer)
         payload = json.dumps(output, ensure_ascii=False, indent=2, sort_keys=True, allow_nan=False) + "\n"
         if args.output:
             with args.output.open("x", encoding="utf-8") as stream:
@@ -746,8 +749,44 @@ def _experiment(args, parser):
     return 0
 
 
+def _snapshot_session(args, parser):
+    from RulePeerCodec.snapshot_delta import MAX_SNAPSHOT_BYTES
+    from scripts.snapshot_session import MAX_SNAPSHOTS, evaluate
+
+    def read(paths):
+        if len(paths) > MAX_SNAPSHOTS:
+            raise ValueError("at most 16 input files")
+        result = []
+        for path in paths:
+            with path.open("rb") as stream:
+                raw = stream.read(MAX_SNAPSHOT_BYTES + 1)
+            if len(raw) > MAX_SNAPSHOT_BYTES:
+                raise ValueError("snapshot exceeds byte limit")
+            result.append(raw.decode("utf-8"))
+        return result
+
+    try:
+        counter, unavailable = load_counter(args.tokenizer, exact_wire=True)
+        result = evaluate(read(args.input), tokenizer=counter, tokenizer_name=args.tokenizer,
+                          lexicon=args.json_lexicon,
+                          training=read(args.training_json) if args.training_json else None)
+        result["requested_tokenizer"] = args.tokenizer
+        result["tokenizer_unavailable_reason"] = unavailable
+        if counter is not None:
+            result["tokenizer_source"] = _tokenizer_provenance(args.tokenizer)
+        payload = json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True, allow_nan=False) + "\n"
+        if args.output:
+            with args.output.open("x", encoding="utf-8") as stream:
+                stream.write(payload)
+        else:
+            print(payload, end="")
+    except (OSError, ValueError, TypeError, UnicodeError) as exc:
+        parser.exit(2, f"{parser.prog}: error: {exc}\n")
+    return 0
+
+
 def main(argv=None):
-    """⌨️ compare · grammar · experiment (see the module's docstring)."""
+    """⌨️ compare · grammar · experiment · session (see documentation)."""
     from scripts.tokenizer_compat import HF_TOKENIZERS, TIKTOKEN
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -786,6 +825,15 @@ def main(argv=None):
     p.add_argument("--repeats", type=int, default=64)
     p.add_argument("--output", type=Path)
     p.set_defaults(run=_experiment)
+    p = sub.add_parser("session", help="compare ordered UTF-8 snapshots and shared JSON dictionaries")
+    p.add_argument("--input", action="append", type=Path, required=True,
+                   help="snapshot file, repeat in chronological order (2..16)")
+    p.add_argument("--json-lexicon", action="store_true", help="also evaluate a frozen JSON dictionary")
+    p.add_argument("--training-json", action="append", type=Path,
+                   help="explicit training JSON file; defaults to first input")
+    p.add_argument("--tokenizer", choices=("none", *TIKTOKEN, *HF_TOKENIZERS), default="o200k_base")
+    p.add_argument("--output", type=Path)
+    p.set_defaults(run=_snapshot_session)
     args = parser.parse_args(argv)
     return args.run(args, sub.choices[args.command])
 
