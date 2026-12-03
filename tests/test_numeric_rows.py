@@ -34,3 +34,25 @@ class NumericRowsTests(unittest.TestCase):
                           packet[:12] + struct.pack('>d', float('inf'))):
             with self.subTest(packet=malformed), self.assertRaises(ValueError):
                 unpack_numeric_rows(malformed)
+
+    def test_integer_grid_widths_and_exact_restoration(self):
+        from talkcompress import pack_integer_rows, unpack_integer_rows
+        for rows, width in (([[-128,127]],1), ([[-129,128]],2),
+                            ([[-32768,32767]],2), ([[-32769,32768]],4),
+                            ([[-(1<<63),(1<<63)-1]],8)):
+            with self.subTest(rows=rows):
+                packet = pack_integer_rows(rows, columns=2)
+                self.assertEqual(len(packet), 13 + 2*width)
+                self.assertEqual(unpack_integer_rows(packet), (2, rows))
+        self.assertEqual(unpack_integer_rows(pack_integer_rows([], columns=3)), (3, []))
+
+    def test_integer_grid_rejects_invalid_packets(self):
+        from talkcompress import pack_integer_rows, unpack_integer_rows
+        for bad in ([[True]], [[1.0]], [[1<<63]], [[-(1<<63)-1]], [[1,2]]):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                pack_integer_rows(bad, columns=1)
+        packet = pack_integer_rows([[123,257,389]], columns=3)
+        for bad in (packet[:-1], packet+b'x', packet[:12]+b'\x03'+packet[13:],
+                    b'bad!'+packet[4:]):
+            with self.assertRaises(ValueError):
+                unpack_integer_rows(bad)

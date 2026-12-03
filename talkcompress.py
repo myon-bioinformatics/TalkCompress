@@ -27,7 +27,8 @@ __all__ = [
     "encode_grammar", "decode_grammar", "json_dictionary_candidates",
     "measure_snapshot_session", "measure_snapshot_matrix",
     "estimate_tokens", "load_counter", "pack_json", "unpack_json",
-    "pack_numeric_rows", "unpack_numeric_rows", "main",
+    "pack_numeric_rows", "unpack_numeric_rows",
+    "pack_integer_rows", "unpack_integer_rows", "main",
 ]
 
 
@@ -87,6 +88,16 @@ def pack_numeric_rows(rows, *, columns):
 def unpack_numeric_rows(packet):
     """Return (columns, rows) from the bounded binary representation."""
     from RulePeerCodec.numeric_rows import unpack_numeric_rows as unpack
+    return unpack(packet)
+
+
+def pack_integer_rows(rows, *, columns):
+    from RulePeerCodec.numeric_rows import pack_integer_rows as pack
+    return pack(rows, columns=columns)
+
+
+def unpack_integer_rows(packet):
+    from RulePeerCodec.numeric_rows import unpack_integer_rows as unpack
     return unpack(packet)
 
 

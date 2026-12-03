@@ -380,3 +380,11 @@ from talkcompress import pack_numeric_rows, unpack_numeric_rows
 packet = pack_numeric_rows([[1., 2., 3.], [-0., 5., 6.]], columns=3)
 assert unpack_numeric_rows(packet) == (3, [[1., 2., 3.], [-0., 5., 6.]])
 ```
+
+For explicitly quantized grid indices, `pack_integer_rows` /
+`unpack_integer_rows` preserve signed integer values exactly in TNI1.
+A 13-byte header stores dimensions and the smallest common signed width
+(1/2/4/8 bytes per value). The numerical owner (PythDRagoras) chooses
+the origin, basis, resolution and error tolerance; TalkCompress neither
+quantizes nor silently drops original binary64 coordinates. CCCC verifies
+and compresses the resulting bytes. No claim about post-DEFLATE savings.

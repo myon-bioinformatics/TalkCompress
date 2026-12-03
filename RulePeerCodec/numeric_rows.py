@@ -64,3 +64,49 @@ def unpack_numeric_rows(packet):
             raise ValueError('nonfinite numeric packet value')
         result.append(list(row))
     return columns, result
+
+_INTEGER_HEADER = struct.Struct('>4sIIB')
+_INTEGER_FORMATS = {1: 'b', 2: 'h', 4: 'i', 8: 'q'}
+
+
+def pack_integer_rows(rows, *, columns):
+    """Store integer grid indices exactly, using the smallest signed width.
+
+    TNI1 stores shape and one common width (1, 2, 4 or 8 bytes per value).
+    This does not quantize floats or choose a physical resolution.
+    """
+    _shape(0, columns)
+    values = []
+    count = 0
+    low = high = 0
+    for row in rows:
+        if not isinstance(row, (tuple, list)) or len(row) != columns:
+            raise ValueError('integer row width mismatch')
+        count += 1
+        _shape(count, columns)
+        for value in row:
+            if type(value) is not int or not -(1 << 63) <= value < (1 << 63):
+                raise ValueError('expected signed 64-bit integer')
+            low, high = min(low, value), max(high, value)
+            values.append(value)
+    width = next(w for w in _INTEGER_FORMATS
+                 if -(1 << (8*w-1)) <= low and high < (1 << (8*w-1)))
+    scalar = struct.Struct('>' + _INTEGER_FORMATS[width])
+    payload = bytearray(len(values)*width)
+    for i, value in enumerate(values):
+        scalar.pack_into(payload, i*width, value)
+    return _INTEGER_HEADER.pack(b'TNI1', count, columns, width) + payload
+
+
+def unpack_integer_rows(packet):
+    """Restore the exact integer rows; no float coercion or scale inference."""
+    if type(packet) is not bytes or len(packet) < _INTEGER_HEADER.size:
+        raise ValueError('invalid integer row packet')
+    magic, rows, columns, width = _INTEGER_HEADER.unpack_from(packet)
+    if magic != b'TNI1' or width not in _INTEGER_FORMATS:
+        raise ValueError('unexpected integer packet version or width')
+    _shape(rows, columns)
+    if len(packet) != _INTEGER_HEADER.size + width*rows*columns:
+        raise ValueError('integer row length mismatch')
+    return columns, [list(row) for row in struct.iter_unpack(
+        '>' + _INTEGER_FORMATS[width]*columns, memoryview(packet)[_INTEGER_HEADER.size:])]
