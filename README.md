@@ -186,6 +186,24 @@ uvx --from git+https://github.com/myon-bioinformatics/BrowserTestKit evidence-gi
 
 ## 使い方
 
+### 共有元がないJSONの自己完結パケット
+
+```sh
+python -S talkcompress.py pack-json --mode encode --input evidence.json --output evidence.packet.json --require-zlib-saving
+python -S talkcompress.py pack-json --mode decode --input evidence.packet.json --output restored.json
+```
+
+`pack-json` は既存JSON語彙辞書を文書単位で共有し、辞書・ヘッダー・SHA-256・エスケープを
+すべて含む自己完結パケットを比較する。元UTF-8より厳密に小さい場合だけファイルを作る。
+`--require-zlib-saving` は標準zlib比較でも厳密に小さくなることを追加条件とする。
+結果はJSONの標準出力（`verified_packet` / `no_saving` / `over_limit`）。上限256 KiB。
+原文の空白・改行・重複キー・Unicodeエスケープは保持。復元側はパケット単独でSHA-256と容量を検証する。
+既存のsnapshotやgrammarとは別の自己完結形式であり、LLM理解・実トークン・GitHub ZIP容量の削減を保証しない。
+このモードは同じ固定SHAの `talkcompress.py`、`RulePeerCodec/snapshot_delta.py`、
+`RulePeerCodec/json_lexicon.py`、`RulePeerCodec/json_packet.py` の4ファイルのみで動作する。
+原文が小さい/既に圧縮しやすい場合は無理に圧縮しない。
+
+
 横断利用の公開入口はルートの `talkcompress.py`。自然言語の処理は `text`、
 バイト完全復元の処理は `snapshot` / `grammar`、評価は `session` / `experiment` / `compare` に分ける。
 内部実装は各層と既存実験モジュールの責務のまま。
