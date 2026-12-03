@@ -26,7 +26,8 @@ __all__ = [
     "make_update", "apply_update", "update_candidates",
     "encode_grammar", "decode_grammar", "json_dictionary_candidates",
     "measure_snapshot_session", "measure_snapshot_matrix",
-    "estimate_tokens", "load_counter", "pack_json", "unpack_json", "main",
+    "estimate_tokens", "load_counter", "pack_json", "unpack_json",
+    "pack_numeric_rows", "unpack_numeric_rows", "main",
 ]
 
 
@@ -74,6 +75,18 @@ def pack_json(raw, *, require_zlib_saving=False):
 def unpack_json(packet):
     """Restore a self-contained JSON packet with exact hash verification."""
     from RulePeerCodec.json_packet import unpack_json as unpack
+    return unpack(packet)
+
+
+def pack_numeric_rows(rows, *, columns):
+    """Lossless binary64 rows; shape only, no domain semantics."""
+    from RulePeerCodec.numeric_rows import pack_numeric_rows as pack
+    return pack(rows, columns=columns)
+
+
+def unpack_numeric_rows(packet):
+    """Return (columns, rows) from the bounded binary representation."""
+    from RulePeerCodec.numeric_rows import unpack_numeric_rows as unpack
     return unpack(packet)
 
 
