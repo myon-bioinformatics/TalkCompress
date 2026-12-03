@@ -593,3 +593,92 @@ def test_inline_json_and_grammar_cli_preserve_wire(capsys, monkeypatch):
 def test_inline_invalid_inputs(options):
     with pytest.raises(ValueError):
         experiment(codec=ExistingStyleFakeCodec, **options)
+
+
+def test_selection_requires_strict_saving_and_exact_roundtrip():
+    from scripts.compare_spell_alphabets import _select_session
+
+    def row(method, total, exact=True):
+        return {"method": method, "charset": "mixed", "grammar_sha256": method,
+                "session": {"original_total": 100, "compressed_total": total,
+                            "exact_roundtrip": exact}}
+
+    assert _select_session([row("tie", 100), row("larger", 101),
+                            row("broken", 1, False)], "session")["method"] == "raw"
+    selected = _select_session([row("z", 70), row("a", 70), row("b", 80)], "session")
+    assert selected["method"] == "a" and selected["net_saved"] == 30
+    missing = _select_session([], "session")
+    assert missing["method"] == "raw" and missing["status"] == "unavailable"
+    assert missing["selected_total"] is None
+
+
+def test_compact_json_value_and_original_bytes_are_distinct():
+    from scripts.compare_spell_alphabets import compact_json_baseline
+
+    original = ' { "日本語": "🧬", "n": 1.25 } '
+    compact = compact_json_baseline(original, count=len)
+    assert compact["json_value_equal"] and not compact["original_bytes_equal"]
+    assert compact["utf8_bytes"] < compact["original_utf8_bytes"]
+    assert not compact["eligible_for_lossless_selection"]
+    assert compact_json_baseline('{"x":1}')["original_bytes_equal"]
+    assert not compact_json_baseline('{"x":0.123456789012345678901}')["json_value_equal"]
+    for source in ('{"x":1,"x":2}', '{"x":NaN}'):
+        assert compact_json_baseline(source)["status"] == "not_applicable"
+
+
+def test_framed_experiment_with_mixed_text_and_distinct_token_counter():
+    wire_calls = []
+    def wire_count(value):
+        wire_calls.append(value)
+        assert isinstance(json.loads(value), dict)
+        return len(value)
+
+    source = 'こんにちは、東京。status=OK 🧬 café\n'
+    result = experiment(codec=ExistingStyleFakeCodec, tokenizer=len,
+                        tokenizer_name="test-double", input_text=source,
+                        repeats=3, framed=True, wire_tokenizer=wire_count)
+    assert result["dataset"] == "inline-text"
+    rows = [r for r in result["results"] if r["status"] == "measured"]
+    assert rows and all(r["framed_tokens"]["exact_roundtrip"] for r in rows)
+    assert all(r["original_utf8_bytes"] == len(source.encode()) for r in rows)
+    assert len(wire_calls) == 2 * len(rows)
+    chosen = result["selections"]["text"]
+    for key in ("separate_tokens", "framed_tokens", "framed_utf8"):
+        assert chosen[key]["selected_total"] <= chosen[key]["original_total"]
+    assert result["llm_readability"] == "not_measured"
+
+
+def test_framed_missing_tokenizer_is_not_estimated():
+    result = experiment(codec=ExistingStyleFakeCodec, input_text="日本語🙂", repeats=1, framed=True)
+    selected = result["selections"]["text"]
+    assert selected["framed_tokens"]["status"] == "unavailable"
+    assert selected["framed_tokens"]["net_saved"] is None
+    assert selected["framed_utf8"]["status"] == "measured"
+
+
+def test_exact_wire_counter_uses_no_added_leading_space(monkeypatch):
+    from scripts import tokenizer_compat
+
+    calls = []
+    def load(name, *, leading_space=True):
+        calls.append((name, leading_space))
+        return len
+
+    monkeypatch.setattr(tokenizer_compat, "_tik", load)
+    counter, reason = load_counter("o200k_base", exact_wire=True)
+    assert reason is None and counter('{"messages":["東京"]}') == len('{"messages":["東京"]}')
+    assert calls == [("o200k_base", False)]
+
+
+def test_cli_framed_text_and_exclusive_input(capsys, monkeypatch):
+    from scripts import compare_spell_alphabets as bench
+
+    monkeypatch.setattr(bench, "_load_codec", lambda _: (None, ExistingStyleFakeCodec))
+    args = ["experiment", "--cccc-root", ".", "--input-text", "東京とABC🧬",
+            "--tokenizer", "none", "--repeats", "2", "--framed"]
+    assert bench.main(args) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["dataset"] == "inline-text"
+    assert result["selections"]["text"]["framed_tokens"]["method"] == "raw"
+    with pytest.raises(SystemExit):
+        bench.main(args + ["--input-json", "{}"])
