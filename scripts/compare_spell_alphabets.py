@@ -749,31 +749,84 @@ def _experiment(args, parser):
     return 0
 
 
+def _read_utf8(path, limit):
+    with path.open("rb") as stream:
+        raw = stream.read(limit + 1)
+    if len(raw) > limit:
+        raise ValueError("input exceeds byte limit")
+    return raw.decode("utf-8")
+
+
+def _snapshot(args, parser):
+    from RulePeerCodec.snapshot_delta import (MAX_PACKET_BYTES, MAX_SNAPSHOT_BYTES,
+                                               apply_update, make_update)
+    from RulePeerCodec.session_cost import utf8_bytes
+
+    try:
+        base = _read_utf8(args.base, MAX_SNAPSHOT_BYTES) if args.base else None
+        tokenizer_source = packet_tokens = selection_unit = None
+        if args.mode == "encode":
+            incoming = _read_utf8(args.input, MAX_SNAPSHOT_BYTES)
+            counter = utf8_bytes
+            if args.tokenizer != "none":
+                counter, unavailable = load_counter(args.tokenizer, exact_wire=True)
+                if counter is None:
+                    raise ValueError("requested tokenizer unavailable: " + str(unavailable))
+            wire = make_update(base, incoming, count=counter)
+            restored = apply_update(base, wire)
+            output = wire
+            selection_unit = "utf8_bytes" if args.tokenizer == "none" else "tokens"
+            if selection_unit == "tokens":
+                tokenizer_source = _tokenizer_provenance(args.tokenizer)
+                packet_tokens = counter(wire)
+        else:
+            if args.tokenizer != "none":
+                raise ValueError("decoder does not use a tokenizer")
+            wire = _read_utf8(args.input, MAX_PACKET_BYTES)
+            restored = apply_update(base, wire)
+            output = restored
+        packet = json.loads(wire)
+        # Validate all data before opening an exclusive output. No text-mode
+        # newline conversion, no overwrite of the base, packet or target.
+        with args.output.open("xb") as stream:
+            stream.write(output.encode("utf-8"))
+        print(json.dumps({
+            "schema": "talkcompress-snapshot-result/1", "mode": args.mode,
+            "kind": packet["kind"], "base_sha256": packet.get("base_sha256"),
+            "sha256": packet["sha256"], "packet_utf8_bytes": utf8_bytes(wire),
+            "restored_utf8_bytes": utf8_bytes(restored),
+            "selection_unit": selection_unit,
+            "tokenizer": args.tokenizer if tokenizer_source is not None else None,
+            "tokenizer_source": tokenizer_source, "packet_tokenizer_tokens": packet_tokens,
+            "roundtrip_verified": True,
+        }, sort_keys=True))
+    except (OSError, ValueError, TypeError, UnicodeError) as exc:
+        parser.exit(2, f"{parser.prog}: error: {exc}\n")
+    return 0
+
+
 def _snapshot_session(args, parser):
     from RulePeerCodec.snapshot_delta import MAX_SNAPSHOT_BYTES
-    from scripts.snapshot_session import MAX_SNAPSHOTS, evaluate
+    from scripts.snapshot_session import MAX_SNAPSHOTS, evaluate, evaluate_matrix
 
     def read(paths):
         if len(paths) > MAX_SNAPSHOTS:
             raise ValueError("at most 16 input files")
-        result = []
-        for path in paths:
-            with path.open("rb") as stream:
-                raw = stream.read(MAX_SNAPSHOT_BYTES + 1)
-            if len(raw) > MAX_SNAPSHOT_BYTES:
-                raise ValueError("snapshot exceeds byte limit")
-            result.append(raw.decode("utf-8"))
-        return result
+        return [_read_utf8(path, MAX_SNAPSHOT_BYTES) for path in paths]
 
     try:
-        counter, unavailable = load_counter(args.tokenizer, exact_wire=True)
-        result = evaluate(read(args.input), tokenizer=counter, tokenizer_name=args.tokenizer,
-                          lexicon=args.json_lexicon,
-                          training=read(args.training_json) if args.training_json else None)
-        result["requested_tokenizer"] = args.tokenizer
-        result["tokenizer_unavailable_reason"] = unavailable
-        if counter is not None:
-            result["tokenizer_source"] = _tokenizer_provenance(args.tokenizer)
+        snapshots = read(args.input)
+        training = read(args.training_json) if args.training_json else None
+        if args.tokenizer == "all":
+            result = evaluate_matrix(snapshots, lexicon=args.json_lexicon, training=training)
+        else:
+            counter, unavailable = load_counter(args.tokenizer, exact_wire=True)
+            result = evaluate(snapshots, tokenizer=counter, tokenizer_name=args.tokenizer,
+                              lexicon=args.json_lexicon, training=training)
+            result["requested_tokenizer"] = args.tokenizer
+            result["tokenizer_unavailable_reason"] = unavailable
+            if counter is not None:
+                result["tokenizer_source"] = _tokenizer_provenance(args.tokenizer)
         payload = json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True, allow_nan=False) + "\n"
         if args.output:
             with args.output.open("x", encoding="utf-8") as stream:
@@ -786,7 +839,7 @@ def _snapshot_session(args, parser):
 
 
 def main(argv=None):
-    """⌨️ compare · grammar · experiment · session (see documentation)."""
+    """⌨️ compare · grammar · experiment · session · snapshot (see documentation)."""
     from scripts.tokenizer_compat import HF_TOKENIZERS, TIKTOKEN
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -825,13 +878,22 @@ def main(argv=None):
     p.add_argument("--repeats", type=int, default=64)
     p.add_argument("--output", type=Path)
     p.set_defaults(run=_experiment)
+    p = sub.add_parser("snapshot", help="encode or decode a verified snapshot packet")
+    p.add_argument("--mode", choices=("encode", "decode"), required=True)
+    p.add_argument("--base", type=Path, help="previous snapshot; omit for a full packet")
+    p.add_argument("--input", type=Path, required=True)
+    p.add_argument("--output", type=Path, required=True)
+    p.add_argument("--tokenizer", choices=("none", *TIKTOKEN, *HF_TOKENIZERS), default="none",
+                   help="encode only: choose by exact tokens instead of UTF-8 bytes")
+    p.set_defaults(run=_snapshot)
     p = sub.add_parser("session", help="compare ordered UTF-8 snapshots and shared JSON dictionaries")
     p.add_argument("--input", action="append", type=Path, required=True,
                    help="snapshot file, repeat in chronological order (2..16)")
     p.add_argument("--json-lexicon", action="store_true", help="also evaluate a frozen JSON dictionary")
     p.add_argument("--training-json", action="append", type=Path,
                    help="explicit training JSON file; defaults to first input")
-    p.add_argument("--tokenizer", choices=("none", *TIKTOKEN, *HF_TOKENIZERS), default="o200k_base")
+    p.add_argument("--tokenizer", choices=("none", "all", *TIKTOKEN, *HF_TOKENIZERS),
+                   default="o200k_base", help="all: o200k_base, cl100k_base and pinned Qwen3")
     p.add_argument("--output", type=Path)
     p.set_defaults(run=_snapshot_session)
     args = parser.parse_args(argv)

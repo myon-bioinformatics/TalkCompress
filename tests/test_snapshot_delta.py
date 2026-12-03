@@ -146,3 +146,113 @@ def test_pinned_onto_fixture_session_with_explicit_checkout(name):
     selected = report["selections"]["framed_tokens"]
     assert selected["selected_total"] <= selected["original_total"]
     print(name, selected)
+
+
+
+def test_matrix_preserves_missing_measurement_and_same_inputs(monkeypatch):
+    from scripts import compare_spell_alphabets as bench
+    from scripts.snapshot_session import evaluate_matrix
+
+    calls = []
+    def load(name, *, exact_wire=False):
+        calls.append((name, exact_wire))
+        return (None, "offline") if name == "qwen3" else (len, None)
+
+    monkeypatch.setattr(bench, "load_counter", load)
+    monkeypatch.setattr(bench, "_tokenizer_provenance", lambda name: {"test_double": name})
+    matrix = evaluate_matrix(['{"id":"東京"}', '{"id":"大阪"}'], lexicon=True)
+    assert matrix["schema"] == "talkcompress-snapshot-matrix/1"
+    assert not matrix["complete_tokenizer_measurement"]
+    reports = matrix["tokenizers"]
+    assert calls == [(name, True) for name in ("o200k_base", "cl100k_base", "qwen3")]
+    assert reports["qwen3"]["tokenizer_unavailable_reason"] == "offline"
+    assert reports["qwen3"]["selections"]["framed_tokens"]["selected_total"] is None
+    assert reports["o200k_base"]["input_sha256"] == reports["qwen3"]["input_sha256"]
+    assert reports["o200k_base"]["selections"]["session_utf8"] == reports["qwen3"]["selections"]["session_utf8"]
+
+
+def test_snapshot_cli_roundtrip_and_corrupted_base_do_not_overwrite(tmp_path, capsys):
+    from scripts.compare_spell_alphabets import main
+
+    base = tmp_path / "base.json"
+    source = tmp_path / "source.json"
+    wire = tmp_path / "update.json"
+    output = tmp_path / "restored.json"
+    wrong = tmp_path / "wrong.json"
+    raw = ('{"label":"東京🧬","value":1}\r\n' * 100).encode()
+    base.write_bytes(raw)
+    target = raw.replace(b'"value":1', b'"value":2', 1)
+    source.write_bytes(target)
+    wrong.write_bytes(raw + b"wrong")
+    assert main(["snapshot", "--mode", "encode", "--base", str(base),
+                 "--input", str(source), "--output", str(wire)]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["kind"] == "delta"
+    assert result["sha256"] == hashlib.sha256(target).hexdigest()
+    with pytest.raises(SystemExit):
+        main(["snapshot", "--mode", "decode", "--base", str(wrong),
+              "--input", str(wire), "--output", str(output)])
+    assert not output.exists()
+    assert main(["snapshot", "--mode", "decode", "--base", str(base),
+                 "--input", str(wire), "--output", str(output)]) == 0
+    assert output.read_bytes() == target
+    with pytest.raises(SystemExit):
+        main(["snapshot", "--mode", "decode", "--base", str(base),
+              "--input", str(wire), "--output", str(base)])
+    assert base.read_bytes() == raw
+
+
+def test_snapshot_cli_full_recovery_and_requested_tokenizer_unavailable(tmp_path, monkeypatch, capsys):
+    from scripts import compare_spell_alphabets as bench
+
+    target = tmp_path / "target"
+    wire = tmp_path / "wire"
+    restored = tmp_path / "restored"
+    target.write_bytes("新しい初期状態\n".encode())
+    monkeypatch.setattr(bench, "load_counter", lambda *a, **kw: (None, "offline"))
+    with pytest.raises(SystemExit):
+        bench.main(["snapshot", "--mode", "encode", "--tokenizer", "qwen3",
+                    "--input", str(target), "--output", str(wire)])
+    assert not wire.exists()
+    assert bench.main(["snapshot", "--mode", "encode", "--input", str(target),
+                       "--output", str(wire)]) == 0
+    assert json.loads(capsys.readouterr().out)["kind"] == "full"
+    assert bench.main(["snapshot", "--mode", "decode", "--input", str(wire),
+                       "--output", str(restored)]) == 0
+    assert restored.read_bytes() == target.read_bytes()
+
+
+def test_session_cli_all_tokenizers(tmp_path, monkeypatch, capsys):
+    from scripts import compare_spell_alphabets as bench
+
+    a = tmp_path / "a"
+    b = tmp_path / "b"
+    a.write_text("東京", encoding="utf-8")
+    b.write_text("大阪", encoding="utf-8")
+    monkeypatch.setattr(bench, "load_counter", lambda *a, **kw: (None, "offline"))
+    assert bench.main(["session", "--input", str(a), "--input", str(b),
+                       "--tokenizer", "all"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert set(result["tokenizers"]) == {"o200k_base", "cl100k_base", "qwen3"}
+    assert not result["complete_tokenizer_measurement"]
+
+
+
+def test_snapshot_cli_records_exact_counter_provenance(tmp_path, capsys, monkeypatch):
+    from scripts import compare_spell_alphabets as bench
+
+    source, wire = tmp_path / "source", tmp_path / "wire"
+    source.write_bytes("日本語🧬\r\n".encode())
+    calls = []
+    def load(name, *, exact_wire=False):
+        calls.append((name, exact_wire))
+        return len, None
+    monkeypatch.setattr(bench, "load_counter", load)
+    monkeypatch.setattr(bench, "_tokenizer_provenance", lambda name: {"test_double": name})
+    assert bench.main(["snapshot", "--mode", "encode", "--tokenizer", "qwen3",
+                       "--input", str(source), "--output", str(wire)]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert calls == [("qwen3", True)]
+    assert result["selection_unit"] == "tokens"
+    assert result["tokenizer_source"] == {"test_double": "qwen3"}
+    assert result["packet_tokenizer_tokens"] == len(wire.read_bytes().decode())

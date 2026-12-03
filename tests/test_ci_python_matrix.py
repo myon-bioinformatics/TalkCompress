@@ -83,3 +83,19 @@ def test_shared_failure_handoff_includes_change_detection():
     assert "producer-failed: ${{ contains(needs.*.result, 'failure') }}" in collector
     assert "contents: read" in collector and "actions: read" in collector
     assert ": write" not in collector
+
+
+
+def test_onto_history_ci_pins_and_artifact_match_test_contract():
+    from test_onto_snapshot_history import PINS, SOURCE
+
+    text = WORKFLOW.read_text()
+    job = text.split("\n  test:\n", 1)[1].split("\n  browser:", 1)[0]
+    for label, commit, _ in PINS:
+        assert f"ref: {commit}" in job
+        assert f"path: build/onto-history/{label}" in job
+    assert job.count(f"sparse-checkout: {SOURCE}") == 2
+    assert "TALKCOMPRESS_ONTO_HISTORY_ROOT:" in job
+    assert "name: onto-snapshot-history" in job
+    assert "path: build/measurements/onto-snapshot-history.json" in job
+    assert "workflow_dispatch:" not in text
