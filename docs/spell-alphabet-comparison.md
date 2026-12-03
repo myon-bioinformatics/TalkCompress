@@ -70,6 +70,20 @@ python scripts/compare_spell_alphabets.py experiment --cccc-root ../CaChereCyCle
 - 辞書の初回取得はネットワークを使う。読めない tokenizer は名前と理由を記録し、トークン欄は null（文字数・バイト数・復元は測る）。標準ライブラリだけなら `python -S` と `--tokenizer none`。
 - `--input-json` / `--grammar-json` は空白も含めて渡された UTF-8 を数える。`--grammar-json` を省くと 5 文字集合で比べ、両方省くと固定サンプル。本文は 8192 バイトまで。
 
+### 候補選択・連結状態の評価
+
+```sh
+uv run --locked python scripts/compare_spell_alphabets.py experiment \
+  --cccc-root ../CaChereCyCle --tokenizer o200k_base --repeats 8 --framed \
+  --input-text 'こんにちは、東京。status=OK 🧬 café'
+```
+
+- `selections` は入力ごと・単位ごとに、共有文法込みの合計が原文を**厳密に**下回り完全復元された一時文法を選ぶ。同額・全候補悪化・未計測は raw（未計測の数値は null）。同率の圧縮候補は method, charset の順で決定する。従来の Base64 対照群は事前共有条件が異なるため選択外。
+- `--framed` は原文を `{"messages":[...]}`、変換後を `{"grammar":"<共有JSON>","messages":[...]}` として、JSON エスケープ・区切り・キーを含む実際の文字列を各1回トークナイズする。先頭スペースやチャットテンプレートは加えない。フレームを読み直し全本文の復元を検証する。各フレーム最大8 MiB、超過時は明示的に失敗。独立ターン計測とは別条件。
+- `compact_json_baselines` は標準ライブラリによる minify の対照。JSON値の一致と元UTF-8バイト列の一致は別欄。重複キー・NaN等の曖昧/非標準入力は対象外。数値丸めは Decimal で照合する。原文の空白・エスケープを再生する逆変換ではないため候補選択には含めない。
+- `--input-text` で任意の日本語・混合文字列を計測可能。固定の270行と独立計測方針は変更しない。
+- 選択は評価レポート上の判断で、既存送受信ランタイムは変更しない。LLM理解は `llm_readability: not_measured` とし、既存 [QA fidelity](../shared/qa_fidelity.py) による別実験が必要。
+
 ### 実測
 
 [全270行の比較表](#-固定した実測270-行) は、4入力 × 5文字集合について、

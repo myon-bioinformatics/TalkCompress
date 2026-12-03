@@ -296,7 +296,7 @@ def cases() -> dict[str, bytes]:
     }
 
 
-def load_counter(name: str):
+def load_counter(name: str, *, exact_wire: bool = False):
     """Load only the selected real tokenizer; the compatibility module owns its pin.
 
     No heuristic fallback: unavailable tokenizers produce null measurements.
@@ -305,7 +305,8 @@ def load_counter(name: str):
         return None, "tokenizer not requested"
     try:
         from scripts.tokenizer_compat import HF_TOKENIZERS, _hf, _tik
-        counter = _hf(name) if name in HF_TOKENIZERS else _tik(name)
+        loader = _hf if name in HF_TOKENIZERS else _tik
+        counter = loader(name, leading_space=False) if exact_wire else loader(name)
         counter("warmup")  # detect broken/missing tokenizer before reporting success
     except Exception as exc:  # optional backend initialization, including native tokenizer errors
         return None, f"{type(exc).__name__}: {exc}"
@@ -319,6 +320,16 @@ def load_counter(name: str):
             cache[value] = measured_value
         return cache[value]
 
+    if exact_wire:
+        # Avoid retaining all large framed prompts.
+        @lru_cache(maxsize=2)
+        def measured_wire(value: str) -> int:
+            result = counter(value)
+            if type(result) is not int or result < 0:
+                raise ValueError("tokenizer returned invalid token count")
+            return result
+
+        return measured_wire, None
     return measured, None
 
 
@@ -380,12 +391,85 @@ def _break_even(setup: int, original: int, encoded: int, *, strict=True):
     return setup // saving + 1 if strict else max(1, (setup + saving - 1) // saving)
 
 
+
+def _strict_json(text):
+    """Reject ambiguous JSON and compare numbers without float rounding."""
+    from decimal import Decimal
+
+    def unique(pairs):
+        value = {}
+        for key, item in pairs:
+            if key in value:
+                raise ValueError("duplicate JSON key")
+            value[key] = item
+        return value
+
+    def invalid_constant(value):
+        raise ValueError("nonstandard JSON constant: " + value)
+
+    return json.loads(text, object_pairs_hook=unique, parse_float=Decimal,
+                      parse_int=Decimal, parse_constant=invalid_constant)
+
+
+def compact_json_baseline(original, *, count=None):
+    """Semantic comparison only; minification is not a byte inverse."""
+    from decimal import InvalidOperation
+
+    try:
+        value = _strict_json(original)
+        compact = json.dumps(json.loads(original), ensure_ascii=False,
+                             separators=(",", ":"), allow_nan=False)
+        raw, packed = original.encode("utf-8"), compact.encode("utf-8")
+        equal = _strict_json(compact) == value
+    except (ValueError, OverflowError, RecursionError, InvalidOperation) as exc:
+        return {"status": "not_applicable", "reason": str(exc)}
+    return {
+        "status": "measured",
+        "original_utf8_bytes": len(raw), "utf8_bytes": len(packed),
+        "original_tokenizer_tokens": count(original) if count is not None else None,
+        "tokenizer_tokens": count(compact) if count is not None else None,
+        "json_value_equal": equal, "original_bytes_equal": raw == packed,
+        "eligible_for_lossless_selection": False,
+    }
+
+
+def _select_session(rows, key):
+    """Only strictly cheaper verified grammars qualify; ties stay raw."""
+    measured = [(row, row[key]) for row in rows if row.get(key) is not None]
+    if not measured:
+        return {"status": "unavailable", "method": "raw", "charset": None,
+                "original_total": None, "selected_total": None, "net_saved": None}
+    original = measured[0][1]["original_total"]
+    if any(cost["original_total"] != original for _, cost in measured):
+        raise ValueError("candidate baseline mismatch")
+    eligible = [(row, cost) for row, cost in measured
+                if cost["exact_roundtrip"] and cost["compressed_total"] < original]
+    if not eligible:
+        return {"status": "measured", "method": "raw", "charset": None,
+                "original_total": original, "selected_total": original, "net_saved": 0}
+    row, cost = min(eligible, key=lambda item: (item[1]["compressed_total"],
+                                               item[0]["method"], item[0]["charset"]))
+    return {"status": "measured", "method": row["method"], "charset": row["charset"],
+            "grammar_sha256": row["grammar_sha256"],
+            "original_total": original, "selected_total": cost["compressed_total"],
+            "net_saved": original - cost["compressed_total"]}
+
+
 def experiment(*, codec, packer=None, tokenizer=None, tokenizer_name="none", repeats=64,
-               input_json=None, grammar_json=None):
-    from RulePeerCodec.session_cost import measure_transformed_session, utf8_bytes
+               input_json=None, grammar_json=None, input_text=None,
+               framed=False, wire_tokenizer=None):
+    from RulePeerCodec.session_cost import (measure_framed_session,
+                                            measure_transformed_session, utf8_bytes)
     if type(repeats) is not int or not 1 <= repeats <= 4096:
         raise ValueError("repeats must be 1..4096")
     inputs = cases()
+    if input_text is not None and input_json is not None:
+        raise ValueError("input_text and input_json are mutually exclusive")
+    if input_text is not None:
+        raw = input_text.encode("utf-8")
+        if len(raw) > MAX_BYTES:
+            raise ValueError(f"text input exceeds {MAX_BYTES} UTF-8 bytes")
+        inputs = {"text": raw}
     if input_json is not None:
         raw = input_json.encode("utf-8")
         if len(raw) > MAX_BYTES:
@@ -393,8 +477,8 @@ def experiment(*, codec, packer=None, tokenizer=None, tokenizer_name="none", rep
         json.loads(input_json)
         inputs = {"json": raw}
     if grammar_json is not None:
-        if input_json is None:
-            raise ValueError("--grammar-json requires --input-json")
+        if input_json is None and input_text is None:
+            raise ValueError("--grammar-json requires --input-json or --input-text")
         if len(grammar_json.encode("utf-8")) > MAX_INTERMEDIATE:
             raise ValueError("grammar too large")
         supplied_grammar = json.loads(grammar_json)
@@ -402,11 +486,14 @@ def experiment(*, codec, packer=None, tokenizer=None, tokenizer_name="none", rep
             raise ValueError("grammar must be a JSON object")
     report = []
     baselines = {}
+    json_baselines = {}
     for kind, raw in inputs.items():
         baselines[kind] = [m for m in compare_bytes(raw, alphabet=ALPHABETS["hiragana"],
                                                    codec=codec, count=tokenizer)
                            if m["method"].startswith("base64url")]
         original = raw.decode("utf-8")
+        if kind == "json":
+            json_baselines[kind] = compact_json_baseline(original, count=tokenizer)
         if grammar_json is None:
             variants = ((charset, variant, grammar)
                         for charset, alphabet in ALPHABETS.items()
@@ -428,7 +515,7 @@ def experiment(*, codec, packer=None, tokenizer=None, tokenizer_name="none", rep
                               encode=send, decode=receive)
             bytes_session = session(count=utf8_bytes, unit="utf8_bytes")
             token_session = session(count=tokenizer, unit="tokens") if tokenizer is not None else None
-            report.append({
+            row = {
                 "kind": kind, "charset": charset, "method": variant,
                 "status": "measured", "original_sha256": hashlib.sha256(raw).hexdigest(),
                 "grammar_sha256": hashlib.sha256(wire.encode("utf-8")).hexdigest(),
@@ -458,16 +545,45 @@ def experiment(*, codec, packer=None, tokenizer=None, tokenizer_name="none", rep
                 "break_even_tokens": (_break_even(token_session["setup"],
                                                    token_session["turns"][0]["original"],
                                                    token_session["turns"][0]["encoded"])
+
                                       if token_session else None),
+            }
+            if framed:
+                frame = partial(measure_framed_session, messages, setup_wire=wire,
+                                encode=send, decode=receive)
+                row["framed_utf8"] = frame()
+                row["framed_tokens"] = (frame(count=wire_tokenizer, unit="tokens")
+                                        if wire_tokenizer is not None else None)
+                if not row["framed_utf8"]["exact_roundtrip"]:
+                    raise ValueError("framed lossless verification failed")
+            report.append(row)
+    selections = {}
+    for kind in inputs:
+        rows = [row for row in report if row["kind"] == kind]
+        selections[kind] = {
+            "separate_utf8": _select_session(rows, "session_utf8"),
+            "separate_tokens": _select_session(rows, "session_tokens"),
+        }
+        if framed:
+            selections[kind].update({
+                "framed_utf8": _select_session(rows, "framed_utf8"),
+                "framed_tokens": _select_session(rows, "framed_tokens"),
             })
     return {
         "schema": "talkcompress-grammar-token-experiment/1",
-        "dataset": "inline-json" if input_json is not None else "synthetic-fixed",
+        "dataset": ("inline-json" if input_json is not None else
+                    "inline-text" if input_text is not None else "synthetic-fixed"),
         "repeats": repeats, "tokenizer": tokenizer_name if tokenizer is not None else None,
         "tokenizer_tokens": "measured" if tokenizer is not None else None,
         "token_policy": "tokenizer_compat: leading space for nonempty text; no chat template",
         "session_policy": "grammar JSON sent once; each message tokenized separately; no retries, framing or codec distribution",
         "baselines": baselines, "results": report,
+        "compact_json_baselines": json_baselines,
+        "selections": selections,
+        "selection_policy": "strictly cheaper verified grammar vs raw; base64 and JSON minification are reference-only",
+        "framed_policy": ("one compact JSON object; grammar string once; no added leading space or chat template"
+                          if framed else None),
+        "llm_readability": "not_measured",
     }
 
 
@@ -575,12 +691,17 @@ def _experiment(args, parser):
         _, codec = _load_codec(args.cccc_root)
         packer = _load_packer(args.ssis_root) if args.ssis_root else None
         counter, unavailable = load_counter(args.tokenizer)
+        wire_counter, wire_unavailable = (load_counter(args.tokenizer, exact_wire=True)
+                                          if args.framed else (None, None))
         output = experiment(codec=codec, packer=packer, tokenizer=counter,
                             tokenizer_name=args.tokenizer, repeats=args.repeats,
-                            input_json=args.input_json, grammar_json=args.grammar_json)
+                            input_json=args.input_json, grammar_json=args.grammar_json,
+                            input_text=args.input_text, framed=args.framed,
+                            wire_tokenizer=wire_counter)
+        output["framed_tokenizer_unavailable_reason"] = wire_unavailable
         output["requested_tokenizer"] = args.tokenizer
         output["tokenizer_unavailable_reason"] = unavailable
-        if counter is not None:
+        if counter is not None or wire_counter is not None:
             from scripts.tokenizer_compat import HF_TOKENIZERS
             if args.tokenizer in HF_TOKENIZERS:
                 repo, revision = HF_TOKENIZERS[args.tokenizer]
@@ -629,8 +750,11 @@ def main(argv=None):
     p.add_argument("--cccc-root", type=Path, required=True)
     p.add_argument("--ssis-root", type=Path)
     p.add_argument("--tokenizer", choices=("none", *TIKTOKEN, *HF_TOKENIZERS), default="o200k_base")
-    p.add_argument("--input-json", help="measure this literal JSON document, preserving whitespace")
-    p.add_argument("--grammar-json", help="measure one literal grammar with --input-json")
+    inputs = p.add_mutually_exclusive_group()
+    inputs.add_argument("--input-json", help="measure this literal JSON document, preserving whitespace")
+    inputs.add_argument("--input-text", help="measure literal UTF-8 text, including mixed scripts")
+    p.add_argument("--grammar-json", help="measure one literal grammar with --input-json or --input-text")
+    p.add_argument("--framed", action="store_true", help="also count complete JSON session frames")
     p.add_argument("--repeats", type=int, default=64)
     p.add_argument("--output", type=Path)
     p.set_defaults(run=_experiment)

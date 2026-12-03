@@ -94,7 +94,7 @@ def agreement() -> dict:
     }
 
 
-def _hf(name: str):
+def _hf(name: str, *, leading_space: bool = True):
     repo, rev = HF_TOKENIZERS[name]
     from tokenizers import Tokenizer
 
@@ -105,13 +105,15 @@ def _hf(name: str):
         with urllib.request.urlopen(url, timeout=60) as r:
             p.write_bytes(r.read())
     tk = Tokenizer.from_file(str(p))
-    return lambda s: len(tk.encode(" " + s, add_special_tokens=False).ids)
+    return lambda s: len(tk.encode((" " if leading_space else "") + s, add_special_tokens=False).ids)
 
 
-def _tik(name: str):
+def _tik(name: str, *, leading_space: bool = True):
     import tiktoken
 
     enc = tiktoken.get_encoding(name)
+    if not leading_space:
+        return lambda s: len(enc.encode_ordinary(s))
     return lambda s: len(enc.encode(" " + s))
 
 

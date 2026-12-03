@@ -82,6 +82,69 @@ def measure_transformed_session(
     }
 
 
+def measure_framed_session(
+    messages: Sequence[str], *,
+    setup_wire: str,
+    encode: Callable[[str], str],
+    decode: Callable[[str], str],
+    count: Callable[[str], int] = utf8_bytes,
+    unit: str = "utf8_bytes",
+    max_wire_bytes: int = 8 * 1024 * 1024,
+) -> dict:
+    """Count complete JSON frames, including escaping, setup and delimiters.
+
+    The receiver's decode callable must use the transmitted setup. No chat
+    template or model interpretation is implied.
+    """
+    if type(max_wire_bytes) is not int or max_wire_bytes <= 0:
+        raise ValueError("max_wire_bytes must be positive")
+    if type(setup_wire) is not str:
+        raise TypeError("setup_wire must be text")
+
+    def quoted(value: str) -> str:
+        if type(value) is not str:
+            raise TypeError("frame items must be text")
+        return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+    def frame(items, prefix: str) -> str:
+        suffix = "]}"
+        size = utf8_bytes(prefix) + utf8_bytes(suffix)
+        if size > max_wire_bytes:
+            raise ValueError("framed session exceeds wire byte limit")
+        parts = []
+        for item in items:
+            part = quoted(item)
+            size += utf8_bytes(part) + bool(parts)
+            if size > max_wire_bytes:
+                raise ValueError("framed session exceeds wire byte limit")
+            parts.append(part)
+        return prefix + ",".join(parts) + suffix
+
+    raw = frame(messages, '{"messages":[')
+    compressed = frame((encode(message) for message in messages),
+                       '{"grammar":' + quoted(setup_wire) + ',"messages":[')
+    received = json.loads(compressed)
+    exact = (received["grammar"] == setup_wire
+             and [decode(item) for item in received["messages"]] == list(messages))
+
+    def cost(text: str) -> int:
+        value = count(text)
+        if type(value) is not int or value < 0:
+            raise ValueError("count must return a nonnegative integer")
+        return value
+
+    original_total, compressed_total = cost(raw), cost(compressed)
+    return {
+        "unit": unit, "original_total": original_total,
+        "compressed_total": compressed_total,
+        "original_wire_utf8_bytes": utf8_bytes(raw),
+        "compressed_wire_utf8_bytes": utf8_bytes(compressed),
+        "net_saved": original_total - compressed_total,
+        "exact_roundtrip": exact,
+        "beneficial": exact and compressed_total < original_total,
+    }
+
+
 def measure_session(
     book: RuleBook,
     messages: Sequence[str],
