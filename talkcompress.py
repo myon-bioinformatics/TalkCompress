@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""TalkCompress public entry point.
+
+Text: existing DensityFacadeRoute layers (not a promise of losslessness).
+Grammar, snapshot and session: exact reversible transport and its evaluation.
+All algorithms remain in their owning modules; no extra runtime dependency.
+Snapshot byte-mode requires only this file and RulePeerCodec/snapshot_delta.py
+at the same pinned checkout. Other operations need their existing modules/data.
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+
+from RulePeerCodec.snapshot_delta import (
+    MAX_PACKET_BYTES,
+    MAX_SNAPSHOT_BYTES,
+    apply_update,
+    make_update,
+    snapshot_bytes,
+    update_candidates,
+)
+
+__all__ = [
+    "MAX_PACKET_BYTES", "MAX_SNAPSHOT_BYTES", "snapshot_bytes",
+    "make_update", "apply_update", "update_candidates",
+    "encode_grammar", "decode_grammar", "json_dictionary_candidates",
+    "measure_snapshot_session", "measure_snapshot_matrix",
+    "estimate_tokens", "load_counter", "main",
+]
+
+
+def encode_grammar(data, grammar, *, codec=None, packer=None):
+    """Byte-exact grammar encoding; explicit CCCC/SSIS backends when needed."""
+    from scripts.compare_spell_alphabets import encode
+    return encode(data, grammar, codec=codec, packer=packer)
+
+
+def decode_grammar(text, grammar, *, codec=None, packer=None):
+    """Restore the exact original bytes with the same grammar."""
+    from scripts.compare_spell_alphabets import decode
+    return decode(text, grammar, codec=codec, packer=packer)
+
+
+def json_dictionary_candidates(training, *, max_bytes=None):
+    """Discover frozen JSON lexeme dictionaries from explicit training bytes."""
+    from RulePeerCodec.json_lexicon import session_candidates
+    if max_bytes is None:
+        from scripts.compare_spell_alphabets import MAX_BYTES
+        max_bytes = MAX_BYTES
+    return session_candidates(training, max_bytes=max_bytes)
+
+
+def measure_snapshot_session(snapshots, *, tokenizer=None, tokenizer_name=None,
+                             lexicon=False, training=None):
+    """Existing session evaluation; no inference or implicit tokenizer."""
+    from scripts.snapshot_session import evaluate
+    return evaluate(snapshots, tokenizer=tokenizer, tokenizer_name=tokenizer_name,
+                    lexicon=lexicon, training=training)
+
+
+def measure_snapshot_matrix(snapshots, *, lexicon=False, training=None):
+    """Existing o200k_base, cl100k_base and Qwen3 measurement matrix."""
+    from scripts.snapshot_session import evaluate_matrix
+    return evaluate_matrix(snapshots, lexicon=lexicon, training=training)
+
+
+def estimate_tokens(text):
+    """Heuristic only; never substitute this for a real tokenizer measurement."""
+    from TokenCostHeuristic.token_cost_heuristic import estimate_tokens as estimate
+    return estimate(text)
+
+
+def load_counter(name, *, exact_wire=True):
+    """Return (real token counter or None, unavailability reason)."""
+    from scripts.compare_spell_alphabets import load_counter as load
+    return load(name, exact_wire=exact_wire)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__,
+                                     epilog="Use COMMAND --help for its existing options.")
+    parser.add_argument("command", choices=("text", "snapshot", "grammar", "session",
+                                            "experiment", "compare"),
+                        help="text: layers; snapshot/grammar: lossless; others: evaluation")
+    args = list(sys.argv[1:] if argv is None else argv)
+    command = parser.parse_args(args[:1]).command
+    if command == "snapshot":
+        from RulePeerCodec.snapshot_delta import main as snapshot_main
+        return snapshot_main(args[1:])
+    if command == "text":
+        from DensityFacadeRoute.density_facade_route import main as text_main
+        return text_main(args[1:])
+    from scripts.compare_spell_alphabets import main as experiment_main
+    return experiment_main(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

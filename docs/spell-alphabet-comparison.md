@@ -1,6 +1,6 @@
 # 📜 じゅもんを測る（compare · grammar · experiment · session · snapshot）
 
-`scripts/compare_spell_alphabets.py` の 5 つのサブコマンド。じゅもんは CCCC の `spell` / `unspell`、配列の詰め込みは SSIS の SQS1 を使い、どちらも**明示したチェックアウトのパス**から読む（clone・vendor・写し・ネットワークなし）。JSON語彙辞書は RulePeerCodec が担当する。
+公開入口 `talkcompress.py` の可逆変換・評価系5サブコマンド（`snapshot` は RulePeerCodec、他は `scripts/compare_spell_alphabets.py` へ委譲）。じゅもんは CCCC の `spell` / `unspell`、配列の詰め込みは SSIS の SQS1 を使い、どちらも**明示したチェックアウトのパス**から読む（clone・vendor・写し・ネットワークなし）。JSON語彙辞書は RulePeerCodec が担当する。
 
 | | サブコマンド | 何をする |
 | --- | --- | --- |
@@ -15,7 +15,7 @@
 ## 📏 compare
 
 ```sh
-python -S scripts/compare_spell_alphabets.py compare --cccc-root ../CaChereCyCle --kinds 4096 \
+python -S talkcompress.py compare --cccc-root ../CaChereCyCle --kinds 4096 \
   --ssis-root ../SciSeqInfSuites --output spell-comparison.json
 ```
 
@@ -32,9 +32,9 @@ python -S scripts/compare_spell_alphabets.py compare --cccc-root ../CaChereCyCle
 ```
 
 ```sh
-python -S scripts/compare_spell_alphabets.py grammar --mode encode --grammar grammar.json \
+python -S talkcompress.py grammar --mode encode --grammar grammar.json \
   --input input.dna --output output.spell --cccc-root ../CaChereCyCle --ssis-root ../SciSeqInfSuites
-python -S scripts/compare_spell_alphabets.py grammar --mode decode --grammar grammar.json \
+python -S talkcompress.py grammar --mode decode --grammar grammar.json \
   --input output.spell --output restored.dna --cccc-root ../CaChereCyCle --ssis-root ../SciSeqInfSuites
 ```
 
@@ -59,13 +59,13 @@ python -S scripts/compare_spell_alphabets.py grammar --mode decode --grammar gra
 
 ```sh
 for tokenizer in o200k_base cl100k_base qwen3; do
-  uv run --locked python scripts/compare_spell_alphabets.py experiment \
+  uv run --locked python talkcompress.py experiment \
     --cccc-root ../CaChereCyCle --ssis-root ../SciSeqInfSuites \
     --tokenizer "$tokenizer" --repeats 64 --output "report-$tokenizer.json"
 done
 TALKCOMPRESS_CCCC_ROOT=../CaChereCyCle TALKCOMPRESS_SSIS_ROOT=../SciSeqInfSuites \
   uv run --locked pytest -q tests/test_spell_alphabet_comparison.py -k measured_matrix
-python scripts/compare_spell_alphabets.py experiment --cccc-root ../CaChereCyCle --input-json '{"score":42}' \
+python talkcompress.py experiment --cccc-root ../CaChereCyCle --input-json '{"score":42}' \
   --grammar-json '{"version":1,"steps":[{"op":"deflate"},{"op":"cccc.spell","alphabet":64}]}' --tokenizer o200k_base
 ```
 
@@ -75,7 +75,7 @@ python scripts/compare_spell_alphabets.py experiment --cccc-root ../CaChereCyCle
 ### 候補選択・連結状態の評価
 
 ```sh
-uv run --locked python scripts/compare_spell_alphabets.py experiment \
+uv run --locked python talkcompress.py experiment \
   --cccc-root ../CaChereCyCle --tokenizer o200k_base --repeats 8 --framed \
   --input-text 'こんにちは、東京。status=OK 🧬 café'
 ```
@@ -98,7 +98,7 @@ uv run --locked python scripts/compare_spell_alphabets.py experiment \
 LLMがこの参照形式を直接理解できるとは主張しない。
 
 ```sh
-uv run --locked python scripts/compare_spell_alphabets.py experiment \
+uv run --locked python talkcompress.py experiment \
   --cccc-root ../CaChereCyCle --input-json-file ../OnTautoLogy/examples/kg-p01.json \
   --structured --framed --tokenizer o200k_base --repeats 8 --output onto-o200k.json
 ```
@@ -118,7 +118,7 @@ HDT/Jellyとの形式互換や研究結果の再現を主張しない。
 ### 異なる時点のスナップショット（差分・共有辞書）
 
 ```sh
-uv run --locked python scripts/compare_spell_alphabets.py session \
+uv run --locked python talkcompress.py session \
   --input before.json --input after.json --input later.json \
   --json-lexicon --tokenizer o200k_base --output session.json
 ```
@@ -132,9 +132,9 @@ uv run --locked python scripts/compare_spell_alphabets.py session \
 ### 実際の更新パケットを送受信する
 
 ```sh
-python -S scripts/compare_spell_alphabets.py snapshot --mode encode \
+python -S talkcompress.py snapshot --mode encode \
   --base before.json --input after.json --output update.json
-python -S scripts/compare_spell_alphabets.py snapshot --mode decode \
+python -S talkcompress.py snapshot --mode decode \
   --base before.json --input update.json --output restored.json
 ```
 
