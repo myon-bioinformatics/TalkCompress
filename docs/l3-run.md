@@ -205,3 +205,30 @@ scorability/hits and source-control results separately. Any larger-budget retry
 must be reported separately and only targets a confirmed finish_reason=length;
 do not reinterpret unfinished responses as successful quality measurements.
 The control adds model calls and therefore increases runtime.
+
+
+## Frozen L3 input provenance
+
+The six original JSON/SVG pairs under `examples/figures/` are frozen
+research inputs. `tests/test_svg_figure.py` verifies their exact Git blob
+identities, DSL validation/idempotence and the existing L2 pixel check.
+No original input, report or result has been regenerated.
+
+The retired fixture-only drawing implementation is preserved in Git at
+[`7fabad65dbb48125515a92a2984b948e518c4245`](https://github.com/myon-bioinformatics/TalkCompress/blob/7fabad65dbb48125515a92a2984b948e518c4245/shared/svg_figure.py).
+To reproduce the historical generator independently, use that complete
+revision, not an altered version of today's renderer:
+
+```sh
+git worktree add --detach ../talkcompress-svg-baseline 7fabad65dbb48125515a92a2984b948e518c4245
+cd ../talkcompress-svg-baseline
+python -S shared/svg_figure.py examples/figures/chart_auto.json > /tmp/chart_auto.svg
+cmp /tmp/chart_auto.svg examples/figures/chart_auto.svg
+```
+
+New drawings should be constructed from the canonical ascii_artist or
+DRAgoWing data/figure APIs at the caller. Their ordinary SVG output is not
+automatically DSL v0: only explicitly validated inputs can enter this
+research lane. Keep the strict DSL validation, semantic roundtrip and
+rendering checks in TalkCompress. Do not weaken the DSL or silently
+rebaseline the frozen fixtures to accommodate a different renderer.
