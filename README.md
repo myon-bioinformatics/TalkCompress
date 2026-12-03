@@ -362,3 +362,29 @@ tests of the actual Python controller. Semantic fidelity is evaluated separately
 ## ライセンス
 
 MIT
+
+### Exact numeric rows (coordinates, arrays, measurements)
+
+`pack_numeric_rows(rows, columns=3)` / `unpack_numeric_rows(packet)`
+encode bounded finite IEEE-754 binary64 rows (TNR1, big endian, explicit
+row and column counts). The 12-byte header is followed by eight bytes per
+value. Signed zero and exact floating-point bits are preserved; nonfinite
+values and integers that would be rounded are rejected. The caller owns
+row IDs, axis order, units, missingness and source identity. For persistence
+use CCCC's verified binary cache/deflate rather than a second compressor.
+TNR1 alone is not an integrity/authentication envelope. Measure actual
+size against source text and compressed source text before claiming savings.
+
+```python
+from talkcompress import pack_numeric_rows, unpack_numeric_rows
+packet = pack_numeric_rows([[1., 2., 3.], [-0., 5., 6.]], columns=3)
+assert unpack_numeric_rows(packet) == (3, [[1., 2., 3.], [-0., 5., 6.]])
+```
+
+For explicitly quantized grid indices, `pack_integer_rows` /
+`unpack_integer_rows` preserve signed integer values exactly in TNI1.
+A 13-byte header stores dimensions and the smallest common signed width
+(1/2/4/8 bytes per value). The numerical owner (PythDRagoras) chooses
+the origin, basis, resolution and error tolerance; TalkCompress neither
+quantizes nor silently drops original binary64 coordinates. CCCC verifies
+and compresses the resulting bytes. No claim about post-DEFLATE savings.
