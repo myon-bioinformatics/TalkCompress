@@ -4,7 +4,6 @@ on:
   pull_request:
   push:
     branches: [main]
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -26,4 +25,4 @@ jobs:
         with:
           candidate-versions: "3.11 3.12 3.13 3.14"
           case: >-
-            {"script":"DensityFacadeRoute/density_facade_route.py","args":["--pipeline","C,E","--text","um thank you for your information"]}
+            {"script":"talkcompress.py","args":["text","--pipeline","C,E","--text","um thank you for your information"]}

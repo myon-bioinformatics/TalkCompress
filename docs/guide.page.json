@@ -57,7 +57,7 @@
                   "blocks": [
                     {
                       "type": "output",
-                      "text": "$ uv run python DensityFacadeRoute/density_facade_route.py --layer 3 --text \"as soon as possible\"\nASAP"
+                      "text": "$ uv run python talkcompress.py text --layer 3 --text \"as soon as possible\"\nASAP"
                     }
                   ]
                 },
@@ -68,7 +68,7 @@
                   "blocks": [
                     {
                       "type": "output",
-                      "text": "$ uv run python DensityFacadeRoute/density_facade_route.py --pipeline C,E --text \"um thank you for your information\"\nty FYI"
+                      "text": "$ uv run python talkcompress.py text --pipeline C,E --text \"um thank you for your information\"\nty FYI"
                     }
                   ]
                 },
@@ -79,7 +79,7 @@
                   "blocks": [
                     {
                       "type": "output",
-                      "text": "$ uv run python DensityFacadeRoute/density_facade_route.py --compare --text \"um so basically thank you very much for your information, I will get back to you as soon as possible\"\n{\"layer\": \"C\", \"name\": \"ShorthandSessionEdge\", \"chars_before\": 100, \"chars_after\": 46, \"ratio\": 0.46, \"preview\": \"so ty very much FYI, I'll get back to you ASAP\"}\n{\"layer\": \"E\", \"name\": \"MorphoGrammarMinimal\", \"chars_before\": 100, \"chars_after\": 96, \"ratio\": 0.96, \"preview\": \"um so basically thank U very much for your information, I will get back to U as \"}\n{\"layer\": \"B\", \"name\": \"SentenceCalibratedMosaic\", \"chars_before\": 100, \"chars_after\": 103, \"ratio\": 1.03, \"preview\": \"en:um so basically thank you very much for your information, I will get back to \"}\n{\"layer\": \"C,E\", \"name\": \"pipeline\", \"chars_before\": 100, \"chars_after\": 44, \"ratio\": 0.44, \"preview\": \"so ty very much FYI, I'll get back to U ASAP\"}"
+                      "text": "$ uv run python talkcompress.py text --compare --text \"um so basically thank you very much for your information, I will get back to you as soon as possible\"\n{\"layer\": \"C\", \"name\": \"ShorthandSessionEdge\", \"chars_before\": 100, \"chars_after\": 46, \"ratio\": 0.46, \"preview\": \"so ty very much FYI, I'll get back to you ASAP\"}\n{\"layer\": \"E\", \"name\": \"MorphoGrammarMinimal\", \"chars_before\": 100, \"chars_after\": 96, \"ratio\": 0.96, \"preview\": \"um so basically thank U very much for your information, I will get back to U as \"}\n{\"layer\": \"B\", \"name\": \"SentenceCalibratedMosaic\", \"chars_before\": 100, \"chars_after\": 103, \"ratio\": 1.03, \"preview\": \"en:um so basically thank you very much for your information, I will get back to \"}\n{\"layer\": \"C,E\", \"name\": \"pipeline\", \"chars_before\": 100, \"chars_after\": 44, \"ratio\": 0.44, \"preview\": \"so ty very much FYI, I'll get back to U ASAP\"}"
                     }
                   ]
                 },
@@ -90,7 +90,7 @@
                   "blocks": [
                     {
                       "type": "output",
-                      "text": "$ uv run python DensityFacadeRoute/density_facade_route.py --budget 40 --stats --text \"um so basically thank you very much for your information, I will get back to you as soon as possible\"\n…（層ごとの統計 2 行）\n{\"chars_before\": 100, \"chars_after\": 44, \"steps\": 2, \"budget\": 40, \"under_budget\": false}\nso ty very much FYI, I'll get back to U ASAP"
+                      "text": "$ uv run python talkcompress.py text --budget 40 --stats --text \"um so basically thank you very much for your information, I will get back to you as soon as possible\"\n…（層ごとの統計 2 行）\n{\"chars_before\": 100, \"chars_after\": 44, \"steps\": 2, \"budget\": 40, \"under_budget\": false}\nso ty very much FYI, I'll get back to U ASAP"
                     }
                   ]
                 }
@@ -127,7 +127,7 @@
                 },
                 {
                   "type": "text",
-                  "text": "scripts/compare_spell_alphabets.py は compare（方式比較）・grammar（実行単位の可逆JSON文法）・experiment（文法共有費用と実トークン比較）に集約済み。CCCCとSSISは明示したチェックアウトから読み、コピーや新しいランタイム依存は増やさない。"
+                  "text": "公開入口 talkcompress.py の compare（方式比較）・grammar（可逆JSON文法）・experiment（実トークンと文法共有費用）を利用する。snapshot は可逆差分、session は継続的な伝送費用評価を担当する。CCCCとSSISは明示したチェックアウトから読み、コピーや新しいランタイム依存は増やさない。"
                 },
                 {
                   "type": "text",
@@ -151,7 +151,7 @@
                   "blocks": [
                     {
                       "type": "output",
-                      "text": "python -S scripts/compare_spell_alphabets.py compare --cccc-root ../CaChereCyCle --kinds 4096 --ssis-root ../SciSeqInfSuites"
+                      "text": "python -S talkcompress.py compare --cccc-root ../CaChereCyCle --kinds 4096 --ssis-root ../SciSeqInfSuites"
                     }
                   ]
                 },
@@ -171,7 +171,7 @@
                   "blocks": [
                     {
                       "type": "output",
-                      "text": "python -S scripts/compare_spell_alphabets.py grammar --mode encode --grammar grammar.json --input input.dna --output output.spell --cccc-root ../CaChereCyCle --ssis-root ../SciSeqInfSuites\npython -S scripts/compare_spell_alphabets.py grammar --mode decode --grammar grammar.json --input output.spell --output restored.dna --cccc-root ../CaChereCyCle --ssis-root ../SciSeqInfSuites"
+                      "text": "python -S talkcompress.py grammar --mode encode --grammar grammar.json --input input.dna --output output.spell --cccc-root ../CaChereCyCle --ssis-root ../SciSeqInfSuites\npython -S talkcompress.py grammar --mode decode --grammar grammar.json --input output.spell --output restored.dna --cccc-root ../CaChereCyCle --ssis-root ../SciSeqInfSuites"
                     }
                   ]
                 },
@@ -181,7 +181,7 @@
                   "blocks": [
                     {
                       "type": "output",
-                      "text": "python -S scripts/compare_spell_alphabets.py experiment --cccc-root ../CaChereCyCle --input-json '{\"score\":42}' --grammar-json '{\"version\":1,\"steps\":[{\"op\":\"deflate\"},{\"op\":\"cccc.spell\",\"alphabet\":64}]}' --tokenizer none"
+                      "text": "python -S talkcompress.py experiment --cccc-root ../CaChereCyCle --input-json '{\"score\":42}' --grammar-json '{\"version\":1,\"steps\":[{\"op\":\"deflate\"},{\"op\":\"cccc.spell\",\"alphabet\":64}]}' --tokenizer none"
                     }
                   ]
                 }
@@ -205,7 +205,7 @@
                       {
                         "id": "layer3",
                         "title": "🗂 略語（layer 3）",
-                        "command": "python3 DensityFacadeRoute/density_facade_route.py --layer 3 --text 'as soon as possible'",
+                        "command": "python3 talkcompress.py text --layer 3 --text 'as soon as possible'",
                         "expect": "ASAP",
                         "expect_stdout_contains": "ASAP",
                         "run": true
@@ -213,7 +213,7 @@
                       {
                         "id": "pipeline",
                         "title": "🗂 つなげて圧縮",
-                        "command": "python3 DensityFacadeRoute/density_facade_route.py --pipeline C,E --text 'um thank you for your information'",
+                        "command": "python3 talkcompress.py text --pipeline C,E --text 'um thank you for your information'",
                         "expect": "ty FYI",
                         "expect_stdout_contains": "ty FYI",
                         "run": true
@@ -221,7 +221,7 @@
                       {
                         "id": "budget",
                         "title": "🎯 予算まで縮める",
-                        "command": "python3 DensityFacadeRoute/density_facade_route.py --budget 40 --text 'um so basically thank you very much for your information, I will get back to you as soon as possible'",
+                        "command": "python3 talkcompress.py text --budget 40 --text 'um so basically thank you very much for your information, I will get back to you as soon as possible'",
                         "expect": "so ty very much FYI, I'll get back to U ASAP",
                         "expect_stdout_contains": "FYI, I'll get back to U ASAP",
                         "run": true

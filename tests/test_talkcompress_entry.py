@@ -91,3 +91,19 @@ def test_root_dispatch_does_not_reimplement_text_or_session(monkeypatch):
     assert talkcompress.main(["text", "--layer", "C"]) == 7
     assert talkcompress.main(["session", "--tokenizer", "none"]) == 9
     assert calls == [("text", ["--layer", "C"]), ("evaluation", ["session", "--tokenizer", "none"])]
+
+
+
+def test_existing_parity_workflow_calls_public_entry():
+    """The actual automatic version-parity lane exercises the public CLI."""
+    workflow = (ROOT / ".github/workflows/python-result-parity.yml").read_text(encoding="utf-8")
+    case = json.loads(next(line.strip() for line in workflow.splitlines()
+                           if line.lstrip().startswith('{"script":')))
+    assert case["script"] == "talkcompress.py"
+    assert case["args"][0] == "text"
+    assert "workflow_dispatch:" not in workflow
+    assert "  pull_request:" in workflow and "  push:" in workflow
+    result = subprocess.run([sys.executable, "-S", str(ROOT / case["script"]), *case["args"]],
+                            cwd=ROOT, capture_output=True, text=True, timeout=20)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip()
