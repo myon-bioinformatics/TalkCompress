@@ -69,13 +69,73 @@ _INTEGER_HEADER = struct.Struct('>4sIIB')
 _INTEGER_FORMATS = {1: 'b', 2: 'h', 4: 'i', 8: 'q'}
 
 
-def pack_integer_rows(rows, *, columns):
+_BIT_HEADER = struct.Struct('>4sIIBB')
+
+
+def _pack_bits(values, bits, signed):
+    mask = (1 << bits) - 1
+    low = -(1 << (bits-1)) if signed else 0
+    high = (1 << (bits-1)) - 1 if signed else mask
+    out = bytearray()
+    acc = used = 0
+    for value in values:
+        if not low <= value <= high:
+            raise ValueError('integer does not fit explicit bit width')
+        acc = (acc << bits) | (value & mask)
+        used += bits
+        while used >= 8:
+            used -= 8
+            out.append(acc >> used)
+            acc &= (1 << used) - 1
+    if used:
+        out.append(acc << (8-used))
+    return out
+
+
+def _unpack_bit_rows(packet):
+    if len(packet) < _BIT_HEADER.size:
+        raise ValueError('truncated bit row header')
+    magic, rows, columns, bits, signed = _BIT_HEADER.unpack_from(packet)
+    if magic != b'TNB1' or not 1 <= bits <= 64 or signed not in (0, 1):
+        raise ValueError('invalid bit row header')
+    _shape(rows, columns)
+    count = rows * columns
+    size = (count * bits + 7) // 8
+    if len(packet) != _BIT_HEADER.size + size:
+        raise ValueError('bit row length mismatch')
+    pad = (-count * bits) % 8
+    if pad and packet[-1] & ((1 << pad) - 1):
+        raise ValueError('nonzero bit row padding')
+    acc = used = 0
+    mask = (1 << bits) - 1
+    values = []
+    for byte in memoryview(packet)[_BIT_HEADER.size:]:
+        acc = (acc << 8) | byte
+        used += 8
+        while used >= bits and len(values) < count:
+            used -= bits
+            value = (acc >> used) & mask
+            acc &= (1 << used) - 1
+            if signed and value & (1 << (bits-1)):
+                value -= 1 << bits
+            values.append(value)
+    if len(values) != count:
+        raise ValueError('bit row count mismatch')
+    return columns, [values[i:i+columns] for i in range(0, count, columns)]
+
+
+def pack_integer_rows(rows, *, columns, bits=None, signed=True):
     """Store integer grid indices exactly, using the smallest signed width.
 
     TNI1 stores shape and one common width (1, 2, 4 or 8 bytes per value).
-    This does not quantize floats or choose a physical resolution.
+    Explicit bits=1..64 uses TNB1, with caller-selected signedness. This
+    does not quantize floats or choose a physical resolution.
     """
     _shape(0, columns)
+    if type(signed) is not bool or (bits is None and not signed):
+        raise ValueError('unsigned integers require an explicit bit width')
+    if bits is not None and (type(bits) is not int or not 1 <= bits <= 64):
+        raise ValueError('bits must be 1..64')
     values = []
     count = 0
     low = high = 0
@@ -85,10 +145,14 @@ def pack_integer_rows(rows, *, columns):
         count += 1
         _shape(count, columns)
         for value in row:
-            if type(value) is not int or not -(1 << 63) <= value < (1 << 63):
+            if type(value) is not int or not -(1 << 63) <= value < (1 << 64):
+                raise ValueError('expected bounded integer')
+            if bits is None and value >= 1 << 63:
                 raise ValueError('expected signed 64-bit integer')
             low, high = min(low, value), max(high, value)
             values.append(value)
+    if bits is not None:
+        return _BIT_HEADER.pack(b'TNB1', count, columns, bits, signed) + _pack_bits(values, bits, signed)
     width = next(w for w in _INTEGER_FORMATS
                  if -(1 << (8*w-1)) <= low and high < (1 << (8*w-1)))
     scalar = struct.Struct('>' + _INTEGER_FORMATS[width])
@@ -100,7 +164,11 @@ def pack_integer_rows(rows, *, columns):
 
 def unpack_integer_rows(packet):
     """Restore the exact integer rows; no float coercion or scale inference."""
-    if type(packet) is not bytes or len(packet) < _INTEGER_HEADER.size:
+    if type(packet) is not bytes:
+        raise ValueError('invalid integer row packet')
+    if packet.startswith(b'TNB1'):
+        return _unpack_bit_rows(packet)
+    if len(packet) < _INTEGER_HEADER.size:
         raise ValueError('invalid integer row packet')
     magic, rows, columns, width = _INTEGER_HEADER.unpack_from(packet)
     if magic != b'TNI1' or width not in _INTEGER_FORMATS:

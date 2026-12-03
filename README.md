@@ -388,3 +388,5 @@ A 13-byte header stores dimensions and the smallest common signed width
 the origin, basis, resolution and error tolerance; TalkCompress neither
 quantizes nor silently drops original binary64 coordinates. CCCC verifies
 and compresses the resulting bytes. No claim about post-DEFLATE savings.
+
+Explicit bit-packed integers use the same API: `pack_integer_rows(rows, columns=..., bits=6, signed=False)` stores values 0..63 in TNB1. Widths 1..64 are supported, including 3/4/5/6/7/12, with signed two's-complement or unsigned values. Row shape, width, signedness and zero terminal padding are validated; no floats are quantized, no bit width is guessed when `bits` is explicit, and the default TNI1 byte-aligned path remains unchanged. The 14-byte header is included in any size comparison; actual compressed/UTF-8/token size is not guaranteed smaller. CCCC stores or spells these bytes unchanged; SSIS keeps SQS1 for sequence semantics.
