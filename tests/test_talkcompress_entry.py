@@ -96,7 +96,11 @@ def test_root_dispatch_does_not_reimplement_text_or_session(monkeypatch):
 
 def test_existing_parity_workflow_calls_public_entry():
     """The actual automatic version-parity lane exercises the public CLI."""
-    workflow = (ROOT / ".github/workflows/python-result-parity.yml").read_text(encoding="utf-8")
+    assert not (ROOT / ".github/workflows/python-result-parity.yml").exists()
+    workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    workflow = workflow.split("\n  python-result-parity:\n", 1)[1].split("\n  changes:\n", 1)[0]
+    assert 'candidate-versions: "3.12"' in workflow
+    assert "compare-python-results@88260920e95c9f4a27f98c165a67969b0a67a810" in workflow
     case = json.loads(next(line.strip() for line in workflow.splitlines()
                            if line.lstrip().startswith('{"script":')))
     assert case["script"] == "talkcompress.py"
