@@ -74,3 +74,12 @@ def test_runtime_guard_rejects_mislabeled_interpreter():
                             capture_output=True, text=True, timeout=10)
     assert result.returncode != 0
     assert 'AssertionError' in result.stderr
+
+
+def test_shared_failure_handoff_includes_change_detection():
+    collector = WORKFLOW.read_text().split("\n  failure-identity:\n", 1)[1]
+    assert "needs: [changes, test, browser]" in collector
+    assert "if: ${{ !cancelled() }}" in collector
+    assert "producer-failed: ${{ contains(needs.*.result, 'failure') }}" in collector
+    assert "contents: read" in collector and "actions: read" in collector
+    assert ": write" not in collector
