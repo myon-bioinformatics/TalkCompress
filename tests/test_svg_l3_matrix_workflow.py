@@ -116,13 +116,15 @@ def test_summarize_cli_exit_codes(tmp_path):
 
 def test_workflow_matches_issue_87_decisions():
     text = WORKFLOW.read_text(encoding="utf-8")
-    assert 'LLAMA_MAX_TOKENS: "2048"' in text and 'LLAMA_CONTEXT: "4096"' in text and '-c "$LLAMA_CONTEXT"' in text
+    assert 'LLAMA_MAX_TOKENS: "2048"' in text and 'LLAMA_CONTEXT: "4096"' in text
     assert "pull_request:" in text and "workflow_dispatch:" not in text
     assert "svg_l3_bench.py matrix" in text and "fromJSON(needs.plan.outputs.matrix)" in text
     assert "fail-fast: false" in text
     # svg_l3.py's DSL exit 1 is recorded, not a verdict.
     measure = text.split("Measure every figure", 1)[1].split("- name:", 1)[0]
-    assert "set +e" in measure and "exit $status" not in measure
+    assert "python -S scripts/ci_checks.py svg-l3-measure" in measure
+    ci_checks_text = (ROOT / "scripts/ci_checks.py").read_text(encoding="utf-8")
+    assert '"-c", llama_context' in ci_checks_text and "svg_l3_exit_status=" in ci_checks_text
     assert "upload-artifact" in text and "if: always()" in text
     assert "playwright" not in text.lower() and "svg_render" not in text
     # Distinct from the manual-only svg-l3.yml that #152 removes.

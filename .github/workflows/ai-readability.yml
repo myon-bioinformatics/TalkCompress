@@ -146,26 +146,12 @@ jobs:
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ needs.plan.outputs.shards }}
           PER_LANG: ${{ needs.plan.outputs.per_lang }}
-        run: |
-          bin=(); if [ "$LLAMA" = build ]; then bin=(--llama-bin llama-bin/llama-server); fi
-          python3 scripts/ai_readability.py fetch "$MODEL"
-          mkdir -p out && cp "models/$MODEL/provenance.json" "out/weights-$MODEL.json"
-          python3 scripts/ai_readability.py serve --model "$MODEL" "${bin[@]}" --log "out/llama-server-$MODEL-$SHARD.log"
-          python3 scripts/ai_readability.py restore --model "$MODEL" "${bin[@]}" --shard "$SHARD" --shards "$SHARDS" \
-            --per-lang "$PER_LANG" --out "out/shard-$MODEL-$SHARD.json"
-          # Tool choice through the same server (chat-absorb, PySaiyanWeBoo#303): the questions and tools come from
-          # CaChereCyCle at a pinned commit; one shard asks them. Never fails the readability run.
-          if [ "$SHARD" = 0 ]; then
-            timeout 15m python3 scripts/ai_readability.py route --model "$MODEL" "${bin[@]}" \
-              --out "out/route-$MODEL.json" \
-              --source https://raw.githubusercontent.com/myon-bioinformatics/CaChereCyCle/df746c7339e70b1ab2bdd0e9f8c62e6afab1278f/store.jsonl \
-              || echo "::warning::route comparison did not finish"
-          fi
+        run: python3 scripts/ci_checks.py air-restore
       - if: always()
         env:
           MODEL: ${{ matrix.restorer }}
           SHARD: ${{ matrix.shard }}
-        run: python3 scripts/ai_readability.py stop --log "out/llama-server-$MODEL-$SHARD.log" || true
+        run: python3 scripts/ci_checks.py air-stop
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -226,9 +212,7 @@ jobs:
       - name: Verify judge files
         env:
           JUDGE: ${{ matrix.judge }}
-        run: |
-          python3 scripts/ai_readability.py fetch "$JUDGE"
-          mkdir -p out && cp "models/$JUDGE/provenance.json" "out/weights-$JUDGE.json"
+        run: python3 scripts/ci_checks.py air-verify-judge
       - if: matrix.backend == 'nli-onnx'
         uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
@@ -242,10 +226,7 @@ jobs:
           RESTORER: ${{ matrix.restorer }}
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ matrix.shards }}
-        run: |
-          uv sync --locked --only-group judge
-          uv run --no-sync python scripts/ai_readability.py judge merged/readability.json --model "$JUDGE" \
-            --shard "$SHARD" --shards "$SHARDS" --out "out/judge-$RESTORER-$JUDGE-$SHARD.json"
+        run: python3 scripts/ci_checks.py air-judge-nli
       - if: matrix.backend != 'nli-onnx' && needs.plan.outputs.llama == 'build'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -260,16 +241,12 @@ jobs:
           LLAMA: ${{ needs.plan.outputs.llama }}
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ matrix.shards }}
-        run: |
-          bin=(); if [ "$LLAMA" = build ]; then bin=(--llama-bin llama-bin/llama-server); fi
-          python3 scripts/ai_readability.py serve --model "$JUDGE" "${bin[@]}" --log "out/llama-server-$JUDGE-$SHARD.log"
-          python3 scripts/ai_readability.py judge merged/readability.json --model "$JUDGE" "${bin[@]}" \
-            --shard "$SHARD" --shards "$SHARDS" --out "out/judge-$RESTORER-$JUDGE-$SHARD.json"
+        run: python3 scripts/ci_checks.py air-judge-llm
       - if: always() && matrix.backend != 'nli-onnx'
         env:
           JUDGE: ${{ matrix.judge }}
           SHARD: ${{ matrix.shard }}
-        run: python3 scripts/ai_readability.py stop --log "out/llama-server-$JUDGE-$SHARD.log" || true
+        run: python3 scripts/ci_checks.py air-stop --model "$JUDGE"
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -300,10 +277,7 @@ jobs:
           path: judges/
       - env:
           MODEL: ${{ matrix.restorer }}
-        run: |
-          python3 scripts/ai_readability.py report merged/readability.json "judges/judge-$MODEL-*.json" \
-            --out report/report.json --markdown report/summary.md
-          cat report/summary.md >> "$GITHUB_STEP_SUMMARY"
+        run: python3 scripts/ci_checks.py air-report
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: air-report-${{ matrix.restorer }}
