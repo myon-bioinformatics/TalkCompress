@@ -1,8 +1,8 @@
 """📜 Spells measured: CCCC's spell against base64url and DEFLATE (``compare``), reversible grammars of allowlisted steps
 (``grammar``) and their real tokens and sharing cost over a session (``experiment``).
 
-CCCC's spell/unspell and SSIS's SQS1 packer are the only codecs, loaded from explicit checkouts: no clone, vendoring, copy,
-network or token estimate (a real tokenizer only when asked).
+CCCC's spell/unspell and SSIS's SQS1 packer are loaded from explicit checkouts: no clone, vendoring or copy.
+The optional JSON lexeme dictionary belongs to RulePeerCodec. No token estimates (a real tokenizer only when asked).
 
     python -S scripts/compare_spell_alphabets.py compare --cccc-root ../CaChereCyCle [--kinds 4096 | --alphabet …]
     python -S scripts/compare_spell_alphabets.py grammar --mode encode --grammar g.json --input in --output out [--cccc-root …]
@@ -31,7 +31,8 @@ if str(ROOT) not in sys.path:
 MAX_BYTES = 8192
 MAX_INTERMEDIATE = 65536
 _OPS = {"deflate": {"op"}, "ssis.pack": {"op", "kind"},
-        "cccc.spell": {"op", "alphabet"}, "text.map": {"op", "source", "target"}}
+        "cccc.spell": {"op", "alphabet"}, "text.map": {"op", "source", "target"},
+        "json.lexicon": {"op", "entries"}}
 
 
 # ── 📏 compare: one input, several lossless forms ──────────────────────────────────────────────────
@@ -192,8 +193,14 @@ def validate(grammar, *, codec=None, packer=None):
         elif op == "text.map":
             _maps(step)
             data_type = "text"
+        elif op == "json.lexicon":
+            from RulePeerCodec.json_lexicon import validate_entries
+            if len(steps) != 1:
+                raise ValueError("json.lexicon must be the sole step")
+            validate_entries(step["entries"], max_bytes=MAX_BYTES)
+            data_type = "text"
     if data_type != "text":
-        raise ValueError("the last step must be cccc.spell or text.map")
+        raise ValueError("the last step must produce text")
     return steps
 
 
@@ -226,6 +233,10 @@ def _apply(value, step, *, inverse, codec, packer):
     if op == "cccc.spell":
         return (codec.alphabet_decode(value, step["alphabet"]) if inverse
                 else codec.alphabet_encode(value, step["alphabet"]))
+    if op == "json.lexicon":
+        from RulePeerCodec.json_lexicon import decode_lexemes, encode_lexemes
+        operation = decode_lexemes if inverse else encode_lexemes
+        return operation(value, step["entries"], max_bytes=MAX_BYTES)
     source, target = _maps(step)
     if inverse:
         if set(value) - set(target):
@@ -457,7 +468,7 @@ def _select_session(rows, key):
 
 def experiment(*, codec, packer=None, tokenizer=None, tokenizer_name="none", repeats=64,
                input_json=None, grammar_json=None, input_text=None,
-               framed=False, wire_tokenizer=None):
+               framed=False, wire_tokenizer=None, structured=False):
     from RulePeerCodec.session_cost import (measure_framed_session,
                                             measure_transformed_session, utf8_bytes)
     if type(repeats) is not int or not 1 <= repeats <= 4096:
@@ -476,6 +487,8 @@ def experiment(*, codec, packer=None, tokenizer=None, tokenizer_name="none", rep
             raise ValueError(f"JSON input exceeds {MAX_BYTES} UTF-8 bytes")
         json.loads(input_json)
         inputs = {"json": raw}
+    if structured and (input_text is not None or grammar_json is not None):
+        raise ValueError("--structured needs JSON and automatic grammar candidates")
     if grammar_json is not None:
         if input_json is None and input_text is None:
             raise ValueError("--grammar-json requires --input-json or --input-text")
@@ -495,9 +508,14 @@ def experiment(*, codec, packer=None, tokenizer=None, tokenizer_name="none", rep
         if kind == "json":
             json_baselines[kind] = compact_json_baseline(original, count=tokenizer)
         if grammar_json is None:
-            variants = ((charset, variant, grammar)
+            variants = [(charset, variant, grammar)
                         for charset, alphabet in ALPHABETS.items()
-                        for variant, grammar in _grammars(original, kind, alphabet, packer=packer))
+                        for variant, grammar in _grammars(original, kind, alphabet, packer=packer)]
+            if structured and kind == "json":
+                from RulePeerCodec.json_lexicon import candidates
+                variants.extend(("json-lexeme", name, {
+                    "version": 1, "steps": [{"op": "json.lexicon", "entries": entries}],
+                }) for name, entries in candidates(raw, max_bytes=MAX_BYTES))
         else:
             variants = [("custom", "supplied-grammar", supplied_grammar)]
         for charset, variant, grammar in variants:
@@ -584,6 +602,7 @@ def experiment(*, codec, packer=None, tokenizer=None, tokenizer_name="none", rep
         "framed_policy": ("one compact JSON object; grammar string once; no added leading space or chat template"
                           if framed else None),
         "llm_readability": "not_measured",
+        "structured_candidates": structured,
     }
 
 
@@ -665,8 +684,8 @@ def _grammar(args, parser):
         if args.mode == "encode":
             text = encode(incoming, grammar, codec=codec, packer=packer)
             output = incoming
-            with args.output.open("x", encoding="utf-8") as handle:
-                handle.write(text)
+            with args.output.open("xb") as handle:
+                handle.write(text.encode("utf-8"))
         else:
             text = incoming.decode("utf-8")
             output = decode(text, grammar, codec=codec, packer=packer)
@@ -693,11 +712,18 @@ def _experiment(args, parser):
         counter, unavailable = load_counter(args.tokenizer)
         wire_counter, wire_unavailable = (load_counter(args.tokenizer, exact_wire=True)
                                           if args.framed else (None, None))
+        input_json = args.input_json
+        if args.input_json_file is not None:
+            with args.input_json_file.open("rb") as stream:
+                raw = stream.read(MAX_BYTES + 1)
+            if len(raw) > MAX_BYTES:
+                raise ValueError(f"JSON input exceeds {MAX_BYTES} UTF-8 bytes")
+            input_json = raw.decode("utf-8")
         output = experiment(codec=codec, packer=packer, tokenizer=counter,
                             tokenizer_name=args.tokenizer, repeats=args.repeats,
-                            input_json=args.input_json, grammar_json=args.grammar_json,
+                            input_json=input_json, grammar_json=args.grammar_json,
                             input_text=args.input_text, framed=args.framed,
-                            wire_tokenizer=wire_counter)
+                            wire_tokenizer=wire_counter, structured=args.structured)
         output["framed_tokenizer_unavailable_reason"] = wire_unavailable
         output["requested_tokenizer"] = args.tokenizer
         output["tokenizer_unavailable_reason"] = unavailable
@@ -753,7 +779,9 @@ def main(argv=None):
     inputs = p.add_mutually_exclusive_group()
     inputs.add_argument("--input-json", help="measure this literal JSON document, preserving whitespace")
     inputs.add_argument("--input-text", help="measure literal UTF-8 text, including mixed scripts")
-    p.add_argument("--grammar-json", help="measure one literal grammar with --input-json or --input-text")
+    inputs.add_argument("--input-json-file", type=Path, help="read exact JSON UTF-8 bytes from a file")
+    p.add_argument("--structured", action="store_true", help="also compare reversible JSON lexeme dictionaries")
+    p.add_argument("--grammar-json", help="measure one literal grammar with a JSON or text input")
     p.add_argument("--framed", action="store_true", help="also count complete JSON session frames")
     p.add_argument("--repeats", type=int, default=64)
     p.add_argument("--output", type=Path)

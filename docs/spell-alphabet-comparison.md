@@ -1,11 +1,11 @@
 # 📜 じゅもんを測る（compare · grammar · experiment）
 
-`scripts/compare_spell_alphabets.py` の 3 つのサブコマンド。符号化は CCCC の `spell` / `unspell`、配列の詰め込みは SSIS の SQS1 だけを使い、どちらも**明示したチェックアウトのパス**から読む（clone・vendor・写し・ネットワークなし）。
+`scripts/compare_spell_alphabets.py` の 3 つのサブコマンド。じゅもんは CCCC の `spell` / `unspell`、配列の詰め込みは SSIS の SQS1 を使い、どちらも**明示したチェックアウトのパス**から読む（clone・vendor・写し・ネットワークなし）。JSON語彙辞書は RulePeerCodec が担当する。
 
 | | サブコマンド | 何をする |
 | --- | --- | --- |
 | 📏 | `compare` | 同じバイト列を base64url・DEFLATE・CCCC spell（＋ SSIS SQS1）で表し、文字数・UTF-8 バイト数・完全復元を比べる |
-| 🧩 | `grammar` | 許可した可逆な手順（`deflate` · `ssis.pack` · `cccc.spell` · `text.map`）を JSON 文法で組み、encode / decode |
+| 🧩 | `grammar` | 許可した可逆な手順（`deflate` · `ssis.pack` · `cccc.spell` · `text.map` · `json.lexicon`）を JSON 文法で組み、encode / decode |
 | 🧪 | `experiment` | 文法を 1 回共有して本文を繰り返すときの、実トークン数・共有費用・元が取れる回数 |
 
 **見える文字数が減ることは、バイト圧縮でもトークン削減でもない。**
@@ -41,8 +41,8 @@ python -S scripts/compare_spell_alphabets.py grammar --mode decode --grammar gra
 - `cccc.spell` の `alphabet` は数値 64 / 128 / 4096 か、2 の累乗個の文字列（`"4096"` は 4 種類の数字）。検査は CCCC に任せる。
 
 - JSON version=1、stepsは1〜8件。verifyはroundtripだけを許可します。
-- 許可する操作は deflate、ssis.pack、cccc.spell、text.map の4つ。
-  最後は文字を生成する cccc.spell か text.map に限定します。
+- 許可する操作は deflate、ssis.pack、cccc.spell、text.map、json.lexicon の5つ。
+  最後は文字を生成する cccc.spell、text.map、json.lexicon に限定します。json.lexicon は単独ステップです。
 - 原本最大8192バイト、中間データ最大65536（バイトまたはコードポイント）。
   DEFLATE 展開は上限付き。余計な末尾データ、未完のストリーム、巨大展開を拒否します。
 - JSONは命令コードではありません。実行単位の引数で渡し、グローバル辞書・プロファイルを変更しません。
@@ -83,6 +83,35 @@ uv run --locked python scripts/compare_spell_alphabets.py experiment \
 - `compact_json_baselines` は標準ライブラリによる minify の対照。JSON値の一致と元UTF-8バイト列の一致は別欄。重複キー・NaN等の曖昧/非標準入力は対象外。数値丸めは Decimal で照合する。原文の空白・エスケープを再生する逆変換ではないため候補選択には含めない。
 - `--input-text` で任意の日本語・混合文字列を計測可能。固定の270行と独立計測方針は変更しない。
 - 選択は評価レポート上の判断で、既存送受信ランタイムは変更しない。LLM理解は `llm_readability: not_measured` とし、既存 [QA fidelity](../shared/qa_fidelity.py) による別実験が必要。
+
+### JSON語彙辞書（ONTO・証跡・ログの反復キー/IRI）
+
+`--structured` は JSON の文字列リテラルを、引用符・エスケープごと共有辞書に登録する候補を追加する。
+反復するキーと全文字列からそれぞれ UTF-8 の粗い削減余地順に最大8/32/128件を候補化し、
+実トークン・文法共有込みの採否は既存 `selections` に任せる。候補の順位自体はトークン実測ではない。
+`~0;` 等は辞書の参照、元のチルダは `~~` とする。形式はJSONではない。
+元の空白・改行・数値表記・重複キー・Unicodeエスケープを一切正規化せず、元UTF-8バイトを完全復元する。
+辞書自体の転送費用も既存の文法費用・フレーム計測に含める。不正参照・非標準JSON・復元上限超過は拒否する。
+ハッシュ照合は既存レポートを使い、符号化を認証とはみなさない。
+LLMがこの参照形式を直接理解できるとは主張しない。
+
+```sh
+uv run --locked python scripts/compare_spell_alphabets.py experiment \
+  --cccc-root ../CaChereCyCle --input-json-file ../OnTautoLogy/examples/kg-p01.json \
+  --structured --framed --tokenizer o200k_base --repeats 8 --output onto-o200k.json
+```
+
+`cl100k_base`、`qwen3` でも同じ入力を再測定できる。ファイルは8192バイトまで、改行・BOM等を暗黙変換しない。
+上の例は実際のONTO公開fixture（[固定SHA](https://github.com/myon-bioinformatics/OnTautoLogy/blob/2f1f888f3869aeb22fee9d684433b45229536fb8/examples/kg-p01.json)）を直接指定し、
+データのコピーやRDF変換の再実装はしない。任意のJSONでも同じ処理を使う。
+`TALKCOMPRESS_ONTO_ROOT` を設定すると実fixtureの完全復元を検査する追加テストが有効になる。
+ONTOの [statements/graph_json](https://github.com/myon-bioinformatics/OnTautoLogy/blob/2f1f888f3869aeb22fee9d684433b45229536fb8/ontautology_shared/_onto/ontology.py) は
+RDF語彙・型・言語タグ・関係の正本であり、QueRyuのDB転送契約も変更しない。
+
+着想: [HDTの辞書構造](https://www.rdfhdt.org/hdt-internals/) と
+[Lossless Prompt Compression via Dictionary-Encoding and In-Context Learning (2026)](https://arxiv.org/abs/2604.13066)。
+HDT/Jellyとの形式互換や研究結果の再現を主張しない。
+固定270行の実測はこのオプションを使用していない。
 
 ### 実測
 
