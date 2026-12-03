@@ -682,3 +682,53 @@ def test_cli_framed_text_and_exclusive_input(capsys, monkeypatch):
     assert result["selections"]["text"]["framed_tokens"]["method"] == "raw"
     with pytest.raises(SystemExit):
         bench.main(args + ["--input-json", "{}"])
+
+
+def test_structured_json_experiment_uses_existing_measured_selection_and_framing():
+    source = json.dumps([{"subject": "<urn:otl:東京>", "predicate": "<urn:otl:label>",
+                          "object": '"東京"@ja'}] * 24, ensure_ascii=False, indent=2)
+    report = experiment(codec=ExistingStyleFakeCodec, tokenizer=len,
+                        tokenizer_name="test-double", repeats=3, input_json=source,
+                        structured=True, framed=True, wire_tokenizer=len)
+    rows = [row for row in report["results"] if row["method"].startswith("json.lexicon-")]
+    assert rows and all(row["exact_roundtrip"] for row in rows)
+    assert all(row["framed_tokens"]["exact_roundtrip"] for row in rows)
+    assert all(row["grammar_share_utf8_bytes"] > 0 for row in rows)
+    assert all(row["original_utf8_bytes"] == len(source.encode()) for row in rows)
+    for cost in report["selections"]["json"].values():
+        assert cost["selected_total"] <= cost["original_total"]
+    old = experiment(codec=ExistingStyleFakeCodec, input_json=source, repeats=1)
+    assert not any(row["method"].startswith("json.lexicon-") for row in old["results"])
+
+
+def test_structured_file_cli_preserves_crlf_and_trailing_newline(tmp_path, capsys, monkeypatch):
+    from scripts import compare_spell_alphabets as bench
+
+    monkeypatch.setattr(bench, "_load_codec", lambda _: (None, ExistingStyleFakeCodec))
+    path = tmp_path / "input.json"
+    raw = '[\r\n{"long_key":"東京"},\r\n{"long_key":"東京"}\r\n]\r\n'.encode()
+    path.write_bytes(raw)
+    assert bench.main(["experiment", "--cccc-root", ".", "--input-json-file", str(path),
+                       "--structured", "--tokenizer", "none", "--repeats", "2"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    rows = [row for row in report["results"] if row["method"].startswith("json.lexicon-")]
+    assert rows and all(row["original_sha256"] == hashlib.sha256(raw).hexdigest() for row in rows)
+    assert all(row["original_utf8_bytes"] == len(raw) for row in rows)
+
+
+def test_lexicon_grammar_cli_needs_no_sibling_checkout(tmp_path):
+    source = tmp_path / "source.json"
+    raw = '[\r\n{"predicate":"夜間"},{"predicate":"夜間"}]\r\n'.encode()
+    source.write_bytes(raw)
+    spec = tmp_path / "grammar.json"
+    spec.write_text(json.dumps({"version": 1, "steps": [
+        {"op": "json.lexicon", "entries": ['"predicate"', '"夜間"']},
+    ]}, ensure_ascii=False), encoding="utf-8")
+    wire = tmp_path / "wire"
+    restored = tmp_path / "restored"
+    for mode, src, dest in (("encode", source, wire), ("decode", wire, restored)):
+        result = subprocess.run([sys.executable, "-S", str(SCRIPT), "grammar", "--mode", mode,
+                                 "--grammar", str(spec), "--input", str(src), "--output", str(dest)],
+                                capture_output=True, text=True, timeout=15)
+        assert result.returncode == 0, result.stderr
+    assert restored.read_bytes() == raw
