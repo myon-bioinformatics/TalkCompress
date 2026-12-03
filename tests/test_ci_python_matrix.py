@@ -16,7 +16,8 @@ def test_uv_python_is_bound_to_315_for_test_job():
     assert '\n      UV_PYTHON: "3.15"\n' in test_job
     assert '\n          python-version: "3.15"\n' in test_job
     assert '${{ matrix.' not in test_job and 'if: ${{ !cancelled() }}' in test_job
-    assert 'uv sync --locked --python "$(python -c' in test_job
+    assert 'uv sync' not in test_job
+    assert '$GITHUB_PATH' not in test_job
     assert 'uv run --locked python -m pytest -q' in test_job
     assert 'uv run --locked pytest ' not in test_job
     assert 'build/test-results/pytest-3.15.xml' in test_job
