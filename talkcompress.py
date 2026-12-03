@@ -2,7 +2,7 @@
 """TalkCompress public entry point.
 
 Text: existing DensityFacadeRoute layers (not a promise of losslessness).
-Grammar, snapshot and session: exact reversible transport and its evaluation.
+Grammar, snapshot, pack-json and session: exact reversible transport and its evaluation.
 All algorithms remain in their owning modules; no extra runtime dependency.
 Snapshot byte-mode requires only this file and RulePeerCodec/snapshot_delta.py
 at the same pinned checkout. Other operations need their existing modules/data.
@@ -26,7 +26,7 @@ __all__ = [
     "make_update", "apply_update", "update_candidates",
     "encode_grammar", "decode_grammar", "json_dictionary_candidates",
     "measure_snapshot_session", "measure_snapshot_matrix",
-    "estimate_tokens", "load_counter", "main",
+    "estimate_tokens", "load_counter", "pack_json", "unpack_json", "main",
 ]
 
 
@@ -65,6 +65,18 @@ def measure_snapshot_matrix(snapshots, *, lexicon=False, training=None):
     return evaluate_matrix(snapshots, lexicon=lexicon, training=training)
 
 
+def pack_json(raw, *, require_zlib_saving=False):
+    """Return the measured self-contained JSON packet only if it saves bytes."""
+    from RulePeerCodec.json_packet import pack_json as pack
+    return pack(raw, require_zlib_saving=require_zlib_saving)
+
+
+def unpack_json(packet):
+    """Restore a self-contained JSON packet with exact hash verification."""
+    from RulePeerCodec.json_packet import unpack_json as unpack
+    return unpack(packet)
+
+
 def estimate_tokens(text):
     """Heuristic only; never substitute this for a real tokenizer measurement."""
     from TokenCostHeuristic.token_cost_heuristic import estimate_tokens as estimate
@@ -80,14 +92,17 @@ def load_counter(name, *, exact_wire=True):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__,
                                      epilog="Use COMMAND --help for its existing options.")
-    parser.add_argument("command", choices=("text", "snapshot", "grammar", "session",
+    parser.add_argument("command", choices=("text", "snapshot", "pack-json", "grammar", "session",
                                             "experiment", "compare"),
-                        help="text: layers; snapshot/grammar: lossless; others: evaluation")
+                        help="text: layers; snapshot/pack-json/grammar: lossless; others: evaluation")
     args = list(sys.argv[1:] if argv is None else argv)
     command = parser.parse_args(args[:1]).command
     if command == "snapshot":
         from RulePeerCodec.snapshot_delta import main as snapshot_main
         return snapshot_main(args[1:])
+    if command == "pack-json":
+        from RulePeerCodec.json_packet import main as packet_main
+        return packet_main(args[1:])
     if command == "text":
         from DensityFacadeRoute.density_facade_route import main as text_main
         return text_main(args[1:])

@@ -68,7 +68,7 @@ def test_root_snapshot_cli_two_file_sparse_checkout(tmp_path):
     assert not (tmp_path / "not-created").exists()
 
 
-@pytest.mark.parametrize("command", ["text", "grammar", "compare", "experiment", "session"])
+@pytest.mark.parametrize("command", ["text", "grammar", "compare", "experiment", "session", "pack-json"])
 def test_root_delegates_subcommand_help(command):
     result = subprocess.run([sys.executable, "-S", str(ROOT / "talkcompress.py"), command, "--help"],
                             cwd=ROOT, capture_output=True, text=True, timeout=20)
