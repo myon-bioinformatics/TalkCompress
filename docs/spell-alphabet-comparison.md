@@ -1,12 +1,13 @@
-# 📜 じゅもんを測る（compare · grammar · experiment · session）
+# 📜 じゅもんを測る（compare · grammar · experiment · session · snapshot）
 
-`scripts/compare_spell_alphabets.py` の 4 つのサブコマンド。じゅもんは CCCC の `spell` / `unspell`、配列の詰め込みは SSIS の SQS1 を使い、どちらも**明示したチェックアウトのパス**から読む（clone・vendor・写し・ネットワークなし）。JSON語彙辞書は RulePeerCodec が担当する。
+`scripts/compare_spell_alphabets.py` の 5 つのサブコマンド。じゅもんは CCCC の `spell` / `unspell`、配列の詰め込みは SSIS の SQS1 を使い、どちらも**明示したチェックアウトのパス**から読む（clone・vendor・写し・ネットワークなし）。JSON語彙辞書は RulePeerCodec が担当する。
 
 | | サブコマンド | 何をする |
 | --- | --- | --- |
 | 📏 | `compare` | 同じバイト列を base64url・DEFLATE・CCCC spell（＋ SSIS SQS1）で表し、文字数・UTF-8 バイト数・完全復元を比べる |
 | 🧩 | `grammar` | 許可した可逆な手順（`deflate` · `ssis.pack` · `cccc.spell` · `text.map` · `json.lexicon`）を JSON 文法で組み、encode / decode |
 | 🔁 | `session` | 異なる時点のスナップショットの差分と凍結辞書を比較 |
+| 📦 | `snapshot` | 検証付きの全文・差分パケットを実際に保存・復元 |
 | 🧪 | `experiment` | 文法を 1 回共有して本文を繰り返すときの、実トークン数・共有費用・元が取れる回数 |
 
 **見える文字数が減ることは、バイト圧縮でもトークン削減でもない。**
@@ -127,6 +128,34 @@ uv run --locked python scripts/compare_spell_alphabets.py session \
 - 各更新はハッシュ/ヘッダーを含めた実際のパケットを数え、UTF-8または選択したtokenizerごとに最小を選ぶ。同額なら全文。セッション全体の共有宣言・初回全文・各パケットを含め、独立と連結の双方でrawと比較する。tokenizer未取得はnull。固定270行の先頭空白方式とは異なり、sessionは先頭空白を加えない。
 - `--json-lexicon` は既存の語彙辞書を最初のスナップショットだけで学習し、後続の異なるJSONを同じ辞書で符号化する。`--training-json` で明示した別資料にも対応。後続データを暗黙に学習しない。学習資料と各入力のSHA-256を記録する。語彙辞書だけは従来8192バイト上限を維持し、超過時は不適用理由を記録する。
 - 比較対象はUTF-8文字列の完全復元。RDFの論理差分、グラフ同型判定、DBへの書き込み、LLM理解は対象外。実際のONTOスナップショットはONTOの既存export等で生成する。フレームは既存8 MiB上限。
+
+### 実際の更新パケットを送受信する
+
+```sh
+python -S scripts/compare_spell_alphabets.py snapshot --mode encode \
+  --base before.json --input after.json --output update.json
+python -S scripts/compare_spell_alphabets.py snapshot --mode decode \
+  --base before.json --input update.json --output restored.json
+```
+
+`--base` なしで初回・復旧用の全文パケットを作れる。受信時は既存の `apply_update` で
+前版・復元後のSHA-256を検証し、成功後にだけ出力する。既存ファイルの上書き・改行変換はしない。
+送信側で実tokenizerを指定可能。未取得なら失敗し、黙ってUTF-8選択に変えない。受信側にtokenizerは不要。
+
+### ONTOの実変更履歴を使う自動評価
+
+通常の全体PR/push CIで、ONTOの `examples/detail-propositions.json` の
+[初版 f597e0c](https://github.com/myon-bioinformatics/OnTautoLogy/blob/f597e0c41054b1e1c6bff0dd9d06e77651f30325/examples/detail-propositions.json)
+と
+[更新版 8748a49](https://github.com/myon-bioinformatics/OnTautoLogy/blob/8748a49329b3fdde0ca398fa439d911c046e8f5f/examples/detail-propositions.json)
+だけを固定SHAのsparse checkoutで取得する。Git blob SHAも確認する。
+学習は初版のみ。合成した変更ではなく、実際に増えた命題事例を比較する。
+`session --tokenizer all` は同じ入力について o200k_base、cl100k_base、Qwen3 の結果をまとめる。
+CIの `onto-snapshot-history` 成果物には入力のSHA-256、各tokenizerの実測/欠測理由、UTF-8、
+フレーム・共有文法込みの費用、完全復元・選択結果を保存する。
+`complete_tokenizer_measurement` が false なら3種類の測定が揃っていない。未取得は推定で埋めない。
+狭い変更範囲のCIでは取得を省略する。新しいworkflowや手動実行は不要。
+研究用の公開fixtureに対する転送評価であり、実運用DB、LLMの読解精度、推論性能の測定ではない。
 
 ### 実測
 

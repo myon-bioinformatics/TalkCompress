@@ -61,8 +61,30 @@ jobs:
             DensityFacadeRoute/density_facade_route.py \
             MorphoGrammarMinimal/morpho_grammar_minimal.py \
             TokenCostHeuristic/token_cost_heuristic.py
+      - name: Checkout ONTO before revision (benchmark fixture only)
+        if: ${{ needs.changes.outputs.run_all != 'false' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/OnTautoLogy
+          ref: f597e0c41054b1e1c6bff0dd9d06e77651f30325
+          path: build/onto-history/before
+          sparse-checkout: examples/detail-propositions.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Checkout ONTO after revision (benchmark fixture only)
+        if: ${{ needs.changes.outputs.run_all != 'false' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/OnTautoLogy
+          ref: 8748a49329b3fdde0ca398fa439d911c046e8f5f
+          path: build/onto-history/after
+          sparse-checkout: examples/detail-propositions.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - name: Test with JUnit
         env:
+          TALKCOMPRESS_ONTO_HISTORY_ROOT: ${{ needs.changes.outputs.run_all != 'false' && 'build/onto-history' || '' }}
+          TALKCOMPRESS_ONTO_HISTORY_REPORT: build/measurements/onto-snapshot-history.json
           RUN_ALL: ${{ needs.changes.outputs.run_all }}
           SELECTED_SUITES: ${{ needs.changes.outputs.selected_suites }}
         run: |
@@ -83,6 +105,14 @@ jobs:
         with:
           name: junit-py3.15
           path: build/test-results/pytest-3.15.xml
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Preserve ONTO snapshot measurements
+        if: ${{ always() && needs.changes.outputs.run_all != 'false' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: onto-snapshot-history
+          path: build/measurements/onto-snapshot-history.json
           if-no-files-found: warn
           retention-days: 14
 
