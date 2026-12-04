@@ -51,21 +51,25 @@ def unpack_json(packet):
     return raw
 
 
-def pack_json(raw, *, require_zlib_saving=False):
+def pack_json(raw, *, require_zlib_saving=False, fine_grained=False):
     """Return (measurement, packet or None); only strictly cheaper packets qualify.
 
     All measured sizes include the dictionary, escaping, header and SHA-256.
     zlib is an explicit local comparison, not GitHub's artifact ZIP size.
     No tokenizer estimate is made. None means retain the original bytes.
+    Fine-grained search expands the candidate set without changing the wire.
     """
     if type(raw) is not bytes:
         raise TypeError("JSON source must be bytes")
     if type(require_zlib_saving) is not bool:
         raise TypeError("require_zlib_saving must be bool")
+    if type(fine_grained) is not bool:
+        raise TypeError("fine_grained must be bool")
     report = {"schema": "talkcompress-json-packet-measurement/1",
               "status": "over_limit", "source_utf8_bytes": len(raw),
               "source_zlib_bytes": None, "source_sha256": None,
               "require_zlib_saving": require_zlib_saving,
+              "fine_grained": fine_grained,
               "roundtrip_verified": None, "selected": None, "candidates": []}
     if len(raw) > MAX_JSON_BYTES:
         return report, None
@@ -74,7 +78,7 @@ def pack_json(raw, *, require_zlib_saving=False):
     report.update(status="no_saving", source_sha256=digest,
                   source_zlib_bytes=raw_zlib)
     best = None
-    for method, entries in candidates(raw, max_bytes=MAX_JSON_BYTES):
+    for method, entries in candidates(raw, max_bytes=MAX_JSON_BYTES, fine_grained=fine_grained):
         packet = _wire({"schema": SCHEMA, "sha256": digest, "source_bytes": len(raw),
                         "entries": entries,
                         "payload": encode_lexemes(raw, entries, max_bytes=MAX_JSON_BYTES)})
@@ -106,6 +110,8 @@ def main(argv=None):
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--require-zlib-saving", action="store_true",
                         help="encode: also require a smaller complete zlib-compressed packet")
+    parser.add_argument("--fine-grained", action="store_true",
+                        help="encode: compare additional bounded dictionary sizes")
     args = parser.parse_args(argv)
     try:
         if args.output.exists() or args.output.is_symlink():
@@ -113,12 +119,13 @@ def main(argv=None):
         with args.input.open("rb") as stream:
             raw = stream.read(MAX_JSON_BYTES + 1)
         if args.mode == "encode":
-            report, output = pack_json(raw, require_zlib_saving=args.require_zlib_saving)
+            report, output = pack_json(raw, require_zlib_saving=args.require_zlib_saving,
+                                       fine_grained=args.fine_grained)
             if report["status"] == "over_limit":
                 report["source_utf8_bytes"] = args.input.stat().st_size
         else:
-            if args.require_zlib_saving:
-                raise ValueError("require-zlib-saving is encode-only")
+            if args.require_zlib_saving or args.fine_grained:
+                raise ValueError("require-zlib-saving and fine-grained are encode-only")
             output = unpack_json(raw)
             report = {"schema": "talkcompress-json-packet-measurement/1",
                       "status": "restored", "source_utf8_bytes": len(output),

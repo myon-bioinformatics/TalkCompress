@@ -531,3 +531,14 @@ UTF-8の値も同じ形式・回数で独立計測する。文法の転送、JSO
 既定のパケット圧縮探索は変更しない。
 
 参照: https://terset.dev/benchmark
+
+### 既存の共通CI証跡への適用
+
+`talkcompress.py pack-json --mode encode --fine-grained --require-zlib-saving`
+は、同じ候補生成器の細粒度探索を既存の自己完結型JSONパケットにも適用する。
+従来の候補を含む最大16種類（重複除外）の辞書を比較し、辞書・エスケープ・
+SHA-256・封筒を含むUTF-8とzlibの実測を使う。選択条件と復元形式は変えない。
+既存の4ファイルの疎なcheckoutで実行でき、トークナイザもCCCCも追加取得しない。
+通常の `pack-json` は従来の探索範囲を維持し、共通CI側で試験的に選択できる。
+トークン費用の実測は別途 `experiment --reuse-curve` で実施する。
+実測の候補サイズ比較はログに出すが、入力本文は出力しない。
