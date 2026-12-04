@@ -98,7 +98,7 @@ def test_svoc_variants_run_only_from_canonical_entry(monkeypatch, capsys):
     for spelling in ("原文", "make_him->happy", "make_him_happy",
                      "makeHappy him", "make him:happy", "make happy(him)",
                      "make happy(the_room)", "make(happy(him))"):
-        assert f"\\n{spelling}\\t" in output
+        assert any(line.startswith(spelling + chr(9)) for line in output.splitlines())
     assert "single:tokens/utf8" in output and "multi:tokens/utf8" in output
     assert calls == ["o200k_base"]
 
