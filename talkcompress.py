@@ -67,10 +67,10 @@ def measure_snapshot_matrix(snapshots, *, lexicon=False, training=None):
     return evaluate_matrix(snapshots, lexicon=lexicon, training=training)
 
 
-def pack_json(raw, *, require_zlib_saving=False):
+def pack_json(raw, *, require_zlib_saving=False, fine_grained=False):
     """Return the measured self-contained JSON packet only if it saves bytes."""
     from RulePeerCodec.json_packet import pack_json as pack
-    return pack(raw, require_zlib_saving=require_zlib_saving)
+    return pack(raw, require_zlib_saving=require_zlib_saving, fine_grained=fine_grained)
 
 
 def unpack_json(packet):
