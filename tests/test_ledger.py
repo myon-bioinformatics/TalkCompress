@@ -67,6 +67,16 @@ def test_ledger_file_exists_and_loads():
     assert policy[0]["payload"]["prefer_short_alphabet_cognates"] is True
 
 
+def test_context_gate_uses_the_declared_regex(tmp_path):
+    path = tmp_path / "ledger.json"
+    path.write_text(json.dumps({"conventions": [{
+        "id": "example", "kind": "lex", "apply_layer": "C",
+        "from": ["example phrase"], "to": "EP", "skip_if_re": r"\bblocked\b",
+    }]}), encoding="utf-8")
+    assert G.apply_ledger_lex("example phrase", path) == "EP"
+    assert G.apply_ledger_lex("BLOCKED example phrase", path) == "BLOCKED example phrase"
+
+
 def test_ledger_lex_under_below_and_凹凸():
     from shared.ledger import apply_ledger_lex
 
