@@ -1,7 +1,7 @@
-"""括弧表記の opt-in 実験（scripts/bracket_chunk.py / bracket_roles.py）。
+"""括弧表記の opt-in 実験（talklib/bracket_chunk.py / bracket_roles.py）。
 
-- bracket_chunk: Opt-in bracket-chunk experiment (scripts/bracket_chunk.py).
-- bracket_roles: Role-differentiated bracket experiment (scripts/bracket_roles.py).
+- bracket_chunk: Opt-in bracket-chunk experiment (talklib/bracket_chunk.py).
+- bracket_roles: Role-differentiated bracket experiment (talklib/bracket_roles.py).
 """
 
 from __future__ import annotations
@@ -11,27 +11,31 @@ import subprocess
 import sys
 from pathlib import Path
 
-from scripts import bracket_chunk as bc, bracket_roles as br
+from talklib import bracket_chunk as bc, bracket_roles as br
 
 import pytest
 
 
 # ──── bracket_chunk ───────────────────────────────────────────────
 
-"""Opt-in bracket-chunk experiment (scripts/bracket_chunk.py)."""
+"""Opt-in bracket-chunk experiment (talklib/bracket_chunk.py)."""
 
 
 ROOT = Path(__file__).resolve().parents[1]
+CORPUS = ROOT / "tests/fixtures/pd_corpus"
+CORPUS_ARGS = ["--corpus", str(CORPUS)]
 
 
 def test_canonical_imports_do_not_register_legacy_names():
     assert br.bc is bc
     subprocess.run(
         [sys.executable, "-S", "-c",
-         "import sys; from scripts import bracket_chunk, bracket_roles; "
+         "import sys; from talklib import bracket_chunk, bracket_roles; "
          "assert bracket_roles.bc is bracket_chunk; "
          "assert 'bracket_chunk' not in sys.modules; "
-         "assert 'bracket_roles' not in sys.modules"],
+         "assert 'bracket_roles' not in sys.modules; "
+         "assert 'scripts.bracket_chunk' not in sys.modules; "
+         "assert 'scripts.bracket_roles' not in sys.modules"],
         cwd=ROOT, check=True,
     )
 
@@ -70,15 +74,15 @@ def test_measure_and_corpus():
     assert rows["raw:keep「」"]["bytes"] == len("go to「store」.".encode())
     assert res["chunks_comp"] == 1 and res["chunks_raw"] == 1
     assert res["merge"]["()"] == {"extra_tokens": 3, "samples": 3}
-    corpus = bc.load_corpus()
+    corpus = bc.load_corpus(CORPUS)
     assert len(corpus) >= 40
 
 
 def test_main_runs(capsys):
     pytest.importorskip("tiktoken")
-    assert bc.main([]) == 0
+    assert bc.main(CORPUS_ARGS) == 0
     assert "comp:base" in capsys.readouterr().out
-    assert bc.main(["--json"]) == 0
+    assert bc.main([*CORPUS_ARGS, "--json"]) == 0
     assert '"rows"' in capsys.readouterr().out
 
 
@@ -109,7 +113,7 @@ def test_chunk_boundaries():
 
 # ──── bracket_roles ───────────────────────────────────────────────
 
-"""Role-differentiated bracket experiment (scripts/bracket_roles.py)."""
+"""Role-differentiated bracket experiment (talklib/bracket_roles.py)."""
 
 
 S = "in possession of good fortune, for Paris, must"
@@ -153,8 +157,8 @@ def test_measure_and_main(capsys):
     assert rows["P3«»"]["bytes"] == len("go to«store».".encode())
     assert rows["P1m"] == rows["A"]
     pytest.importorskip("tiktoken")
-    assert br.main([]) == 0 and "P2:" in capsys.readouterr().out
-    assert br.main(["--json"]) == 0 and '"A"' in capsys.readouterr().out
+    assert br.main(CORPUS_ARGS) == 0 and "P2:" in capsys.readouterr().out
+    assert br.main([*CORPUS_ARGS, "--json"]) == 0 and '"A"' in capsys.readouterr().out
 
 
 def test_noun_and_quote_experiments_share_canonical_morpho():
@@ -170,3 +174,24 @@ def test_noun_and_quote_experiments_share_canonical_morpho():
          "assert 'noun_case' not in sys.modules and 'quote_roundtrip' not in sys.modules"],
         cwd=ROOT, check=True,
     )
+
+
+def test_explicit_corpus_outside_checkout(tmp_path, monkeypatch):
+    corpus = tmp_path / "日本語 corpus"
+    corpus.mkdir()
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(ValueError, match="empty corpus"):
+        bc.load_corpus(corpus)
+    with pytest.raises(FileNotFoundError):
+        bc.load_corpus(tmp_path / "missing")
+    (corpus / "sample.txt").write_text("go to the store.", encoding="utf-8")
+    assert bc.load_corpus(corpus) == {"sample.txt": "go to the store."}
+    assert bc.wrap("go to the store.", "()") == "go to(the store)."
+    assert br.apply("in good fortune", "P1") == "in(good fortune)"
+
+
+def test_old_bracket_entry_files_are_removed():
+    assert not (ROOT / "scripts/bracket_chunk.py").exists()
+    assert not (ROOT / "scripts/bracket_roles.py").exists()
+    assert (ROOT / "talklib/bracket_chunk.py").is_file()
+    assert (ROOT / "talklib/bracket_roles.py").is_file()
