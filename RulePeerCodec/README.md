@@ -213,7 +213,7 @@ v2は `d8425e9e896ff8e093b15132e422b1b391479100ecb001f6b7833dc9df836950`。
 `fingerprint`、フレーム処理、鍵付き rule モードにも同じ方針が適用されます。
 詳細は上の「パスフレーズの明示的な正規化」を参照してください。
 
-`tests/fixtures/rule_peer_codec_legacy_keys.json` は ASCII/NFC/NFD の固定暗号文とフィンガープリントです（公開のテスト用鍵）。
+`tests/fixtures/rule_peer_codec_rpc1_keys.json` は ASCII/NFC/NFD の固定暗号文とフィンガープリントです（公開のテスト用鍵）。
 もとは #107 直前の commit `84b28be729bf3d51d3e8a054cb0ab63edecb90a4` で生成したもので、`RPC1` 形式への変更に合わせて同じ鍵・nonce・平文で再生成しました。
 この検証用の来歴は保持しますが、実データの互換性・回復・移行を保証するものではありません。
 
