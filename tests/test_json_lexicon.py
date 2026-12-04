@@ -97,7 +97,7 @@ def test_real_onto_fixture_if_explicit_checkout():
 
 @pytest.mark.parametrize("name", ["o200k_base", "cl100k_base", "qwen3"])
 def test_real_tokenizer_onto_session_if_explicit_checkout(name):
-    from scripts.compare_spell_alphabets import load_counter
+    from talklib.tokenizer import load_counter
     from RulePeerCodec.session_cost import measure_framed_session
 
     root = os.getenv("TALKCOMPRESS_ONTO_ROOT")

@@ -49,9 +49,6 @@ from concurrent.futures import ThreadPoolExecutor; from datetime import datetime
 ROOT = Path(__file__).resolve().parents[1]
 if not __package__:
     sys.path.insert(0, str(ROOT))
-# The remaining tense_matrix callers still use the script-directory import.
-if str(ROOT / "scripts") not in sys.path:
-    sys.path.insert(0, str(ROOT / "scripts"))
 DATA_PATH = ROOT / "SentenceCalibratedMosaic/fixtures/roundtrip.json"
 
 PROMPT = (
@@ -345,7 +342,7 @@ def _winners(bank: dict) -> dict[str, tuple[str, str, str]]:
 
 
 def impact(data: dict, scope: str) -> list[tuple[str, str, tuple | None, tuple | None]]:
-    import tense_matrix as tm
+    from scripts import tense_matrix as tm
 
     base = _winners(tm.build()[0])
     gated = _winners(tm.build(gate=gate_for(data, scope))[0])
@@ -397,7 +394,7 @@ def run(data: dict, cmd: str | list[str], *, workers: int = 8, only_lang: str | 
     if not isinstance(data["seeds"], list) or any(type(s) not in (int, str) for s in data["seeds"]):
         raise ValueError("seeds must be integers or strings")
     if entries is None:
-        import tense_matrix as tm
+        from scripts import tense_matrix as tm
         entries = tm.build()[0]["entries"]
     # Optional form-level acceptance for ambiguous/shared converted forms. The
     # first bank-order from[0] remains the target identity; alternatives neither
@@ -529,7 +526,7 @@ def run(data: dict, cmd: str | list[str], *, workers: int = 8, only_lang: str | 
 
 
 def impact_doc(data: dict) -> str:
-    import tense_matrix as tm
+    from scripts import tense_matrix as tm
 
     bank = tm.build()[0]
     rows = impact(data, "lt100m")
@@ -571,14 +568,14 @@ def main(argv: list[str] | None = None) -> int:
         if incomplete:
             print("Round-trip results saved; the current invocation is incomplete or empty and remains unverified.", file=sys.stderr)
     if a.sync_required:
-        import tense_matrix as tm
+        from scripts import tense_matrix as tm
 
         data["required"] = required_keys(tm.build()[0])
         DATA_PATH.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     if a.write_doc:
         (ROOT / "docs/roundtrip-impact.md").write_text(impact_doc(data), encoding="utf-8")
     if a.status:
-        import tense_matrix as tm
+        from scripts import tense_matrix as tm
         from collections import Counter
 
         c = Counter((e["lang"], status(data, e["lang"], e["to"])) for e in tm.build()[0]["entries"])

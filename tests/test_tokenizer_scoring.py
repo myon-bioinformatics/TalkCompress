@@ -9,8 +9,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from scripts import roundtrip as rt  # noqa: E402
-import tense_matrix as tm  # noqa: E402
-import tokenizer_compat as tc  # noqa: E402
+from scripts import tense_matrix as tm  # noqa: E402
+from scripts import tokenizer_compat as tc  # noqa: E402
+from talklib import tokenizer
 
 BANK = json.loads(tm.BANK_PATH.read_text(encoding="utf-8"))
 
@@ -82,21 +83,40 @@ def test_compat_report_matches_bank():
     d = json.loads(tc.COMPAT_JSON.read_text(encoding="utf-8"))
     assert {r["id"] for r in d["cells"]} == {e["id"] for e in BANK["entries"]}
     assert d["beats_en_count"]["o200k_base"] == d["adopted"]
-    for n, (repo, rev) in tc.HF_TOKENIZERS.items():
+    for n, (repo, rev) in tokenizer.HF_TOKENIZERS.items():
         if n in d["tokenizers"]:
             assert d["tokenizers"][n] == {"kind": "hf", "repo": repo, "revision": rev}
 
 
 def test_hf_tokenizers_optional_offline(monkeypatch, tmp_path):
-    monkeypatch.setattr(tc, "CACHE", tmp_path)
+    monkeypatch.setattr(tokenizer, "CACHE", tmp_path)
 
     def boom(*a, **k):
         raise OSError("offline")
 
-    monkeypatch.setattr(tc.urllib.request, "urlopen", boom)
+    monkeypatch.setattr(tokenizer.urllib.request, "urlopen", boom)
     toks, skipped = tc.load_tokenizers()
-    assert set(skipped) == set(tc.HF_TOKENIZERS) and "o200k_base" in toks
+    assert set(skipped) == set(tokenizer.HF_TOKENIZERS) and "o200k_base" in toks
 
 
 def test_roundtrip_doc_up_to_date():
     assert (ROOT / "docs/roundtrip-impact.md").read_text(encoding="utf-8") == rt.impact_doc(rt.load())
+
+def test_provider_preserves_two_framing_policies_and_invalid_measurements(monkeypatch):
+    import pytest
+
+    seen = []
+
+    def loader(name, *, leading_space=True):
+        seen.append((name, leading_space))
+        return lambda text: True if text == "invalid" else len(text) + int(leading_space)
+
+    monkeypatch.setattr(tokenizer, "tiktoken_counter", loader)
+    mid, reason = tokenizer.load_counter("o200k_base")
+    assert reason is None and mid("") == 0 and mid("ABC") == 4
+    wire, reason = tokenizer.load_counter("o200k_base", exact_wire=True)
+    assert reason is None and wire("") == 0 and wire("ABC") == 3
+    assert seen == [("o200k_base", True), ("o200k_base", False)]
+    for count in (mid, wire):
+        with pytest.raises(ValueError, match="invalid token count"):
+            count("invalid")

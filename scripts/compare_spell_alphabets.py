@@ -28,6 +28,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from talklib import tokenizer
+
 MAX_BYTES = 8192
 MAX_INTERMEDIATE = 65536
 _OPS = {"deflate": {"op"}, "ssis.pack": {"op", "kind"},
@@ -305,43 +307,6 @@ def cases() -> dict[str, bytes]:
         "protein": original["protein-20-aa"],
         "json": original["world-json"],
     }
-
-
-def load_counter(name: str, *, exact_wire: bool = False):
-    """Load only the selected real tokenizer; the compatibility module owns its pin.
-
-    No heuristic fallback: unavailable tokenizers produce null measurements.
-    """
-    if name == "none":
-        return None, "tokenizer not requested"
-    try:
-        from scripts.tokenizer_compat import HF_TOKENIZERS, _hf, _tik
-        loader = _hf if name in HF_TOKENIZERS else _tik
-        counter = loader(name, leading_space=False) if exact_wire else loader(name)
-        counter("warmup")  # detect broken/missing tokenizer before reporting success
-    except Exception as exc:  # optional backend initialization, including native tokenizer errors
-        return None, f"{type(exc).__name__}: {exc}"
-    cache: dict[str, int] = {"": 0}
-
-    def measured(value: str) -> int:
-        if value not in cache:
-            measured_value = counter(value)
-            if type(measured_value) is not int or measured_value < 0:
-                raise ValueError("tokenizer returned invalid token count")
-            cache[value] = measured_value
-        return cache[value]
-
-    if exact_wire:
-        # Avoid retaining all large framed prompts.
-        @lru_cache(maxsize=2)
-        def measured_wire(value: str) -> int:
-            result = counter(value)
-            if type(result) is not int or result < 0:
-                raise ValueError("tokenizer returned invalid token count")
-            return result
-
-        return measured_wire, None
-    return measured, None
 
 
 def _map_grammar(original: str, alphabet: str):
@@ -657,8 +622,7 @@ def _compare(args, parser):
         count, token_error = None, None
         if args.tokenizer:
             try:
-                from scripts.tokenizer_compat import _tik
-                count = _tik(args.tokenizer)
+                count = tokenizer.tiktoken_counter(args.tokenizer)
                 count("warmup")
             except (ImportError, OSError, RuntimeError, ValueError, KeyError) as exc:
                 token_error = f"{type(exc).__name__}: {exc}"
@@ -749,22 +713,12 @@ def _grammar(args, parser):
     return 0
 
 
-def _tokenizer_provenance(name):
-    from importlib import metadata
-    from scripts.tokenizer_compat import HF_TOKENIZERS
-
-    if name in HF_TOKENIZERS:
-        repo, revision = HF_TOKENIZERS[name]
-        return {"tokenizers": metadata.version("tokenizers"), "repo": repo, "revision": revision}
-    return {"tiktoken": metadata.version("tiktoken")}
-
-
 def _experiment(args, parser):
     try:
         _, codec = _load_codec(args.cccc_root)
         packer = _load_packer(args.ssis_root) if args.ssis_root else None
-        counter, unavailable = load_counter(args.tokenizer)
-        wire_counter, wire_unavailable = (load_counter(args.tokenizer, exact_wire=True)
+        counter, unavailable = tokenizer.load_counter(args.tokenizer)
+        wire_counter, wire_unavailable = (tokenizer.load_counter(args.tokenizer, exact_wire=True)
                                           if args.framed or args.reuse_curve else (None, None))
         input_json = args.input_json
         if args.input_json_file is not None:
@@ -783,7 +737,7 @@ def _experiment(args, parser):
         output["requested_tokenizer"] = args.tokenizer
         output["tokenizer_unavailable_reason"] = unavailable
         if counter is not None or wire_counter is not None:
-            output["tokenizer_source"] = _tokenizer_provenance(args.tokenizer)
+            output["tokenizer_source"] = tokenizer.tokenizer_provenance(args.tokenizer)
         payload = json.dumps(output, ensure_ascii=False, indent=2, sort_keys=True, allow_nan=False) + "\n"
         if args.output:
             with args.output.open("x", encoding="utf-8") as stream:
@@ -810,13 +764,13 @@ def _snapshot_session(args, parser):
         if args.tokenizer == "all":
             result = evaluate_matrix(snapshots, lexicon=args.json_lexicon, training=training)
         else:
-            counter, unavailable = load_counter(args.tokenizer, exact_wire=True)
+            counter, unavailable = tokenizer.load_counter(args.tokenizer, exact_wire=True)
             result = evaluate(snapshots, tokenizer=counter, tokenizer_name=args.tokenizer,
                               lexicon=args.json_lexicon, training=training)
             result["requested_tokenizer"] = args.tokenizer
             result["tokenizer_unavailable_reason"] = unavailable
             if counter is not None:
-                result["tokenizer_source"] = _tokenizer_provenance(args.tokenizer)
+                result["tokenizer_source"] = tokenizer.tokenizer_provenance(args.tokenizer)
         payload = json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True, allow_nan=False) + "\n"
         if args.output:
             with args.output.open("x", encoding="utf-8") as stream:
@@ -830,7 +784,6 @@ def _snapshot_session(args, parser):
 
 def main(argv=None):
     """⌨️ compare · grammar · experiment · session · snapshot (see documentation)."""
-    from scripts.tokenizer_compat import HF_TOKENIZERS, TIKTOKEN
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("compare", help="📏 one input as base64url, DEFLATE and CCCC spells (+ SSIS SQS1)")
@@ -857,7 +810,7 @@ def main(argv=None):
     p = sub.add_parser("experiment", help="🧪 real tokens and grammar sharing cost over repeated messages")
     p.add_argument("--cccc-root", type=Path, required=True)
     p.add_argument("--ssis-root", type=Path)
-    p.add_argument("--tokenizer", choices=("none", *TIKTOKEN, *HF_TOKENIZERS), default="o200k_base")
+    p.add_argument("--tokenizer", choices=("none", *tokenizer.TIKTOKEN, *tokenizer.HF_TOKENIZERS), default="o200k_base")
     inputs = p.add_mutually_exclusive_group()
     inputs.add_argument("--input-json", help="measure this literal JSON document, preserving whitespace")
     inputs.add_argument("--input-text", help="measure literal UTF-8 text, including mixed scripts")
@@ -872,16 +825,15 @@ def main(argv=None):
     p.set_defaults(run=_experiment)
     from RulePeerCodec.snapshot_delta import add_cli_arguments, run_cli
     p = sub.add_parser("snapshot", help="encode or decode a verified snapshot packet")
-    add_cli_arguments(p, tokenizers=("none", *TIKTOKEN, *HF_TOKENIZERS))
-    p.set_defaults(run=partial(run_cli, load_counter=load_counter,
-                               tokenizer_provenance=_tokenizer_provenance))
+    add_cli_arguments(p, tokenizers=("none", *tokenizer.TIKTOKEN, *tokenizer.HF_TOKENIZERS))
+    p.set_defaults(run=run_cli)
     p = sub.add_parser("session", help="compare ordered UTF-8 snapshots and shared JSON dictionaries")
     p.add_argument("--input", action="append", type=Path, required=True,
                    help="snapshot file, repeat in chronological order (2..16)")
     p.add_argument("--json-lexicon", action="store_true", help="also evaluate a frozen JSON dictionary")
     p.add_argument("--training-json", action="append", type=Path,
                    help="explicit training JSON file; defaults to first input")
-    p.add_argument("--tokenizer", choices=("none", "all", *TIKTOKEN, *HF_TOKENIZERS),
+    p.add_argument("--tokenizer", choices=("none", "all", *tokenizer.TIKTOKEN, *tokenizer.HF_TOKENIZERS),
                    default="o200k_base", help="all: o200k_base, cl100k_base and pinned Qwen3")
     p.add_argument("--output", type=Path)
     p.set_defaults(run=_snapshot_session)

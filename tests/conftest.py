@@ -69,7 +69,7 @@ def pytest_terminal_summary(terminalreporter):
     """Report stdlib estimate_tokens vs o200k_base agreement in every CI run
     (yardstick for eventually dropping the tiktoken dev dependency)."""
     try:
-        import tokenizer_compat as tc
+        from scripts import tokenizer_compat as tc
 
         r = tc.agreement()
     except Exception as e:  # report-only: never fail the run here

@@ -121,18 +121,18 @@ def evaluate_matrix(snapshots, *, lexicon=False, training=None):
     Missing backends remain missing, with a reason. No heuristic or fallback
     tokenizer is substituted. The independent UTF-8 result is always measured.
     """
-    from scripts.compare_spell_alphabets import load_counter, _tokenizer_provenance
+    from talklib import tokenizer
 
     names = ("o200k_base", "cl100k_base", "qwen3")
     reports = {}
     for name in names:
-        counter, unavailable = load_counter(name, exact_wire=True)
+        counter, unavailable = tokenizer.load_counter(name, exact_wire=True)
         report = evaluate(snapshots, tokenizer=counter, tokenizer_name=name,
                           lexicon=lexicon, training=training)
         report["requested_tokenizer"] = name
         report["tokenizer_unavailable_reason"] = unavailable
         if counter is not None:
-            report["tokenizer_source"] = _tokenizer_provenance(name)
+            report["tokenizer_source"] = tokenizer.tokenizer_provenance(name)
         reports[name] = report
     return {
         "schema": "talkcompress-snapshot-matrix/1",

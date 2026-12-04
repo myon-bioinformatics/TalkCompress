@@ -36,6 +36,36 @@ def test_grammar_and_frozen_dictionary_via_public_api():
     assert talkcompress.load_counter("none") == (None, "tokenizer not requested")
 
 
+def test_real_tokenizer_provider_is_independent_of_experiment_scripts(record_property):
+    from shared import load_vendored
+
+    probe = load_vendored("talkcompress_xprobe", "vendor/xprobe.py")
+    cli = load_vendored("talkcompress_cli_args", "vendor/cli_args.py")
+    source = "talklib/tokenizer.py"
+
+    def observe(workspace, paths):
+        cwd = workspace / "別 作業"
+        cwd.mkdir()
+        root = paths[source].parent.parent
+        program = """import sys
+from talklib import tokenizer
+assert tokenizer.load_counter('none') == (None, 'tokenizer not requested')
+assert tokenizer.HF_TOKENIZERS['qwen3'][0] == 'Qwen/Qwen3-0.6B'
+counter, why = tokenizer.load_counter('o200k_base', exact_wire=True)
+assert counter is None and 'ModuleNotFoundError' in why
+assert not any(n.startswith(('scripts.', 'SentenceCalibratedMosaic')) for n in sys.modules)
+print('canonical provider isolated')"""
+        env = cli.build_env({"HOME": str(cwd), "USERPROFILE": str(cwd)})
+        result = cli.run_command(cli.Command((sys.executable, "-I", "-S", "-c",
+                                 "import sys; sys.path.insert(0, " + repr(str(root)) + "); " + program)),
+                                 cwd=cwd, env=env, timeout=20, check=True)
+        return result.stdout.encode("utf-8")
+
+    report = probe.relocation_probe(ROOT, {source: "移設 コード/" + source}, observe=observe)
+    record_property("tokenizer_relocation", json.dumps(report))
+    assert report["status"] == "pass", report
+
+
 def test_root_snapshot_cli_two_file_sparse_checkout(record_property):
     files = ("talkcompress.py", "RulePeerCodec/snapshot_delta.py")
 

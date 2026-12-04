@@ -19,7 +19,7 @@ import importlib.util
 import json
 from scripts import roundtrip as rt
 import sys
-import tense_matrix as tm
+from scripts import tense_matrix as tm
 
 import pytest
 

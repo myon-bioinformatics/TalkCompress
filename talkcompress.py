@@ -109,7 +109,7 @@ def estimate_tokens(text):
 
 def load_counter(name, *, exact_wire=True):
     """Return (real token counter or None, unavailability reason)."""
-    from scripts.compare_spell_alphabets import load_counter as load
+    from talklib.tokenizer import load_counter as load
     return load(name, exact_wire=exact_wire)
 
 

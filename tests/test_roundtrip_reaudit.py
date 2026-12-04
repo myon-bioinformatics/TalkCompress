@@ -19,7 +19,7 @@ import runpy
 import shlex
 import shutil
 import sys
-import tense_matrix as tm
+from scripts import tense_matrix as tm
 
 import pytest
 

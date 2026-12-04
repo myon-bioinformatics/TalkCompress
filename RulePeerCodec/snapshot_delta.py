@@ -175,7 +175,7 @@ def read_utf8(path, limit):
     return raw.decode("utf-8")
 
 
-def run_cli(args, parser, *, load_counter=None, tokenizer_provenance=None):
+def run_cli(args, parser):
     """Read and write verified packets using the same codec as the Python API."""
     try:
         base = read_utf8(args.base, MAX_SNAPSHOT_BYTES) if args.base else None
@@ -184,14 +184,12 @@ def run_cli(args, parser, *, load_counter=None, tokenizer_provenance=None):
             incoming = read_utf8(args.input, MAX_SNAPSHOT_BYTES)
             counter = _utf8_bytes
             if args.tokenizer != "none":
-                if load_counter is None or tokenizer_provenance is None:
-                    # Only exact-token mode needs the full research checkout.
-                    try:
-                        from scripts.compare_spell_alphabets import load_counter, _tokenizer_provenance
-                    except ImportError as exc:
-                        raise ValueError("exact token mode requires the full TalkCompress checkout") from exc
-                    tokenizer_provenance = _tokenizer_provenance
-                counter, unavailable = load_counter(args.tokenizer, exact_wire=True)
+                # Byte-only mode is independent of optional real tokenizers.
+                try:
+                    from talklib import tokenizer
+                except ImportError as exc:
+                    raise ValueError("exact token mode requires the full TalkCompress checkout") from exc
+                counter, unavailable = tokenizer.load_counter(args.tokenizer, exact_wire=True)
                 if counter is None:
                     raise ValueError("requested tokenizer unavailable: " + str(unavailable))
             wire = make_update(base, incoming, count=counter)
@@ -199,7 +197,7 @@ def run_cli(args, parser, *, load_counter=None, tokenizer_provenance=None):
             output = wire
             selection_unit = "utf8_bytes" if args.tokenizer == "none" else "tokens"
             if selection_unit == "tokens":
-                tokenizer_source = tokenizer_provenance(args.tokenizer)
+                tokenizer_source = tokenizer.tokenizer_provenance(args.tokenizer)
                 packet_tokens = counter(wire)
         else:
             if args.tokenizer != "none":

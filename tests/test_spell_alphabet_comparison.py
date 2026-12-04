@@ -14,8 +14,9 @@ import pytest
 
 from RulePeerCodec.session_cost import measure_transformed_session
 from scripts.compare_spell_alphabets import (ALPHABETS, _break_even, _load_codec, _load_packer, _map_grammar, cases,
-                                             compare_bytes, compare_sequence, decode, encode, experiment, load_counter,
+                                             compare_bytes, compare_sequence, decode, encode, experiment,
                                              samples, validate)
+from talklib.tokenizer import load_counter
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "compare_spell_alphabets.py"
@@ -455,12 +456,12 @@ def test_false_roundtrip_must_not_be_marked_beneficial():
 
 def test_no_fabricated_token_measurement_without_tokenizer(monkeypatch):
     assert load_counter("none") == (None, "tokenizer not requested")
-    import scripts.tokenizer_compat as tc
+    from talklib import tokenizer as tc
 
     def unavailable(_):
         raise ImportError("tiktoken missing")
 
-    monkeypatch.setattr(tc, "_tik", unavailable)
+    monkeypatch.setattr(tc, "tiktoken_counter", unavailable)
     counter, reason = load_counter("o200k_base")
     assert counter is None and "ImportError" in reason
     result = experiment(codec=ExistingStyleFakeCodec, repeats=1, tokenizer=counter)
@@ -509,7 +510,7 @@ def test_equality_and_first_strict_saving(setup, original, encoded, recovered, p
 
 
 def test_qwen_loader_and_unavailable_measurement(monkeypatch):
-    from scripts import tokenizer_compat
+    from talklib import tokenizer
 
     names = []
 
@@ -517,7 +518,7 @@ def test_qwen_loader_and_unavailable_measurement(monkeypatch):
         names.append(name)
         return len
 
-    monkeypatch.setattr(tokenizer_compat, "_hf", load)
+    monkeypatch.setattr(tokenizer, "hf_counter", load)
     counter, reason = load_counter("qwen3")
     assert names == ["qwen3"]
     assert reason is None and counter("") == 0 and counter("abc") == 3
@@ -525,7 +526,7 @@ def test_qwen_loader_and_unavailable_measurement(monkeypatch):
     def offline(name):
         raise OSError("tokenizer file unavailable")
 
-    monkeypatch.setattr(tokenizer_compat, "_hf", offline)
+    monkeypatch.setattr(tokenizer, "hf_counter", offline)
     counter, reason = load_counter("qwen3")
     assert counter is None and "unavailable" in reason
     row = experiment(codec=ExistingStyleFakeCodec, tokenizer=counter, repeats=1)["results"][0]
@@ -657,14 +658,14 @@ def test_framed_missing_tokenizer_is_not_estimated():
 
 
 def test_exact_wire_counter_uses_no_added_leading_space(monkeypatch):
-    from scripts import tokenizer_compat
+    from talklib import tokenizer
 
     calls = []
     def load(name, *, leading_space=True):
         calls.append((name, leading_space))
         return len
 
-    monkeypatch.setattr(tokenizer_compat, "_tik", load)
+    monkeypatch.setattr(tokenizer, "tiktoken_counter", load)
     counter, reason = load_counter("o200k_base", exact_wire=True)
     assert reason is None and counter('{"messages":["東京"]}') == len('{"messages":["東京"]}')
     assert calls == [("o200k_base", False)]

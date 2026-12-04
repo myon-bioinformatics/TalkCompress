@@ -55,6 +55,8 @@ from collections import Counter, defaultdict; from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from talklib import tokenizer
+
 CONJ_PATH = ROOT / "SentenceCalibratedMosaic/fixtures/tense_conj_table.json"
 BANK_PATH = ROOT / "SentenceCalibratedMosaic/fixtures/tense_matrix.json"
 REPORT_PATH = ROOT / "docs/tense_matrix_report.json"
@@ -705,18 +707,10 @@ def _existing_sources(t) -> set[str]:
     return srcs
 
 
-_ENC = None
-
-
 def o200k_tokens(s: str) -> int:
     """Real o200k_base token count, scored mid-sentence (leading space).
     Build-time only (uv dev group); runtime sentence_calibrated_mosaic never imports tiktoken."""
-    global _ENC
-    if _ENC is None:
-        import tiktoken
-
-        _ENC = tiktoken.get_encoding("o200k_base")
-    return len(_ENC.encode(" " + s))
+    return tokenizer.tiktoken_counter("o200k_base")(s)
 
 
 _EN_CONTRACT = [

@@ -27,9 +27,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "scripts"))
 
-import tense_matrix as tm  # noqa: E402
+from scripts import tense_matrix as tm  # noqa: E402
 
 FIX = ROOT / "TokenCostHeuristic" / "fixtures"
 CALIB = FIX / "o200k_calib.json"

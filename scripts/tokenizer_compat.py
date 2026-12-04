@@ -20,30 +20,18 @@ script adds two reporting layers; neither changes any winner:
 
 from __future__ import annotations
 
-import argparse, json, sys, urllib.request
+import argparse, json, sys
 from collections import Counter; from concurrent.futures import ThreadPoolExecutor; from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "scripts"))
 
-import tense_matrix as tm  # noqa: E402
+from scripts import tense_matrix as tm  # noqa: E402
+from talklib import tokenizer
 
 SAMPLE_PATH = ROOT / "SentenceCalibratedMosaic/fixtures/token_agreement_sample.json"
 COMPAT_JSON = ROOT / "docs/tokenizer-compat.json"
 COMPAT_MD = ROOT / "docs/tokenizer-compat.md"
-CACHE = Path.home() / ".cache/talkcompress/tokenizers"
-
-# Pinned public tokenizer.json revisions (no auth needed).
-HF_TOKENIZERS = {
-    "qwen2.5": ("Qwen/Qwen2.5-0.5B", "060db6499f32faf8b98477b0a26969ef7d8b9987"),
-    "qwen3": ("Qwen/Qwen3-0.6B", "c1899de289a04d12100db370d81485cdf75e47ca"),
-    "llama3.2": ("unsloth/Llama-3.2-1B", "9535bd9b1d1dea6acafbdc4813b728796aeb28da"),
-    "mistral-v0.3": ("unsloth/mistral-7b-v0.3", "9ea1b83f5ced5663c5fa89c300fe59f9bdcd2b10"),
-    "deepseek-v3": ("deepseek-ai/DeepSeek-V3", "e815299b0bcbac849fa540c768ef21845365c9eb"),
-}
-TIKTOKEN = ("o200k_base", "cl100k_base")
-
 
 def _stdlib():
     from importlib import import_module as load
@@ -81,36 +69,13 @@ def agreement() -> dict:
     }
 
 
-def _hf(name: str, *, leading_space: bool = True):
-    repo, rev = HF_TOKENIZERS[name]
-    from tokenizers import Tokenizer
-
-    p = CACHE / name / rev / "tokenizer.json"
-    if not p.exists():
-        p.parent.mkdir(parents=True, exist_ok=True)
-        url = f"https://huggingface.co/{repo}/resolve/{rev}/tokenizer.json"
-        with urllib.request.urlopen(url, timeout=60) as r:
-            p.write_bytes(r.read())
-    tk = Tokenizer.from_file(str(p))
-    return lambda s: len(tk.encode((" " if leading_space else "") + s, add_special_tokens=False).ids)
-
-
-def _tik(name: str, *, leading_space: bool = True):
-    import tiktoken
-
-    enc = tiktoken.get_encoding(name)
-    if not leading_space:
-        return lambda s: len(enc.encode_ordinary(s))
-    return lambda s: len(enc.encode(" " + s))
-
-
 def load_tokenizers() -> tuple[dict, dict]:
     """name -> counter; name -> skip reason. HF loads in parallel; failures skip."""
     toks, skipped = {}, {}
-    for n in TIKTOKEN:
-        toks[n] = _tik(n)
-    with ThreadPoolExecutor(max_workers=len(HF_TOKENIZERS)) as ex:
-        futs = {n: ex.submit(_hf, n) for n in HF_TOKENIZERS}
+    for n in tokenizer.TIKTOKEN:
+        toks[n] = tokenizer.tiktoken_counter(n)
+    with ThreadPoolExecutor(max_workers=len(tokenizer.HF_TOKENIZERS)) as ex:
+        futs = {n: ex.submit(tokenizer.hf_counter, n) for n in tokenizer.HF_TOKENIZERS}
         for n, f in futs.items():
             try:
                 toks[n] = f.result()
@@ -134,8 +99,8 @@ def compat() -> dict:
             "o200k only" if won == ["o200k_base"] else f"{len(won)}/{len(names)}")
         cats[cat] += 1
         rows.append({"id": e["id"], "src": src, "to": to, "lang": e["lang"], "beats_en_on": won, "category": cat})
-    pins = {n: {"kind": "tiktoken", "version": tiktoken.__version__} for n in TIKTOKEN}
-    pins.update({n: {"kind": "hf", "repo": r, "revision": v} for n, (r, v) in HF_TOKENIZERS.items() if n in toks})
+    pins = {n: {"kind": "tiktoken", "version": tiktoken.__version__} for n in tokenizer.TIKTOKEN}
+    pins.update({n: {"kind": "hf", "repo": r, "revision": v} for n, (r, v) in tokenizer.HF_TOKENIZERS.items() if n in toks})
     return {"tokenizers": pins, "skipped": skipped, "adopted": len(rows),
             "beats_en_count": {n: counts[n] for n in names}, "categories": dict(cats.most_common()), "cells": rows}
 

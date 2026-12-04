@@ -27,7 +27,7 @@ import remaining_roundtrip_20261110 as rem
 from scripts import roundtrip as rt
 import subprocess
 import sys
-import tense_matrix as tm
+from scripts import tense_matrix as tm
 
 import pytest
 
@@ -122,7 +122,7 @@ def test_zh_entries_untouched_count():
 
 
 def test_roundtrip_enforced_langs_unchanged():
-    import tense_matrix as tm
+    from scripts import tense_matrix as tm
     assert tm.ROUNDTRIP_ENFORCED_LANGS == frozenset({"nl"})
     assert ("de", "fand") not in tm.ROUNDTRIP_REVERSED  # rescued by the re-score
     assert ("de", "nahm") in tm.ROUNDTRIP_REVERSED
@@ -318,7 +318,7 @@ def test_es_fr_short_forms_recorded_as_not_registered(form, eid):
 
 
 def test_roundtrip_enforced_langs_unchanged_es_roundtrip_gate():
-    import tense_matrix as tm
+    from scripts import tense_matrix as tm
 
     assert tm.ROUNDTRIP_ENFORCED_LANGS == frozenset({"nl"})
     assert "es" not in tm.ROUNDTRIP_ENFORCED_LANGS
