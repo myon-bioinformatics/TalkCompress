@@ -17,7 +17,7 @@ jobs:
     name: Python result parity
     permissions:
       contents: read
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -46,7 +46,7 @@ jobs:
       contents: read
     needs: changes
     if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
       # Keep uv run on the CI interpreter instead of .python-version.
@@ -116,7 +116,7 @@ jobs:
       contents: read
     needs: changes
     if: ${{ !cancelled() && (needs.changes.outputs.run_all != 'false' || needs.changes.outputs.selected_suites != '["ci"]') }}
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
       UV_PYTHON: "3.15"

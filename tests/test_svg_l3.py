@@ -7,6 +7,7 @@
 - svg_l3_plumbing: End-to-end wiring test: svg_l3 -> llama_cmd -> OpenAI-style HTTP endpoint -> report.
 """
 
+from hashlib import sha256
 from http.server import BaseHTTPRequestHandler
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -545,3 +546,15 @@ def test_pipeline_runs_end_to_end_and_records_cut_off_answers(stub_url, tmp_path
     assert report["hits"] >= 1  # complete typed fixture answers still score
     assert all(r["status"] == "unscorable" for r in text_probes)
     assert data["meta"]["prompt_version"] == data["meta"]["scorer_version"] == "2"
+
+
+def test_minicpm_template_is_shared_and_matches_frozen_rule_peer_evidence():
+    root = Path(__file__).resolve().parents[1]
+    models = json.loads((root / "shared/l3_models.json").read_text(encoding="utf-8"))
+    template = root / models["minicpm5-2b"]["template"]
+    assert template == root / "shared/l3_templates/minicpm5_nonthinking.jinja"
+    assert not (root / "RulePeerCodec/templates/minicpm5_json_nonthinking.jinja").exists()
+    for version in ("v1", "v2"):
+        evidence = root / f"RulePeerCodec/results/minicpm5-nonthinking-{version}-provenance.json"
+        receipt = json.loads(evidence.read_text(encoding="utf-8"))
+        assert sha256(template.read_bytes()).hexdigest() == receipt["template_sha256"]

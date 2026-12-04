@@ -168,7 +168,7 @@ HTTP 400になりました。`json_object` のgrammar開始位置と空think pre
 ランタイム互換性エラーであり、モデルの圧縮能力を測った失敗ではありません。
 元のJSON・起動条件は `results/minicpm5-default-*` に保持しています（サーバーログはリポジトリから削除済みです）。
 
-限定的な互換再試験では `templates/minicpm5_json_nonthinking.jinja` を明示指定し、
+限定的な互換再試験では `shared/l3_templates/minicpm5_nonthinking.jinja` を明示指定し、
 MiniCPMのbos/ChatML区切りを保ってthink prefillを省き、`--reasoning off` にしました。
 JSON制約・実験ロジック・承認基準は変更していません。これは既定テンプレートの結果とは別条件です。
 400は解消しましたが、4roundとも全文章の置換案を繰り返し、検証で拒否されました。
@@ -183,11 +183,11 @@ peer承認と未見20件の復号評価には到達していません。結果�
 この所見を受けたv2では制約と拒否理由を正確に提示します。条件自体は緩めません。
 v1のreceiptとsource hashは保持し、v2は別の測定として記録します。
 
-再現時のMiniCPM追加サーバー引数:
+再現時のMiniCPM追加サーバー引数（リポジトリルートから実行）。共有モデルカタログと同じテンプレートを使用し、過去の provenance に記録された `RulePeerCodec/templates/` 内のファイルと内容の SHA256 は一致します。過去の実行コマンド自体は改変しません。
 
 ```bash
 --jinja --reasoning-format none --reasoning off \
-  --chat-template-file RulePeerCodec/templates/minicpm5_json_nonthinking.jinja
+  --chat-template-file shared/l3_templates/minicpm5_nonthinking.jinja
 ```
 
 **現段階では共有表現は確立していません。** QwenとMiniCPMという別の重みを試しましたが、

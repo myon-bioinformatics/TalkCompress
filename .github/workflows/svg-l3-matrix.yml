@@ -36,7 +36,7 @@ env:
 jobs:
   plan:
     timeout-minutes: 30
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     outputs:
       matrix: ${{ steps.models.outputs.matrix }}
     steps:
@@ -51,7 +51,7 @@ jobs:
 
   l3:
     needs: plan
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 240
     strategy:
       fail-fast: false
