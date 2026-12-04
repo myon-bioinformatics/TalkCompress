@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-NAMES = ("measure", "svoc2", "svoc3", "llm_roundtrip")
+NAMES = ("measure", "llm_roundtrip")
 LLM = importlib.import_module("scripts.syntax_encoding.llm_roundtrip")
 
 
@@ -19,7 +19,7 @@ def guarded(name, *args, **kwargs):
         raise AssertionError('import side effect: ' + name)
     return original(name, *args, **kwargs)
 builtins.__import__ = guarded
-for name in ('cases', 'measure', 'svoc2', 'svoc3', 'llm_roundtrip'):
+for name in ('cases', 'measure', 'llm_roundtrip'):
     importlib.import_module('scripts.syntax_encoding.' + name)
 """
     result = subprocess.run([sys.executable, "-c", code, str(ROOT)], cwd=tmp_path,
@@ -64,7 +64,7 @@ def test_case_store_is_inert_and_source_execution_is_gone():
                        and node.func.id in {"exec", "eval"} for node in ast.walk(tree))
 
 
-@pytest.mark.parametrize("name", ["measure", "svoc2", "svoc3"])
+@pytest.mark.parametrize("name", ["measure"])
 def test_tokenizer_entrypoints_work_with_fake_encoding_only(name, monkeypatch, capsys):
     calls = []
     class FakeEncoding:
@@ -81,6 +81,26 @@ def test_tokenizer_entrypoints_work_with_fake_encoding_only(name, monkeypatch, c
     assert module.main(["--run"]) == 0
     assert calls == ["o200k_base"]
     assert capsys.readouterr().out
+
+
+def test_svoc_variants_run_only_from_canonical_entry(monkeypatch, capsys):
+    calls = []
+
+    class FakeEncoding:
+        def encode(self, text):
+            return list(text.encode("utf-8"))
+
+    monkeypatch.setitem(sys.modules, "tiktoken", types.SimpleNamespace(
+        get_encoding=lambda name: (calls.append(name) or FakeEncoding())))
+    module = importlib.import_module("scripts.syntax_encoding.measure")
+    assert module.main(["--run", "--svoc-variants"]) == 0
+    output = capsys.readouterr().out
+    for spelling in ("原文", "make_him->happy", "make_him_happy",
+                     "makeHappy him", "make him:happy", "make happy(him)",
+                     "make happy(the_room)", "make(happy(him))"):
+        assert any(line.startswith(spelling + chr(9)) for line in output.splitlines())
+    assert "single:tokens/utf8" in output and "multi:tokens/utf8" in output
+    assert calls == ["o200k_base"]
 
 
 def model_args(tmp_path):

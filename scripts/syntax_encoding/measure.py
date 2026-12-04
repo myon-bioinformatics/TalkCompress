@@ -7,14 +7,62 @@ else:
     from cases import PV, SVC, SVOO, SVOC
 
 
+def measure_svoc_variants(encoding):
+    """Evaluate exploratory SVOC spellings through one canonical measurement entry."""
+    count = lambda text: len(encoding.encode(text))
+    size = lambda text: len(text.encode("utf-8"))
+    underscore = lambda text: text.replace(" ", "_")
+    forms = (
+        ("原文", lambda s, v, o, c: f"{s} {v} {o} {c}."),
+        ("make_him->happy", lambda s, v, o, c: f"{s} {v}_{underscore(o)}->{c}."),
+        ("make_him_happy", lambda s, v, o, c: f"{s} {v}_{underscore(o)}_{c}."),
+        ("make him->happy", lambda s, v, o, c: f"{s} {v} {o}->{c}."),
+        ("make_happy him", lambda s, v, o, c: f"{s} {v}_{c} {o}."),
+        ("makeHappy him", lambda s, v, o, c: f"{s} {v}{c[0].upper() + c[1:]} {o}."),
+        ("make him=happy", lambda s, v, o, c: f"{s} {v} {o}={c}."),
+        ("make him:happy", lambda s, v, o, c: f"{s} {v} {o}:{c}."),
+        ("make happy(him)", lambda s, v, o, c: f"{s} {v} {c}({o})."),
+        ("make happy(the_room)", lambda s, v, o, c: f"{s} {v} {c}({underscore(o)})."),
+        ("make(happy(him))", lambda s, v, o, c: f"{s} {v}({c}({o}))."),
+    )
+    groups = (
+        ("all", SVOC),
+        ("single", [row for row in SVOC if " " not in row[2]]),
+        ("multi", [row for row in SVOC if " " in row[2]]),
+    )
+    baseline = {}
+    print("spelling\t" + "\t".join(f"{name}:tokens/utf8" for name, _ in groups))
+    for label, spell in forms:
+        measurements = {}
+        for group, items in groups:
+            if items:
+                strings = [spell(*item) for item in items]
+                measurements[group] = (st.mean(map(count, strings)), st.mean(map(size, strings)))
+        if label == "原文":
+            baseline = measurements
+        changes = []
+        for group, _ in groups:
+            if group not in measurements:
+                changes.append("not-measured")
+                continue
+            tokens, byte_count = measurements[group]
+            base_tokens, base_bytes = baseline[group]
+            changes.append(f"{tokens - base_tokens:+.2f}/{byte_count - base_bytes:+.2f}")
+        print(f"{label}\t" + "\t".join(changes))
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--run', action='store_true', help='Explicitly run tokenization (may obtain encoding data)')
+    parser.add_argument('--svoc-variants', action='store_true', help='Measure every SVOC candidate (formerly separate exploratory CLIs)')
     args = parser.parse_args(argv)
     if not args.run:
         parser.error('measurement is manual only; pass --run explicitly')
     import tiktoken
     E = tiktoken.get_encoding('o200k_base')
+    if args.svoc_variants:
+        return measure_svoc_variants(E)
     import sys
     from pathlib import Path
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))

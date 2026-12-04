@@ -6,7 +6,7 @@
 
 計測スクリプト（`scripts/syntax_encoding/`、リポジトリ直下から実行）:
 - `measure.py`（句動詞15文・SVC/SVOO/SVOC 各12文）: `uv run python scripts/syntax_encoding/measure.py --run`
-- `svoc2.py` / `svoc3.py`（SVOC 追加候補）: 同様に `--run` が必要
+- SVOC追加候補: `uv run python scripts/syntax_encoding/measure.py --run --svoc-variants`。既存計測へ統合済み。候補全集合と全体／目的語1語／2語以上の差を一度に出力する。
 - `llm_roundtrip.py`（小型 LLM 復元）: **リポジトリ外の依存あり**。著者報告では `llama-cpp-python` 0.3.36 を使用（TalkCompress の依存には含まれない）。現行スクリプトは明示的な `--run` と既存のローカル GGUF、期待 SHA-256、取得元の記述、新規出力先が必要。`SMOLLM_GGUF` や `m.gguf` への暗黙のフォールバックはしない。
 
 いずれも import・`--help`・`--run` なしでは tokenizer/model を読み込まず、計測しない。tokenizer 側の明示実行はキャッシュ未取得時に辞書を取得し得る。CI は偽 tokenizer・偽モデルのみで安全性を検査し、これらの実測 CLI を呼ばない。
@@ -29,7 +29,7 @@
 
 注意: SVOO 候補は表記変更に加えて目的語先頭の `a` / `an` / `the` も除去している。差は純粋な表記変更だけの効果ではなく、冠詞削除との混合比較である。例文は手作りの小標本で、一部は語形を簡略化している。自然文全般の圧縮率や意味保持を示さない。
 
-## 2. SVOC 追加候補（svoc2.py / svoc3.py、著者報告）
+## 2. SVOC 追加候補（統合前の探索結果、著者報告）
 | 書き方 | 全体 | 目的語1語 | 目的語2語以上 |
 |---|---|---|---|
 | `makeHappy him` | +0.08 / −1 | – | – |
