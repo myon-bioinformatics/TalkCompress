@@ -24,8 +24,7 @@ import json
 import reaudit_a_3bot_roundtrip as reaudit
 import reaudit_a_3bot_roundtrip as reaudit_a
 import remaining_roundtrip_20261110 as rem
-import roundtrip
-import roundtrip as rt
+from scripts import roundtrip as rt
 import subprocess
 import sys
 import tense_matrix as tm
@@ -143,8 +142,8 @@ def fixture(name):
     ("πάνω κάτω", 9, 9), ("υπέρ", 0, 9), ("ως προς", 9, 9), ("πάρω", 0, 18),
 ])
 def test_scoped_greek_evidence(form, restored, completed):
-    data = roundtrip.load()
-    cohort = roundtrip.latest_cohort(data["records"]["el:" + form])
+    data = rt.load()
+    cohort = rt.latest_cohort(data["records"]["el:" + form])
     assert cohort["complete"]
     assert (cohort["restored"], cohort["completed"]) == (restored, completed)
     assert cohort["timeouts"] == cohort["execution_errors"] == 0
@@ -152,12 +151,12 @@ def test_scoped_greek_evidence(form, restored, completed):
     assert cohort["config"]["seeds"] == [1, 2, 3]
     assert cohort["config"]["evaluation_policy"]["min_trials"] == 9
     assert cohort["config"]["evaluation_policy"]["thresholds"]["lt100m"] == 0.9
-    assert roundtrip.rate(data["records"]["el:" + form]) == restored / completed
-    assert roundtrip.status(data, "el", form) == ("pass" if restored == completed else "never")
+    assert rt.rate(data["records"]["el:" + form]) == restored / completed
+    assert rt.status(data, "el", form) == ("pass" if restored == completed else "never")
     # The recorder's result must agree with the unchanged, separately supplied AI table.
     answers = fixture("roundtrip_judge/el_blind.json")
     for target in cohort["targets"]:
-        assert target["restored"] == (roundtrip.norm(answers[target["converted"]]) == roundtrip.norm(target["source"]))
+        assert target["restored"] == (rt.norm(answers[target["converted"]]) == rt.norm(target["source"]))
     counts = Counter(target["source"] for target in cohort["targets"])
     assert set(counts.values()) == {3}
     assert len(counts) == completed // 3
@@ -1089,9 +1088,9 @@ def test_counts():
 
 @pytest.mark.parametrize("form,eid,restored,completed,loaded", RESULTS)
 def test_scoped_zh_evidence(form, eid, restored, completed, loaded):
-    data = roundtrip.load()
+    data = rt.load()
     rec = data["records"]["zh:" + form]
-    cohort = roundtrip.latest_cohort(rec)
+    cohort = rt.latest_cohort(rec)
     assert cohort["complete"]
     assert (cohort["restored"], cohort["completed"]) == (restored, completed)
     assert cohort["timeouts"] == cohort["execution_errors"] == 0
@@ -1101,12 +1100,12 @@ def test_scoped_zh_evidence(form, eid, restored, completed, loaded):
     assert cohort["config"]["evaluation_policy"]["min_trials"] == 9
     assert cohort["config"]["evaluation_policy"]["thresholds"]["ge100m"] == 0.6
     assert "zh" in cohort["config"]["evaluation_policy"]["ge100m_langs"]
-    assert roundtrip.status(data, "zh", form) == ("pass" if restored / completed >= 0.6 else "never")
+    assert rt.status(data, "zh", form) == ("pass" if restored / completed >= 0.6 else "never")
     answers = fixture("roundtrip_judge/zh_blind.json")
     for target in cohort["targets"]:
         # the latest cohort is the accepted-sources re-score: any official source of the form counts
         accepted = target.get("accepted_sources", [target["source"]]) + target.get("equivalent_sources", [])
-        assert target["restored"] == any(roundtrip.norm(answers[target["converted"]]) == roundtrip.norm(s) for s in accepted)
+        assert target["restored"] == any(rt.norm(answers[target["converted"]]) == rt.norm(s) for s in accepted)
     assert set(Counter(t["source"] for t in cohort["targets"]).values()) == {3}
     bank = fixture("zh_de_phrases.json")
     live = {e["id"]: e for e in bank["entries"]}

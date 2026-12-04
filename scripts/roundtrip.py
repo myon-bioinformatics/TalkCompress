@@ -47,7 +47,11 @@ import argparse, copy, hashlib, json, math, os, re, subprocess, sys, unicodedata
 from concurrent.futures import ThreadPoolExecutor; from datetime import datetime, timezone; from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
+if not __package__:
+    sys.path.insert(0, str(ROOT))
+# The remaining tense_matrix callers still use the script-directory import.
+if str(ROOT / "scripts") not in sys.path:
+    sys.path.insert(0, str(ROOT / "scripts"))
 DATA_PATH = ROOT / "SentenceCalibratedMosaic/fixtures/roundtrip.json"
 
 PROMPT = (

@@ -16,11 +16,14 @@ import copy
 import hashlib
 import json
 import os
+import sys
 from pathlib import Path
 
-import roundtrip as rt
-
 ROOT = Path(__file__).resolve().parents[1]
+if not __package__:
+    sys.path.insert(0, str(ROOT))
+from scripts import roundtrip as rt
+
 FIX = ROOT / "SentenceCalibratedMosaic/fixtures/roundtrip_judge"
 NAME = "reaudit_b_4bot"
 CMD = f"uv run python scripts/roundtrip_replay.py {NAME}"

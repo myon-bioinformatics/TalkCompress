@@ -24,11 +24,14 @@ import hashlib
 import json
 import re
 import subprocess
+import sys
 from pathlib import Path
 
-import roundtrip as rt
-
 ROOT = Path(__file__).resolve().parents[1]
+if not __package__:
+    sys.path.insert(0, str(ROOT))
+from scripts import roundtrip as rt
+
 FIX = ROOT / "SentenceCalibratedMosaic/fixtures/roundtrip_judge"
 SNAPSHOT_PATH = FIX / "accepted_sources_v1.json"
 BANKS = ("tense_matrix", "es_fr_tense", "pt_el_latin_tense", "pt_el_latin_phrases", "zh_de_phrases")

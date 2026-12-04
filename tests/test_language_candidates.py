@@ -17,7 +17,7 @@ from importlib import import_module as load
 from importlib import import_module as _load
 import importlib.util
 import json
-import roundtrip as rt
+from scripts import roundtrip as rt
 import sys
 import tense_matrix as tm
 
@@ -635,7 +635,7 @@ def test_fiz_keeps_past_and_perfect_and_keeps_the_object():
 
 
 def test_mapping_graph_has_no_label_or_meaning_collisions():
-    import mapping_graph as mg
+    from scripts import mapping_graph as mg
 
     col = mg.collisions(mg.build())
     assert col["lang_label_mismatch"] == [] and col["multi_meaning"] == []

@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from DensityFacadeRoute import density_facade_route as dz
 from pathlib import Path
-import importlib.util
 import json
 import os
 import subprocess
@@ -83,17 +82,8 @@ def test_density_hist_state_keeps_independent_budget(tmp_path):
 """--final-token must not turn a non-compress --mode into compress (DensityFacadeRoute)."""
 
 
-_spec = importlib.util.spec_from_file_location("density_facade_route_mode_final", ROOT / "DensityFacadeRoute" / "density_facade_route.py")
-
-
-dz_density_mode_final_pass = importlib.util.module_from_spec(_spec)
-
-
-_spec.loader.exec_module(dz_density_mode_final_pass)
-
-
 def _run_density_mode_final_pass(capsys, *argv: str) -> tuple[str, str]:
-    assert dz_density_mode_final_pass.main(list(argv)) == 0
+    assert dz.main(list(argv)) == 0
     cap = capsys.readouterr()
     return cap.out.rstrip("\n"), cap.err
 
@@ -113,13 +103,13 @@ def test_final_flag_keeps_mode(capsys, argv):
 def test_final_flag_still_appended_on_compress(capsys):
     _, err = _run_density_mode_final_pass(capsys, "--layer", "C", "--final-token", "--trace", "--text", "für die Bürger")
     layers = [t["layer"] for t in json.loads(err.strip().splitlines()[-1])["trace"]]
-    assert layers == ["C", dz_density_mode_final_pass.FINAL_TOKEN_STEP]
+    assert layers == ["C", dz.FINAL_TOKEN_STEP]
 
 
 def test_final_flag_still_appended_on_encode(capsys):
     _, err = _run_density_mode_final_pass(capsys, "--layer", "A", "--key", "k" * 32, "--final-token", "--trace", "--text", "hello")
     layers = [t["layer"] for t in json.loads(err.strip().splitlines()[-1])["trace"]]
-    assert layers == ["A", dz_density_mode_final_pass.FINAL_TOKEN_STEP]
+    assert layers == ["A", dz.FINAL_TOKEN_STEP]
 
 
 # ──── density_output_newlines ─────────────────────────────────────

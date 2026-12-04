@@ -920,8 +920,7 @@ _RT_DATA: dict = {}
 
 def _rt_ok(form: str, lang: str, gate=None) -> bool:
     if lang in ROUNDTRIP_ENFORCED_LANGS:
-        sys.path.insert(0, str(ROOT / "scripts"))
-        import roundtrip as rt
+        from scripts import roundtrip as rt
 
         if "d" not in _RT_DATA:
             _RT_DATA["d"] = rt.load()
@@ -931,8 +930,7 @@ def _rt_ok(form: str, lang: str, gate=None) -> bool:
 
 
 def _rt_status(form: str, lang: str) -> str:
-    sys.path.insert(0, str(ROOT / "scripts"))
-    import roundtrip as rt
+    from scripts import roundtrip as rt
 
     if "d" not in _RT_DATA:
         _RT_DATA["d"] = rt.load()

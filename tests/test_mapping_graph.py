@@ -12,8 +12,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import mapping_graph as mg  # noqa: E402
-import roundtrip as rt  # noqa: E402
+from scripts import mapping_graph as mg  # noqa: E402
+from scripts import roundtrip as rt  # noqa: E402
 
 
 from shared import load_vendored

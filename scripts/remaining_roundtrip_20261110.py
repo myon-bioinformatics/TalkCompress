@@ -14,11 +14,14 @@ import argparse
 import copy
 import hashlib
 import json
+import sys
 from pathlib import Path
 
-import roundtrip as rt
-
 ROOT = Path(__file__).resolve().parents[1]
+if not __package__:
+    sys.path.insert(0, str(ROOT))
+from scripts import roundtrip as rt
+
 FIX = ROOT / "SentenceCalibratedMosaic/fixtures/roundtrip_judge"
 JUDGE_SHA256 = "631387708c3c72c403b8c9582e1ce80fabfa7b8b2ab0cebae1d492734ecfa67f"
 # verbatim numbered reply of the judge (12 lines), before mapping to converted sentences

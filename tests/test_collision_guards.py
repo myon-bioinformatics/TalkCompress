@@ -11,7 +11,7 @@ from importlib import import_module as load
 import copy
 import json
 import reaudit_a_3bot_roundtrip as reaudit_a
-import roundtrip as rt
+from scripts import roundtrip as rt
 import sys
 import tense_matrix as tm
 

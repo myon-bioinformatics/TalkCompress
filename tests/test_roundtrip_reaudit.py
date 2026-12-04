@@ -14,7 +14,7 @@ import hashlib
 import json
 import reaudit_a_3bot_roundtrip as ra
 import reaudit_b_4bot_roundtrip as rb
-import roundtrip as rt
+from scripts import roundtrip as rt
 import runpy
 import shlex
 import shutil

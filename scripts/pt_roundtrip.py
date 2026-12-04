@@ -10,11 +10,14 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import sys
 from pathlib import Path
 
-import roundtrip as rt
-
 ROOT = Path(__file__).resolve().parents[1]
+if not __package__:
+    sys.path.insert(0, str(ROOT))
+from scripts import roundtrip as rt
+
 FIX = ROOT / "SentenceCalibratedMosaic/fixtures/roundtrip_judge"
 JUDGE_SHA256 = "d161afaef0b6f8dea08c5ff5babb69f349a7baea60f697ddaf5e85b36dd369df"
 CONVERTED_SHA256 = "73fb04a10d7d26fa7c45453c03e271ed64697f6565e4795369d3588abb4d6551"

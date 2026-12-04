@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import roundtrip as rt  # noqa: E402
+from scripts import roundtrip as rt  # noqa: E402
 import tense_matrix as tm  # noqa: E402
 import tokenizer_compat as tc  # noqa: E402
 

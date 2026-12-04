@@ -50,9 +50,9 @@ SETTINGS = (
 STATUSES = ("pass", "fail", "never", "unverified", "untested", "not_applicable")
 TENSE_ALIASES = {"future": "fut", "present": "pres", "conditional": "cond"}
 
-sys.path.insert(0, str(ROOT / "scripts"))
-sys.path.insert(0, str(ROOT))
-import roundtrip as rt  # noqa: E402  (stdlib only; status() is the single source of truth)
+if not __package__:
+    sys.path.insert(0, str(ROOT))
+from scripts import roundtrip as rt  # noqa: E402  (stdlib only; status() is the single source of truth)
 from shared import load_vendored
 
 _graph = load_vendored("talkcompress_onto_typed_graph", "vendor/onto_typed_graph.py")

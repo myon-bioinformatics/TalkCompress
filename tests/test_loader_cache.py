@@ -37,3 +37,25 @@ assert all(name not in sys.modules for name in (
 def test_paragraph_callers_use_same_module():
     from scripts import ai_readability, paragraph_replay
     assert ai_readability.pr is paragraph_replay.pr is paragraph_roundtrip
+
+def test_roundtrip_callers_share_canonical_modules_in_fresh_process():
+    root = Path(__file__).resolve().parents[1]
+    code = """
+import sys
+from scripts import (
+    roundtrip, paragraph_roundtrip, mapping_graph, pt_roundtrip,
+    reaudit_a_3bot_roundtrip, reaudit_b_4bot_roundtrip,
+    remaining_roundtrip_20261110, rescore_accepted_sources, live_roundtrip,
+)
+for caller in (
+    mapping_graph, pt_roundtrip, reaudit_a_3bot_roundtrip,
+    reaudit_b_4bot_roundtrip, remaining_roundtrip_20261110,
+    rescore_accepted_sources,
+):
+    assert caller.rt is roundtrip
+assert live_roundtrip.roundtrip is roundtrip
+assert paragraph_roundtrip.norm is roundtrip.norm
+assert 'roundtrip' not in sys.modules
+assert sys.modules['scripts.roundtrip'] is roundtrip
+"""
+    subprocess.run([sys.executable, "-S", "-c", code], cwd=root, check=True)
