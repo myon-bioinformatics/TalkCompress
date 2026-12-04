@@ -216,3 +216,94 @@ def test_mark_c_sharp_s_growth_keeps_surroundings():
     text = "der fuß ist da, the dog"
     spans = [(4, 7), (20, 23)]
     assert nc.mark(text, "C", spans) == "der FUSS ist da, the DOG"
+
+
+def test_noun_case_mutations_in_declared_snapshot(tmp_path, record_property):
+    """Real domain checks, without modifying the checkout or counting runner errors."""
+    import json
+    import os
+    import sys
+    import tempfile
+    from shared import load_vendored
+
+    xp = load_vendored("talkcompress_xprobe", "vendor/xprobe.py")
+    cli = load_vendored("talkcompress_cli_args", "vendor/cli_args.py")
+    source = "scripts/noun_case.py"
+    test_file = "tests/test_noun_case.py"
+    files = (
+        source, test_file, "MorphoGrammarMinimal/morpho_grammar_minimal.py",
+        "shared/__init__.py", "shared/romance_gate.py",
+        "shared/unicode_boundary.py", "shared/lex_policy.py",
+    )
+    originals = {name: (ROOT / name).read_bytes() for name in files}
+    rules = [
+        ("if scheme == \"A\":",
+         "if scheme != \"A\":"),
+        ("if scheme == \"B\" else word.upper()",
+         "if scheme == \"C\" else word.upper()"),
+        ("text[prev_end : m.start()] == \" \"",
+         "text[prev_end : m.start()] != \" \""),
+        ("and w not in DET_ADJECTIVES",
+         "and w in DET_ADJECTIVES"),
+        ("if w not in closed and (w in lexicon or after_det):",
+         "if w in closed and (w in lexicon or after_det):"),
+        ("not unicodedata.category(c).startswith(\"M\")",
+         "unicodedata.category(c).startswith(\"M\")"),
+    ]
+    original = originals[source].decode("utf-8")
+    assert all(original.count(current) == 1 for current, _ in rules)
+    assert not (ROOT / "scripts/mutate_noun_case.py").exists()
+
+    # Use the existing domain tests, not a second copy of their assertions.
+    # Only an actual assertion failure in these selected tests is a rejection.
+    # Imports, syntax, timeouts and other runner failures are incomplete evidence.
+    program = """
+import pathlib, runpy, sys
+root = pathlib.Path(sys.argv[1])
+sys.path.insert(0, str(root))
+tests = runpy.run_path(str(root / "tests/test_noun_case.py"))
+assert pathlib.Path(tests["nc"].__file__).resolve() == root / "scripts/noun_case.py"
+assert pathlib.Path(tests["morpho"].__file__).resolve() == root / "MorphoGrammarMinimal/morpho_grammar_minimal.py"
+try:
+    for name in (
+        "test_mark_schemes",
+        "test_noun_spans_needs_single_space_and_skips_closed",
+        "test_ambiguous_lexicon_and_det_adjectives",
+        "test_standalone_rejects_spacing_and_enclosing_marks",
+    ):
+        tests[name]()
+except AssertionError:
+    print("rejected")
+    raise SystemExit(3)
+print("accepted")
+"""
+
+    def check(candidate):
+        with tempfile.TemporaryDirectory(dir=tmp_path) as directory:
+            root = Path(directory).resolve()
+            for name, data in originals.items():
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(candidate.encode("utf-8") if name == source else data)
+            cwd = root / "separate cwd"
+            cwd.mkdir()
+            env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ}
+            env.update({key: str(cwd) for key in ("HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR")})
+            result = cli.run_command_bytes(
+                cli.Command((sys.executable, "-I", "-B", "-c", program, str(root))),
+                cwd=cwd, env=cli.build_env(env, inherit=False), stdin=b"",
+                timeout=20, max_output_bytes=64 * 1024, allowed_codes=(0, 3),
+            )
+            expected = b"accepted" if result.returncode == 0 else b"rejected"
+            if result.stdout.strip() != expected:
+                raise RuntimeError("unexpected mutation observer receipt")
+            return result.returncode == 0
+
+    report = xp.probe_reference_mutations(
+        original, replacements=rules, check=check, seed=42, count=len(rules))
+    record_property("noun_case_mutations", json.dumps(report, sort_keys=True))
+    assert report["candidate_total"] == report["selected_count"] == len(rules), report
+    assert report["baseline"]["accepted"] is True, report
+    assert report["detected"] == len(rules) and report["errors"] == 0, report
+    assert report["passed"], report
+    assert originals == {name: (ROOT / name).read_bytes() for name in files}
