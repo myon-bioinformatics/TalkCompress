@@ -1,7 +1,7 @@
 """Small typed knowledge graph on the standard library only.
 
-Self-written core for ``scripts/mapping_graph.py`` (docs/ontology/). It is one
-self-contained file: copy ``shared/kgraph.py`` alone to use it elsewhere.
+Canonical typed, insertion-ordered graph API for consumers including TalkCompress.
+A standalone standard-library module; consumers pin and vendor this exact file.
 
 * typed nodes (``id`` + ``type`` + properties) and directed triples
   ``(subject, predicate, object)`` with per-predicate adjacency in both directions
