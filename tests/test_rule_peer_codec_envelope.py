@@ -227,7 +227,7 @@ def test_read_key_preserves_legacy_bytes_unless_nfc_is_explicit(mode):
 """Fixed RPC1 envelopes (regenerated from the pre-NFC vectors' keys, nonce and payload)."""
 
 
-FIXTURE = json.loads((Path(__file__).parent / 'fixtures/rule_peer_codec_legacy_keys.json').read_text())
+FIXTURE = json.loads((Path(__file__).parent / 'fixtures/rule_peer_codec_rpc1_keys.json').read_text())
 
 
 CLI = str(Path(z.__file__).resolve())
@@ -317,19 +317,27 @@ def test_binary_key_file_unchanged(monkeypatch, tmp_path):
 
 # ──── RPC1-only format gate ───────────────────────────────────
 
-RETIRED_ZIP1 = json.loads((ROOT / "tests/fixtures/zip1_legacy_keys.json").read_text())
+def _zip1_magic_from_rpc1(key="secret"):
+    """Build a deterministic invalid legacy-magic frame from the current encoder."""
+    envelope = z.encode(b"payload", key=key, nonce=bytes(range(16)))
+    frame = bytearray(base64.urlsafe_b64decode(envelope + b"=" * (-len(envelope) % 4)))
+    assert frame[:4] == b"RPC1"
+    frame[:4] = b"ZIP1"
+    return base64.urlsafe_b64encode(frame).decode("ascii")
 
 
-@pytest.mark.parametrize("row", RETIRED_ZIP1["rows"], ids=lambda row: row["label"])
-def test_retired_zip1_is_rejected_before_derivation(monkeypatch, row):
+@pytest.mark.parametrize("key", ("secret", "café", "cafe\u0301"))
+def test_retired_zip1_is_rejected_before_derivation(monkeypatch, key):
+    packet = _zip1_magic_from_rpc1(key)
+
     def unexpected(*args, **kwargs):
         pytest.fail("retired format reached key derivation")
 
     monkeypatch.setattr(z, "derive_key", unexpected)
     with pytest.raises(ValueError, match="bad magic"):
-        z.decode(row["envelope"], key=row["key"])
+        z.decode(packet, key=key)
     with pytest.raises(ValueError, match="bad magic"):
-        z.decode_frames(row["envelope"], key=row["key"])
+        z.decode_frames(packet, key=key)
 
 
 def test_rpc1_header_and_tampering():
@@ -353,9 +361,8 @@ def test_rpc1_header_and_tampering():
 
 
 def test_cli_rejects_retired_envelope():
-    row = RETIRED_ZIP1["rows"][0]
     result = subprocess.run(
-        [sys.executable, str(SCRIPT), "decode", "--key", row["key"], "--text", row["envelope"]],
+        [sys.executable, str(SCRIPT), "decode", "--key", "secret", "--text", _zip1_magic_from_rpc1()],
         capture_output=True,
     )
     assert result.returncode != 0
