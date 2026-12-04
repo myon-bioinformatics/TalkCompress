@@ -1,0 +1,2 @@
+# CJK font required by TalkCompress browser SVG rendering tests.
+fonts-noto-cjk
