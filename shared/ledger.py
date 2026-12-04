@@ -77,39 +77,6 @@ def _ascii_ci(word: str) -> str:
 _ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_LEDGER_PATH = _ROOT / "ShorthandSessionEdge" / "ledger" / "conventions.json"
 
-# Default SQL/tech cues for furniture-table skip (also overridable per convention).
-_DEFAULT_SQL_NEAR = (
-    "sql",
-    "select",
-    "join",
-    "schema",
-    "database",
-    "databases",
-    "db",
-    "varchar",
-    "primary",
-    "foreign",
-    "index",
-    "insert",
-    "update",
-    "delete",
-    "truncate",
-    "where",
-    "group",
-    "order",
-    "having",
-    "into",
-    "values",
-    "constraint",
-)
-_SQL_PHRASE_RE = re.compile(
-    r"(?i)\b(?:create|drop|alter|truncate)\s+tables?\b"
-    r"|\binsert\s+into\b"
-    r"|\bupdate\s+\w+\s+set\b"
-    r"|\bfrom\s+[a-z_][\w]*\b(?=.*\b(?:where|join|group|order|select|limit)\b)"
-    r"|\b(?:where|join|group\s+by|order\s+by|select)\b.*\bfrom\b"
-)
-
 # --- Dual metrics (token = B, bit = E); C records both on lex registration -----
 
 _TOKEN_VIA = "TokenCostHeuristic estimate_tokens"
@@ -892,25 +859,6 @@ def _word_present(text: str, word: str) -> bool:
     return _rx(nonascii_word_pattern(word)).search(text) is not None
 
 
-def sql_tech_context(text: str, *, extra_near: list[str] | None = None) -> bool:
-    """True when text looks like SQL / DB tech (keep English ``table``)."""
-    if _SQL_PHRASE_RE.search(text):
-        return True
-    near = set(_DEFAULT_SQL_NEAR)
-    if extra_near:
-        near.update(w.lower() for w in extra_near)
-    lowered_tokens = set(re.findall(r"[a-z_][\w]*", text.lower()))
-    # bare "from" alone is too common in EN furniture ("from the table"); require
-    # another SQL cue, or treat create/drop/alter + table via phrase regex above.
-    weak = {"from", "into", "values", "group", "order", "having", "update", "delete"}
-    strong_hits = (lowered_tokens & near) - weak
-    if strong_hits:
-        return True
-    if (lowered_tokens & weak) and (lowered_tokens & (near - weak)):
-        return True
-    return False
-
-
 def _ambiguity_skip(
     text: str,
     src: str,
@@ -948,23 +896,9 @@ def _ambiguity_skip(
 
 
 def _skip_convention(text: str, convention: dict[str, Any]) -> bool:
-    """Context skip for a whole convention (e.g. furniture table in SQL)."""
-    if convention.get("skip_sql_tech"):
-        extra = convention.get("skip_near")
-        extra_list = [str(x) for x in extra] if isinstance(extra, list) else None
-        if sql_tech_context(text, extra_near=extra_list):
-            return True
-    skip_near = convention.get("skip_near")
-    if isinstance(skip_near, list) and skip_near and not convention.get("skip_sql_tech"):
-        # Legacy: any listed token as whole word → skip
-        for tok in skip_near:
-            if _word_present(text, str(tok)):
-                return True
+    """Context gate using the canonical per-convention regex."""
     skip_re = convention.get("skip_if_re")
-    if isinstance(skip_re, str) and skip_re:
-        if _rx(skip_re, re.IGNORECASE).search(text):
-            return True
-    return False
+    return isinstance(skip_re, str) and bool(skip_re) and _rx(skip_re, re.IGNORECASE).search(text) is not None
 
 
 def _replace_src(text: str, src: str, dst: str) -> str:
@@ -990,7 +924,7 @@ def apply_ledger_lex(
     ASCII sources use word boundaries; non-ASCII (JA/ZH) use plain replace.
 
     Gates (C-owned):
-    - ``skip_sql_tech`` / ``skip_near`` / ``skip_if_re`` on a convention
+    - ``skip_if_re`` on a convention
     - ambiguity: ``ambiguity_sensitive`` or wavy conj shorts; skip on in-text
       collision of ``to``, or when ``prefer_precision=True``
 
@@ -1195,7 +1129,7 @@ def main(argv: list[str] | None = None) -> int:
                         "from": c.get("from"),
                         "rationale": c.get("rationale"),
                         "ambiguity_sensitive": c.get("ambiguity_sensitive"),
-                        "skip_sql_tech": c.get("skip_sql_tech"),
+                        "skip_if_re": c.get("skip_if_re"),
                         "metrics": c.get("metrics"),
                     },
                     ensure_ascii=False,
