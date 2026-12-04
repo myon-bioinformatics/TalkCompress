@@ -7,7 +7,7 @@ the result is pinned in the fixture), so scoring never has to guess where the so
 Sources (licence rules: docs/corpus.md):
 
 * FLORES-200 devtest (CC BY-SA 4.0), ``flores200_dataset.tar.gz`` pinned by sha256 (same pin as
-  scripts/fetch_corpus_major.py). One article = one paragraph (all its devtest sentences, 4-6 of
+  scripts/fetch_multilingual_corpus.py). One article = one paragraph (all its devtest sentences, 4-6 of
   them). The same articles are used for every FLORES language, so the languages are parallel.
   en: 6 wikinews articles; de es fr pt ja zh it nl el cs pl: the first 4 of those 6.
 * English narrative / dialogue (Public domain, US): the 6 passages listed in ``PD_EN`` from
@@ -21,19 +21,19 @@ Article choice is deterministic: wikinews articles with 4-6 devtest sentences, s
     uv run python scripts/build_paragraph_sources.py          # write sources.json
     uv run python scripts/build_paragraph_sources.py --check  # rebuild and compare
 
-Files go to ``.cache/corpus/<sha256>`` (git-ignored); a sha256 mismatch is never saved.
+Files go to ``.cache/corpus/downloads/<sha256>`` (git-ignored); a sha256 mismatch is never saved.
 """
 from __future__ import annotations
 
-import argparse, hashlib, io, json, random, re, sys, tarfile, unicodedata, urllib.request
+import argparse, hashlib, io, json, random, re, sys, tarfile, unicodedata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "SentenceCalibratedMosaic/fixtures/paragraph_judge/sources.json"
-CACHE = ROOT / ".cache/corpus"
+if not __package__:
+    sys.path.insert(0, str(ROOT))
+from scripts.fetch_multilingual_corpus import DOWNLOADS, FLORES_URL, FLORES_SHA256, fetch
 
-FLORES_URL = "https://dl.fbaipublicfiles.com/nllb/flores200_dataset.tar.gz"
-FLORES_SHA256 = "b8b0b76783024b85797e5cc75064eb83fc5288b41e9654dabc7be6ae944011f6"
+OUT = ROOT / "SentenceCalibratedMosaic/fixtures/paragraph_judge/sources.json"
 FLORES_LICENSE = "CC BY-SA 4.0"
 FLORES_SOURCE = "FLORES-200 (devtest)"
 FLORES_AUTHOR = "FLORES-200 (NLLB Team, Meta AI)"
@@ -66,18 +66,6 @@ PD_LICENSE = "Public domain"
 LANG_JOIN = {"ja": "", "zh": ""}
 
 
-def fetch(url: str, sha256: str) -> bytes:
-    path = CACHE / sha256
-    data = path.read_bytes() if path.is_file() else urllib.request.urlopen(url, timeout=300).read()  # noqa: S310 pinned https
-    got = hashlib.sha256(data).hexdigest()
-    if got != sha256:
-        raise SystemExit(f"sha256 mismatch for {url}: expected {sha256}, got {got}")
-    if not path.is_file():
-        CACHE.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(data)
-    return data
-
-
 def join(lang: str, sentences: list[str]) -> str:
     return LANG_JOIN.get(lang, " ").join(sentences)
 
@@ -97,7 +85,7 @@ def split_sentences(text: str) -> list[str]:
 
 
 def flores_paragraphs() -> list[dict]:
-    with tarfile.open(fileobj=io.BytesIO(fetch(FLORES_URL, FLORES_SHA256)), mode="r:gz") as tar:
+    with tarfile.open(fileobj=io.BytesIO(fetch(FLORES_URL, FLORES_SHA256, DOWNLOADS)), mode="r:gz") as tar:
         def read(name: str) -> list[str]:
             f = tar.extractfile("./flores200_dataset/" + name)
             assert f is not None
@@ -140,7 +128,7 @@ def pd_paragraphs() -> list[dict]:
 
 
 def la_paragraphs() -> list[dict]:
-    body = fetch(LA_URL, LA_SHA256).decode("utf-8").replace("\r\n", "\n")
+    body = fetch(LA_URL, LA_SHA256, DOWNLOADS).decode("utf-8").replace("\r\n", "\n")
     body = body.split("*** START OF", 1)[1].split("\n", 1)[1].split("*** END OF", 1)[0]
     paras = [" ".join(p.split()) for p in re.split(r"\n\s*\n", body)]
     out = []

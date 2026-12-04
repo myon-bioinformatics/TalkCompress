@@ -10,12 +10,12 @@
 
 OPUS / FLORES 同梱分は tier ごと先頭20件。Tatoeba en/fr/ja は別途 API seed を含み、ja は公式詳細配布からの口語文も含む。source=Tatoeba の行では acquisition_source に取得経路、author/url に著者と出典を保持する。公式配布・API 分も CC BY 2.0 FR だが OPUS 由来ではない。
 
-全件は `python scripts/fetch_corpus_major.py`
+全件は `python scripts/fetch_multilingual_corpus.py major`
 （stdlib のみ、取得元 sha256 固定）で `.cache/corpus/major/` に生成する。
 
 ## 全件の取得元（sha256 固定）
 
-manifest のエントリは同梱サンプル（`path`）だけです。全件は次のアーカイブから `scripts/fetch_corpus_major.py` で生成します。
+manifest のエントリは同梱サンプル（`path`）だけです。全件は次のアーカイブから `scripts/fetch_multilingual_corpus.py major` で生成します。
 `fetch_url` のエントリにしていないのは、アーカイブ1つが複数の言語や派生ファイルに対応していて、
 #134 のスキーマ（count/bytes/o200k_tokens は `update` の実測値）と1対1に合わないためです。
 
