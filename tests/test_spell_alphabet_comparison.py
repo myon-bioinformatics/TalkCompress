@@ -732,3 +732,85 @@ def test_lexicon_grammar_cli_needs_no_sibling_checkout(tmp_path):
                                 capture_output=True, text=True, timeout=15)
         assert result.returncode == 0, result.stderr
     assert restored.read_bytes() == raw
+
+
+def _reuse_curve_fixture():
+    row = {f"field_{i}_日本語": f"値_{i}🙂/A" for i in range(10)}
+    return json.dumps([row] * 3, ensure_ascii=False, indent=2) + "\r\n"
+
+
+def test_reuse_curve_measures_exact_wire_and_fine_dictionary_sizes():
+    source = _reuse_curve_fixture()
+    wire_calls = []
+
+    def counter(text):
+        wire_calls.append(text)
+        # Nonadditive test double: a full wire is not the sum of its parts.
+        return len(text) + bool(text)
+
+    result = experiment(codec=ExistingStyleFakeCodec, input_json=source, repeats=1,
+                        structured=True, reuse_curve=True, wire_tokenizer=counter)
+    assert result["reuse_curve"]["counts"] == [1, 2, 4, 8, 16, 32, 64]
+    rows = [r for r in result["results"] if r["method"].startswith("json.lexicon-")]
+    assert {1, 2, 4, 8}.issubset({r["grammar_entries"] for r in rows})
+    for n, selected in result["reuse_curve"]["selections"]["json"].items():
+        raw_frame = json.dumps({"messages": [source] * int(n)}, ensure_ascii=False,
+                               separators=(",", ":"))
+        assert raw_frame in wire_calls
+        assert selected["framed_tokens"]["original_total"] == counter(raw_frame)
+        for metric in selected.values():
+            assert metric["selected_total"] <= metric["original_total"]
+        for row in rows:
+            costs = row["reuse_curve"][n]
+            assert all(cost["exact_roundtrip"] for cost in costs.values())
+            assert costs["separate_utf8"]["setup"] == row["grammar_share_utf8_bytes"]
+            assert costs["separate_tokens"]["compressed_total"] == (
+                costs["separate_tokens"]["setup"]
+                + int(n) * costs["separate_tokens"]["per_turn"]["encoded"])
+            assert costs["framed_tokens"]["original_total"] == len(raw_frame) + 1
+    assert all(r["original_sha256"] == hashlib.sha256(source.encode()).hexdigest() for r in rows)
+
+
+def test_reuse_curve_missing_tokenizer_and_raw_fallback():
+    result = experiment(codec=ExistingStyleFakeCodec, input_text="日本語🙂", repeats=1,
+                        reuse_curve=True)
+    selections = result["reuse_curve"]["selections"]["text"]
+    assert selections["1"]["framed_utf8"]["method"] == "raw"
+    for metrics in selections.values():
+        for key in ("separate_tokens", "framed_tokens"):
+            assert metrics[key]["status"] == "unavailable"
+            assert metrics[key]["selected_total"] is None
+
+
+def test_reuse_curve_cli_uses_existing_entry(capsys, monkeypatch):
+    from scripts import compare_spell_alphabets as bench
+
+    monkeypatch.setattr(bench, "_load_codec", lambda _: (None, ExistingStyleFakeCodec))
+    assert bench.main(["experiment", "--cccc-root", ".", "--input-json", _reuse_curve_fixture(),
+                       "--structured", "--reuse-curve", "--tokenizer", "none",
+                       "--repeats", "1"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["framed_policy"] is not None
+    assert "64" in result["reuse_curve"]["selections"]["json"]
+
+
+@pytest.mark.parametrize("name", ["o200k_base", "cl100k_base", "qwen3"])
+def test_reuse_curve_real_tokenizers_if_explicit_checkout(name):
+    import os
+
+    cccc = os.environ.get("TALKCOMPRESS_CCCC_ROOT")
+    if not cccc:
+        pytest.skip("set TALKCOMPRESS_CCCC_ROOT for the real reuse curve")
+    counter, reason = load_counter(name, exact_wire=True)
+    if counter is None:
+        pytest.skip(reason)
+    _, codec = _load_codec(cccc)
+    result = experiment(codec=codec, input_json=_reuse_curve_fixture(), repeats=1,
+                        structured=True, reuse_curve=True, wire_tokenizer=counter)
+    rows = [r for r in result["results"] if r["status"] == "measured"]
+    assert rows
+    for n, selection in result["reuse_curve"]["selections"]["json"].items():
+        assert selection["framed_tokens"]["status"] == "measured"
+        assert selection["framed_tokens"]["selected_total"] <= selection["framed_tokens"]["original_total"]
+        assert all(r["reuse_curve"][n]["framed_tokens"]["exact_roundtrip"] for r in rows)
+    print(name, json.dumps(result["reuse_curve"]["selections"], ensure_ascii=False))

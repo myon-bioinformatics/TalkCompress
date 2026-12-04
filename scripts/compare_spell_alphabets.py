@@ -468,11 +468,13 @@ def _select_session(rows, key):
 
 def experiment(*, codec, packer=None, tokenizer=None, tokenizer_name="none", repeats=64,
                input_json=None, grammar_json=None, input_text=None,
-               framed=False, wire_tokenizer=None, structured=False):
+               framed=False, wire_tokenizer=None, structured=False, reuse_curve=False):
     from RulePeerCodec.session_cost import (measure_framed_session,
                                             measure_transformed_session, utf8_bytes)
     if type(repeats) is not int or not 1 <= repeats <= 4096:
         raise ValueError("repeats must be 1..4096")
+    reuse_counts = (1, 2, 4, 8, 16, 32, 64) if reuse_curve else ()
+    framed = framed or reuse_curve
     inputs = cases()
     if input_text is not None and input_json is not None:
         raise ValueError("input_text and input_json are mutually exclusive")
@@ -515,7 +517,8 @@ def experiment(*, codec, packer=None, tokenizer=None, tokenizer_name="none", rep
                 from RulePeerCodec.json_lexicon import candidates
                 variants.extend(("json-lexeme", name, {
                     "version": 1, "steps": [{"op": "json.lexicon", "entries": entries}],
-                }) for name, entries in candidates(raw, max_bytes=MAX_BYTES))
+                }) for name, entries in candidates(raw, max_bytes=MAX_BYTES,
+                                                   fine_grained=reuse_curve))
         else:
             variants = [("custom", "supplied-grammar", supplied_grammar)]
         for charset, variant, grammar in variants:
@@ -574,8 +577,31 @@ def experiment(*, codec, packer=None, tokenizer=None, tokenizer_name="none", rep
                                         if wire_tokenizer is not None else None)
                 if not row["framed_utf8"]["exact_roundtrip"]:
                     raise ValueError("framed lossless verification failed")
+            if reuse_curve:
+                if charset == "json-lexeme":
+                    row["grammar_entries"] = len(grammar["steps"][0]["entries"])
+                curve = {}
+                for n in reuse_counts:
+                    repeated = [original] * n
+                    separate = partial(measure_transformed_session, repeated, setup_wire=wire,
+                                       encode=send, decode=receive)
+                    combined = partial(measure_framed_session, repeated, setup_wire=wire,
+                                       encode=send, decode=receive)
+                    costs = {
+                        "separate_utf8": _compact(separate()),
+                        "separate_tokens": (_compact(separate(count=wire_tokenizer, unit="tokens"))
+                                            if wire_tokenizer is not None else None),
+                        "framed_utf8": combined(),
+                        "framed_tokens": (combined(count=wire_tokenizer, unit="tokens")
+                                          if wire_tokenizer is not None else None),
+                    }
+                    if any(cost is not None and not cost["exact_roundtrip"] for cost in costs.values()):
+                        raise ValueError("reuse curve lossless verification failed")
+                    curve[str(n)] = costs
+                row["reuse_curve"] = curve
             report.append(row)
     selections = {}
+    curve_selections = {}
     for kind in inputs:
         rows = [row for row in report if row["kind"] == kind]
         selections[kind] = {
@@ -587,6 +613,19 @@ def experiment(*, codec, packer=None, tokenizer=None, tokenizer_name="none", rep
                 "framed_utf8": _select_session(rows, "framed_utf8"),
                 "framed_tokens": _select_session(rows, "framed_tokens"),
             })
+        if reuse_curve:
+            curve_selections[kind] = {}
+            for n in reuse_counts:
+                measured = [
+                    {**row["reuse_curve"][str(n)],
+                     "method": row["method"], "charset": row["charset"],
+                     "grammar_sha256": row["grammar_sha256"]}
+                    for row in rows if "reuse_curve" in row
+                ]
+                curve_selections[kind][str(n)] = {
+                    key: _select_session(measured, key) for key in
+                    ("separate_utf8", "separate_tokens", "framed_utf8", "framed_tokens")
+                }
     return {
         "schema": "talkcompress-grammar-token-experiment/1",
         "dataset": ("inline-json" if input_json is not None else
@@ -603,6 +642,12 @@ def experiment(*, codec, packer=None, tokenizer=None, tokenizer_name="none", rep
                           if framed else None),
         "llm_readability": "not_measured",
         "structured_candidates": structured,
+        **({"reuse_curve": {
+            "counts": list(reuse_counts),
+            "token_policy": "exact wire; no leading space or chat template",
+            "dictionary_policy": "fine-grained ranked prefixes from the supplied input, not a global optimum",
+            "selections": curve_selections,
+        }} if reuse_curve else {}),
     }
 
 
@@ -720,7 +765,7 @@ def _experiment(args, parser):
         packer = _load_packer(args.ssis_root) if args.ssis_root else None
         counter, unavailable = load_counter(args.tokenizer)
         wire_counter, wire_unavailable = (load_counter(args.tokenizer, exact_wire=True)
-                                          if args.framed else (None, None))
+                                          if args.framed or args.reuse_curve else (None, None))
         input_json = args.input_json
         if args.input_json_file is not None:
             with args.input_json_file.open("rb") as stream:
@@ -732,7 +777,8 @@ def _experiment(args, parser):
                             tokenizer_name=args.tokenizer, repeats=args.repeats,
                             input_json=input_json, grammar_json=args.grammar_json,
                             input_text=args.input_text, framed=args.framed,
-                            wire_tokenizer=wire_counter, structured=args.structured)
+                            wire_tokenizer=wire_counter, structured=args.structured,
+                            reuse_curve=args.reuse_curve)
         output["framed_tokenizer_unavailable_reason"] = wire_unavailable
         output["requested_tokenizer"] = args.tokenizer
         output["tokenizer_unavailable_reason"] = unavailable
@@ -819,6 +865,8 @@ def main(argv=None):
     p.add_argument("--structured", action="store_true", help="also compare reversible JSON lexeme dictionaries")
     p.add_argument("--grammar-json", help="measure one literal grammar with a JSON or text input")
     p.add_argument("--framed", action="store_true", help="also count complete JSON session frames")
+    p.add_argument("--reuse-curve", action="store_true",
+                   help="measure 1,2,4,8,16,32,64 shares with exact framing; fine JSON dictionaries")
     p.add_argument("--repeats", type=int, default=64)
     p.add_argument("--output", type=Path)
     p.set_defaults(run=_experiment)
