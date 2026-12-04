@@ -30,69 +30,32 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 if __name__ == '__main__' and not __package__:
     sys.path.insert(0, str(ROOT))
 
-_LAYER_ALIASES: dict[str, str] = {
-    "1": "A",
-    "2": "B",
-    "3": "C",
-    "4": "E",
-    "a": "A",
-    "b": "B",
-    "c": "C",
-    "d": "D",
-    "e": "E",
-    "rule_peer_codec": "A",
-    "rulepeercodec": "A",
-    "mosaic": "B",
-    "sentence_calibrated_mosaic": "B",
-    "shorthand": "C",
-    "shorthand_session_edge": "C",
-    "density": "D",
-    "density_facade_route": "D",
-    "densityfacaderoute": "D",
-    "morpho": "E",
-    "morpho_grammar_minimal": "E",
-    "identity": "identity",
-    "skip": "identity",
-    # Final token pass (B-owned; not a new layer letter).
-    "b-final-token": "B-final-token",
-}
-
 FINAL_TOKEN_STEP = "B-final-token"
+VALID_LAYERS = frozenset(("A", "B", "C", "E", "identity", FINAL_TOKEN_STEP))
 
 
 def resolve_layer(raw: str) -> str:
+    """Accept canonical layer identifiers only; no numbered or named aliases."""
     key = raw.strip()
-    if key in _LAYER_ALIASES:
-        return _LAYER_ALIASES[key]
-    low = key.lower()
-    if low in _LAYER_ALIASES:
-        return _LAYER_ALIASES[low]
-    return key.upper()
-
+    if key == "D":
+        raise SystemExit("D (DensityFacadeRoute) is this router; omit it from --pipeline")
+    if key not in VALID_LAYERS:
+        raise SystemExit(f"unknown pipeline layer: {key}")
+    return key
 
 def parse_pipeline(raw: str) -> list[str]:
-    """Parse comma-separated layer aliases into canonical A/B/C/E codes."""
+    """Parse comma-separated canonical A/B/C/E or explicit identity/final steps."""
     parts = [p.strip() for p in raw.split(",") if p.strip()]
     if not parts:
         raise SystemExit("--pipeline needs at least one layer (e.g. C,E)")
-    layers = [resolve_layer(p) for p in parts]
-    for layer in layers:
-        if layer == "D":
-            raise SystemExit("D (DensityFacadeRoute) is this router; omit from --pipeline")
-        if layer == "identity":
-            continue
-        if layer == FINAL_TOKEN_STEP:
-            continue
-        if layer not in ("A", "B", "C", "E"):
-            raise SystemExit(f"unknown pipeline layer: {layer}")
-    return layers
+    return [resolve_layer(p) for p in parts]
 
 
 def parse_role_layers(raw: str) -> dict[str, str | list[str]]:
     """Parse ``user=C,assistant=E,system=identity`` into role → layer or pipeline list.
 
-    Values may be a single layer or a comma-free alias; use ``+`` for multi-step
-    per role (e.g. ``user=C+E``). Plain commas separate role assignments.
+    Each value uses canonical layer codes. Use ``+`` for multi-step per
+    role (e.g. ``user=C+E``). Plain commas separate role assignments.
     """
     mapping: dict[str, str | list[str]] = {}
     for part in raw.split(","):
@@ -104,11 +67,8 @@ def parse_role_layers(raw: str) -> dict[str, str | list[str]]:
         role, spec = part.split("=", 1)
         role = role.strip().lower()
         spec = spec.strip()
-        if "+" in spec:
-            layers = [resolve_layer(x) for x in spec.split("+") if x.strip()]
-            mapping[role] = layers
-        else:
-            mapping[role] = resolve_layer(spec)
+        layers = parse_pipeline(spec.replace("+", ","))
+        mapping[role] = layers if "+" in spec else layers[0]
     return mapping
 
 
@@ -426,7 +386,7 @@ def _run_a(text: str, args: argparse.Namespace, *, decode: bool = False) -> str:
     aad = getattr(args, "aad", None) or ""
     if not key and not rule_state:
         raise SystemExit(
-            "layer 1 / RulePeerCodec requires --rule-state and/or --key/--key-file"
+            "layer A / RulePeerCodec requires --rule-state and/or --key/--key-file"
         )
 
     rb_mod = None
@@ -581,7 +541,7 @@ def transform_line(
     *,
     trace: list[dict[str, Any]] | None = None,
 ) -> str:
-    if layer in ("identity", "skip"):
+    if layer == "identity":
         if trace is not None:
             trace.append(
                 {
@@ -927,7 +887,7 @@ def build_parser() -> argparse.ArgumentParser:
         description="DensityFacadeRoute: density façade + route TalkCompress layers A–E / 1–4",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""examples:
-  uv run python DensityFacadeRoute/density_facade_route.py --layer 3 --text "as soon as possible"
+  uv run python DensityFacadeRoute/density_facade_route.py --layer C --text "as soon as possible"
   uv run python DensityFacadeRoute/density_facade_route.py --pipeline C,E --text "um thank you for your information"
   uv run python DensityFacadeRoute/density_facade_route.py --budget 40 --text "um thank you for your information please"
   uv run python DensityFacadeRoute/density_facade_route.py --auto --text "Hello. こんにちは。Thanks a lot."
@@ -1350,8 +1310,6 @@ def main(argv: list[str] | None = None) -> int:
         default_layers = choose_auto_layers(raw, args)
     elif args.layer:
         default_layer = resolve_layer(args.layer)
-        if default_layer == "D":
-            p.error("D (DensityFacadeRoute) is this router; pick A–C or E / layers 1–4")
     elif role_map:
         default_layer = "C"
     elif getattr(args, "window", None) is not None:

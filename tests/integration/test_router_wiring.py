@@ -17,12 +17,19 @@ from importlib import import_module as load
 from tests._helpers import ns
 
 
-def test_resolve_layer_aliases():
+def test_layer_selection_uses_only_canonical_identifiers():
     c = load("DensityFacadeRoute.density_facade_route")
-    assert c.resolve_layer("1") == "A"
-    assert c.resolve_layer("mosaic") == "B"
+    assert c.parse_pipeline("A,B,C,E,identity,B-final-token") == [
+        "A", "B", "C", "E", "identity", "B-final-token"]
     assert c.resolve_layer("C") == "C"
-    assert c.resolve_layer("morpho") == "E"
+    for old in ("1", "2", "3", "4", "a", "mosaic", "shorthand", "morpho",
+                "rule_peer_codec", "sentence_calibrated_mosaic",
+                "shorthand_session_edge", "morpho_grammar_minimal",
+                "skip", "b-final-token"):
+        with pytest.raises(SystemExit, match="unknown pipeline layer"):
+            c.resolve_layer(old)
+    with pytest.raises(SystemExit, match="this router"):
+        c.resolve_layer("D")
 
 
 def test_retired_layer_names_are_rejected_instead_of_aliased():
@@ -32,10 +39,11 @@ def test_retired_layer_names_are_rejected_instead_of_aliased():
     for old in obsolete:
         with pytest.raises(SystemExit, match="unknown pipeline layer"):
             c.parse_pipeline(old)
-    assert c.parse_pipeline(
-        "rule_peer_codec,sentence_calibrated_mosaic,shorthand_session_edge,morpho_grammar_minimal"
-    ) == ["A", "B", "C", "E"]
-    assert c.parse_pipeline("1,2,3,4") == ["A", "B", "C", "E"]
+    for old in ("rule_peer_codec,sentence_calibrated_mosaic",
+                "1,2,3,4", "C,skip", "C,morpho"):
+        with pytest.raises(SystemExit, match="unknown pipeline layer"):
+            c.parse_pipeline(old)
+    assert c.parse_pipeline("A,B,C,E") == ["A", "B", "C", "E"]
 
 
 def test_route_shorthand_via_density_facade_route():
@@ -163,9 +171,12 @@ def test_role_layers_cli(tmp_path):
 
 def test_parse_role_layers_plus():
     c = load("DensityFacadeRoute.density_facade_route")
-    m = c.parse_role_layers("user=C+E,system=skip")
+    m = c.parse_role_layers("user=C+E,system=identity")
     assert m["user"] == ["C", "E"]
     assert m["system"] == "identity"
+    for old in ("system=skip", "user=3", "assistant=morpho", "user=C+shorthand"):
+        with pytest.raises(SystemExit, match="unknown pipeline layer"):
+            c.parse_role_layers(old)
 
 
 def test_auto_returns_nonempty():
