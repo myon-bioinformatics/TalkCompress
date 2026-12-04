@@ -1,7 +1,6 @@
 """Offline guards for the Python 3.15 CI lane and its diff selection."""
-import os, shlex, subprocess, sys
+import sys
 from pathlib import Path
-from textwrap import dedent
 
 import pytest
 
@@ -18,7 +17,7 @@ def test_uv_python_is_bound_to_315_for_test_job():
     assert '${{ matrix.' not in test_job and 'if: ${{ !cancelled() }}' in test_job
     assert 'uv sync' not in test_job
     assert '$GITHUB_PATH' not in test_job
-    assert 'python -S scripts/ci_checks.py run-tests --junitxml build/test-results/pytest-3.15.xml' in test_job
+    assert 'python -S -m scripts.ci_checks run-tests --junitxml build/test-results/pytest-3.15.xml' in test_job
     assert 'uv run --locked pytest ' not in test_job
 
 
@@ -84,22 +83,63 @@ def test_onto_history_ci_pins_and_artifact_match_test_contract():
     assert "workflow_dispatch:" not in text
 
 def test_ci_uses_checked_cli_args_for_compilation_and_observed_svg_status(monkeypatch, tmp_path):
-    from runpy import run_path
+    from scripts import ci_checks as checks
     from types import SimpleNamespace
-
-    checks = run_path(str(WORKFLOW.parents[2] / "scripts/ci_checks.py"))
     calls = []
     def observe(command, **kwargs):
         calls.append((command.argv, kwargs))
         return SimpleNamespace(returncode=1)
 
-    globals_ = checks["cmd_compile_entries"].__globals__
-    monkeypatch.setitem(globals_, "run_command", observe)
-    monkeypatch.setitem(globals_, "ROOT", tmp_path)
-    assert checks["cmd_compile_entries"]() == 0
+    monkeypatch.setattr(checks, "run_command", observe)
+    monkeypatch.setattr(checks, "ROOT", tmp_path)
+    assert checks.cmd_compile_entries() == 0
     assert calls[0][0][:3] == (sys.executable, "-m", "py_compile")
     assert calls[0][1]["check"] is True
     assert calls[0][1]["capture"] is False
-    assert checks["cmd_svg_l3_measure"](model="fixture") == 0
+    assert checks.cmd_svg_l3_measure(model="fixture") == 0
     assert calls[-1][1]["check"] is False
     assert (tmp_path / "out/svg_l3_exit_status.txt").read_text() == "svg_l3_exit_status=1\n"
+
+
+def test_ci_uses_same_locked_provider_and_canonical_module_entry():
+    from scripts import ci_checks
+    from shared import load_vendored
+
+    cli = load_vendored("talkcompress_cli_args", "vendor/cli_args.py")
+    assert ci_checks._cli_args is cli
+    assert ci_checks.Command is cli.Command
+    assert ci_checks.run_command is cli.run_command
+
+    root = WORKFLOW.parents[2]
+    result = cli.run_command(
+        cli.Command((sys.executable, "-S", "-m", "scripts.ci_checks", "--help")),
+        cwd=root, timeout=15, max_output_bytes=65536,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "run-tests" in result.stdout
+    for path in (root / ".github/workflows").glob("*.yml"):
+        assert "scripts/ci_checks.py " not in path.read_text(encoding="utf-8"), path
+
+
+def test_ci_python_version_check_uses_module_entry(monkeypatch, tmp_path):
+    from scripts import ci_checks
+    from types import SimpleNamespace
+
+    calls = []
+
+    def observe(command, **kwargs):
+        calls.append((command.argv, kwargs))
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(ci_checks, "ROOT", tmp_path)
+    monkeypatch.setattr(ci_checks, "run_command", observe)
+    # The first command is the nested runtime-version guard, not a second
+    # independent loader or a path derived from the CI script's location.
+    assert ci_checks.cmd_run_tests(
+        run_all="true", selected_suites="[]", junitxml=tmp_path / "test.xml",
+        uv_python="3.15",
+    ) == 0
+    assert calls[0][0][:7] == (
+        "uv", "run", "--locked", "python", "-m", "scripts.ci_checks", "check-python",
+    )
+

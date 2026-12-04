@@ -76,7 +76,7 @@ jobs:
           save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           prune-cache: true
       - name: Compile subproject entries
-        run: python -S scripts/ci_checks.py compile-entries
+        run: python -S -m scripts.ci_checks compile-entries
       - name: Checkout ONTO before revision (benchmark fixture only)
         if: ${{ needs.changes.outputs.run_all != 'false' }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -103,7 +103,7 @@ jobs:
           TALKCOMPRESS_ONTO_HISTORY_REPORT: build/measurements/onto-snapshot-history.json
           RUN_ALL: ${{ needs.changes.outputs.run_all }}
           SELECTED_SUITES: ${{ needs.changes.outputs.selected_suites }}
-        run: python -S scripts/ci_checks.py run-tests --junitxml build/test-results/pytest-3.15.xml
+        run: python -S -m scripts.ci_checks run-tests --junitxml build/test-results/pytest-3.15.xml
       - name: Preserve raw JUnit
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -144,7 +144,7 @@ jobs:
           activate-environment: true
           enable-cache: false
       - name: Install Chromium via browser dependency group
-        run: python -S scripts/ci_checks.py browser-install
+        run: python -S -m scripts.ci_checks browser-install
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/CaChereCyCle
@@ -156,7 +156,7 @@ jobs:
       - name: Install Noto CJK font the renderer records via CCCC nano_apt
         run: sudo python3 -S .nano-apt/ci/nano_apt.py --list ci/apt-fonts.txt --install --strict
       - name: Test with JUnit
-        run: python -S scripts/ci_checks.py browser-tests --junitxml build/test-results/pytest-browser.xml
+        run: python -S -m scripts.ci_checks browser-tests --junitxml build/test-results/pytest-browser.xml
       - name: Preserve raw JUnit
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
