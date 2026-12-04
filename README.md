@@ -403,4 +403,13 @@ compares packet and restored output bytes and records hashes in existing
 pytest/JUnit evidence. A deliberate move of the required snapshot module
 to an incompatible path must fail, rather than be masked by a legacy alias.
 The manifest is test-specific; this does not certify all research scripts,
-data or production vendor layouts, and does not rename any source file.
+data or production vendor layouts, and does not rename any source file in the CLI packet tests.
+
+The bracket provider/consumer regression additionally stages the two actual
+Python modules and one existing corpus document. It covers all 15 nonempty
+combinations of package, module, coordinated function name and corpus-directory
+relocation (seed 42), plus root-only and scoped local rename trials. The corpus
+basename is preserved as its declared document identity. An intentionally stale
+`chunks` reference must produce the exact internal AttributeError receipt, not
+merely a nonzero exit or an unrelated runner failure. This negative control is
+separate from the relocation tolerance cases.

@@ -202,9 +202,9 @@ def _bracket_relocation_cases():
 
     xp = load_vendored("talkcompress_xprobe", "vendor/xprobe.py")
     plan = xp.relocation_factor_cases(
-        ["package", "module", "function"], seed=42, max_order=3, combination_count=4)
+        ["package", "module", "function", "asset"], seed=42, max_order=4, combination_count=11)
     assert plan["all_candidates_selected"]
-    assert plan["candidate_total"] == plan["selected_count"] == 7
+    assert plan["candidate_total"] == plan["selected_count"] == 15
     return [
         pytest.param(tuple(case["factors"]), id=case["id"]) for case in plan["cases"]
     ] + [
@@ -225,10 +225,14 @@ def test_relocation_bracket_dependency(factors, record_property):
     cli = load_vendored("talkcompress_cli_args", "vendor/cli_args.py")
     provider = "talklib/bracket_chunk.py"
     consumer = "talklib/bracket_roles.py"
-    files = {provider: provider, consumer: consumer}
+    asset = "tests/fixtures/pd_corpus/nasa-apollo-11-transcript.txt"
+    files = {provider: provider, consumer: consumer, asset: asset}
     options = {}
     if "package" in factors:
         files = {name: name.replace("talklib/", "probe_pkg/") for name in files}
+    if "asset" in factors:
+        # Preserve the corpus document identity (basename), but relocate its directory.
+        files[asset] = "別の corpus/inputs/" + Path(asset).name
     if "module" in factors:
         files[provider] = files[provider].replace("bracket_chunk.py", "probe_chunk.py")
         options["python_renames"] = {consumer: {"bracket_chunk": "probe_chunk"}}
@@ -245,17 +249,28 @@ def test_relocation_bracket_dependency(factors, record_property):
     # The relative import inside bracket_roles is exercised without patching it.
     code = """
 import importlib, json, pathlib, sys
-root, entry, provider = map(pathlib.Path, sys.argv[1:])
+root, entry, provider, asset = map(pathlib.Path, sys.argv[1:])
 sys.path.insert(0, str(root))
 module = ".".join(entry.relative_to(root).with_suffix("").parts)
 roles = importlib.import_module(module)
 assert pathlib.Path(roles.__file__).resolve() == entry.resolve()
 assert pathlib.Path(roles.bc.__file__).resolve() == provider.resolve()
 sample = "in possession of good fortune, for Paris, must"
-assert roles.apply(sample, "P2") == "in(possession) of({good fortune}), for(Paris), must"
+try:
+    observed = roles.apply(sample, "P2")
+except AttributeError as exc:
+    # Only this exact internal stale-reference fault counts as detected.
+    # A broken import, timeout, assertion or unrelated AttributeError does not.
+    if exc.name != "chunks" or exc.obj is not roles.bc or not hasattr(roles.bc, "probe_chunks"):
+        raise
+    print("stale-provider-reference:chunks")
+    raise SystemExit(3)
+assert observed == "in(possession) of({good fortune}), for(Paris), must"
 assert roles.apply("in Zu\\u0308rich for Paris, now", "P1") == "in Zürich for(Paris), now"
-rows = roles.measure({"x.txt": sample}, lambda s: s, len)
-print(json.dumps(rows, sort_keys=True, ensure_ascii=True))
+corpus = roles.bc.load_corpus(asset.parent)
+assert corpus == {asset.name: asset.read_text(encoding="utf-8")}
+rows = roles.measure(corpus, lambda s: s, len)
+print(json.dumps({"rows": rows, "corpus": corpus}, sort_keys=True, ensure_ascii=True))
 """
 
     def observe(workspace, placements):
@@ -263,12 +278,16 @@ print(json.dumps(rows, sort_keys=True, ensure_ascii=True))
         cwd.mkdir()
         env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ}
         env.update({key: str(cwd) for key in ("HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR")})
-        return cli.run_command_bytes(
+        result = cli.run_command_bytes(
             cli.Command((sys.executable, "-I", "-S", "-B", "-c", code,
-                         str(workspace), str(placements[consumer]), str(placements[provider]))),
+                         str(workspace), str(placements[consumer]), str(placements[provider]),
+                         str(placements[asset]))),
             cwd=cwd, env=cli.build_env(env, inherit=False), stdin=b"",
-            timeout=15, max_output_bytes=64 * 1024,
-        ).stdout
+            timeout=15, max_output_bytes=64 * 1024, allowed_codes=(0, 3),
+        )
+        if result.returncode == 3 and result.stdout != b"stale-provider-reference:chunks\n":
+            raise RuntimeError("unexpected stale-reference receipt")
+        return result.stdout
 
     before = {name: (ROOT / name).read_bytes() for name in files}
     report = xp.relocation_probe(ROOT, files, observe=observe, **options)
@@ -276,7 +295,7 @@ print(json.dumps(rows, sort_keys=True, ensure_ascii=True))
     record_property("relocation_factors", json.dumps(list(factors)))
     # A package move already changes both paths. Scoped local renames and
     # the deliberately uncoordinated fault remain isolated from global renames.
-    paths = 2 if "package" in factors else int("module" in factors)
+    paths = (2 if "package" in factors else int("module" in factors)) + int("asset" in factors)
     contents = (2 if "function" in factors else
                 int(any(name in factors for name in ("module", "local", "stale-reference"))))
     assert report["baseline_sha256"], report
@@ -288,8 +307,11 @@ print(json.dumps(rows, sort_keys=True, ensure_ascii=True))
         "files_removed": 0,
     }, report
     if "stale-reference" in factors:
-        assert report["status"] == "relocated_failed", report
-        assert report["error_type"] == "CalledProcessError", report
+        from hashlib import sha256
+
+        assert report["status"] == "output_changed", report
+        assert report["error_type"] is None, report
+        assert report["relocated_sha256"] == sha256(b"stale-provider-reference:chunks\n").hexdigest(), report
     else:
         assert report["status"] == "pass", report
         assert report["baseline_sha256"] == report["relocated_sha256"], report
