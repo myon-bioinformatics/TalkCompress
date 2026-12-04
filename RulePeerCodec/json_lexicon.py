@@ -54,7 +54,7 @@ def _source(raw, max_bytes):
     return text
 
 
-def candidates(raw, *, max_bytes):
+def candidates(raw, *, max_bytes, fine_grained=False):
     """Deterministic candidate dictionaries, not a tokenizer cost estimate.
 
     Rank repeated lexemes by gross UTF-8 payload savings. Offer several
@@ -62,11 +62,15 @@ def candidates(raw, *, max_bytes):
     Keys-only means discover entries from keys, then replace matching string
     lexemes in either position. Never learn from a different corpus implicitly.
     """
-    yield from session_candidates((raw,), max_bytes=max_bytes)
+    yield from session_candidates((raw,), max_bytes=max_bytes, fine_grained=fine_grained)
 
 
-def session_candidates(training, *, max_bytes):
-    """Learn a frozen dictionary from explicitly supplied JSON documents only."""
+def session_candidates(training, *, max_bytes, fine_grained=False):
+    """Learn a frozen dictionary from explicitly supplied JSON documents only.
+
+    Fine-grained search is opt-in for experiments; packet production keeps
+    its bounded coarse search. The ranking is a byte heuristic, not tokens.
+    """
     all_strings = Counter()
     keys = Counter()
     for raw in training:
@@ -76,6 +80,7 @@ def session_candidates(training, *, max_bytes):
             all_strings[lexeme] += 1
             if _KEY_SUFFIX.match(text, match.end()):
                 keys[lexeme] += 1
+    sizes = (1, 2, 4, 8, 16, 32, 64, MAX_ENTRIES) if fine_grained else (8, 32, MAX_ENTRIES)
     seen = set()
     for label, counts in (("keys", keys), ("strings", all_strings)):
         ranked = sorted(
@@ -84,7 +89,7 @@ def session_candidates(training, *, max_bytes):
             key=lambda lexeme: (
                 -counts[lexeme] * (len(lexeme.encode("utf-8")) - 5), lexeme),
         )
-        for limit in (8, 32, MAX_ENTRIES):
+        for limit in sizes:
             entries = []
             size = 0
             for entry in ranked:

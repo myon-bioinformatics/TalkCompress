@@ -501,3 +501,33 @@ qwen3,json,mixed,text.map,248,248,120,402,751,187,119,302,66,,,,,True
 qwen3,json,mixed,cccc.spell,248,539,121,402,1729,265,119,562,86,,,,,True
 qwen3,json,mixed,deflate+cccc.spell,248,99,138,402,320,282,119,116,91,4,4,31,31,True
 ```
+
+## 共有文法の粒度・再利用回数（追加評価）
+
+Tersetの必要な規則だけを送る設計を参考に、既存の `json.lexicon` を利用する。
+外部形式の実装追加ではない。固定された既存の測定表は再生成しない。
+`--structured --reuse-curve` は反復するキー・文字列から
+1, 2, 4, 8, 16, 32, 64, 128項目の候補を生成する（同一辞書は除外）。
+候補順位はUTF-8の粗い節約見込みであり、最終採用は実測で決める。
+グローバルな最小辞書の保証はなく、入力自身から学ぶオフラインの評価である。
+
+```sh
+for tokenizer in o200k_base cl100k_base qwen3; do
+  uv run python talkcompress.py experiment --cccc-root ../CaChereCyCle \
+    --input-json '[{"長い識別子":"東京🙂/A"},{"長い識別子":"東京🙂/A"}]' \
+    --structured --reuse-curve --repeats 1 --tokenizer "$tokenizer"
+done
+```
+
+`--reuse-curve` は `--framed` も有効にし、同じ原文を1・2・4・8・16・32・64回
+送った場合の `reuse_curve` を各候補に、各回数・単位の最良選択を
+トップレベル `reuse_curve.selections` に出力する。
+`separate_tokens` は文法と各本文を個別に、`framed_tokens` は実際のJSONフレームを
+一括でトークン化する。どちらも先頭空白の追加なしで実測し、
+トークナイザが利用できない場合はnull（推定しない）。
+UTF-8の値も同じ形式・回数で独立計測する。文法の転送、JSONエスケープ、
+フレームの境界を含め、原文と完全一致しなければ採用しない。
+同額・増加はrawに戻る。実際のLLM理解率やチャットテンプレート費用は未計測。
+既定のパケット圧縮探索は変更しない。
+
+参照: https://terset.dev/benchmark
