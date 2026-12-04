@@ -27,17 +27,20 @@
 
 | 指定 | 行き先 |
 | --- | --- |
-| `1` / `A` / `rule_peer_codec` | RulePeerCodec |
-| `2` / `B` / `mosaic` | SentenceCalibratedMosaic |
-| `3` / `C` / `shorthand` / `shorthand_session_edge` | ShorthandSessionEdge |
-| `4` / `E` / `morpho` / `morpho_grammar_minimal` | MorphoGrammarMinimal |
-| `D` / `density` / `density_facade_route` | このルーター自身（pipeline には入れない） |
+| `A` | RulePeerCodec |
+| `B` | SentenceCalibratedMosaic |
+| `C` | ShorthandSessionEdge |
+| `E` | MorphoGrammarMinimal |
+| `identity` | 入力を保持 |
+| `B-final-token` | B 所有の最終トークン処理 |
+
+数字の層番号、旧・略称、大小文字の別名、`skip` は受け付けません。`D` は本ルーターであり圧縮レイヤーとして指定できません。
 
 ## 使い方
 
 ```bash
 # テキスト
-uv run python DensityFacadeRoute/density_facade_route.py --layer 3 --text 'for your information'
+uv run python DensityFacadeRoute/density_facade_route.py --layer C --text 'for your information'
 
 # 層1（鍵必須）
 uv run python DensityFacadeRoute/density_facade_route.py --layer A --key secret --text 'hi'
