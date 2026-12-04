@@ -4,7 +4,13 @@ from __future__ import annotations
 
 import pytest
 
-from shared.kgraph import CycleError, Graph, GraphError, aggregate, dependency_order
+from shared import load_vendored
+
+_graph = load_vendored("talkcompress_onto_typed_graph", "vendor/onto_typed_graph.py")
+CycleError, Graph, GraphError, aggregate, dependency_order = (
+    _graph.CycleError, _graph.Graph, _graph.GraphError,
+    _graph.aggregate, _graph.dependency_order,
+)
 
 
 def _g() -> Graph:
@@ -69,15 +75,15 @@ def test_dependency_order_and_cycle():
         dependency_order({"x": {"y"}, "y": {"x"}})
 
 
-def test_kgraph_file_runs_alone_on_the_standard_library(tmp_path):
+def test_pinned_onto_graph_runs_alone_on_the_standard_library(tmp_path):
     """shared/kgraph.py is used as one file: copied alone, it imports under ``python -I -S``."""
     import subprocess, sys
     from pathlib import Path
 
-    (tmp_path / "kgraph.py").write_bytes((Path(__file__).resolve().parents[1] / "shared/kgraph.py").read_bytes())
+    (tmp_path / "typed_graph.py").write_bytes((Path(__file__).resolve().parents[1] / "vendor/onto_typed_graph.py").read_bytes())
     code = (
         "import sys; sys.path.insert(0, '.')\n"
-        "import kgraph as k\n"
+        "import typed_graph as k\n"
         "g = k.Graph(); g.add('a','Form'); g.add('b','Form'); g.link('a','follows','b')\n"
         "assert g.traverse('a', ['follows']) == ['b']\n"
         "assert k.dependency_order({'f': {'b'}}) == ['b', 'f']\n"
@@ -86,3 +92,21 @@ def test_kgraph_file_runs_alone_on_the_standard_library(tmp_path):
     )
     out = subprocess.run([sys.executable, "-I", "-S", "-c", code], cwd=tmp_path, capture_output=True, text=True)
     assert out.returncode == 0 and out.stdout.strip() == "ok", out.stderr
+
+def test_onto_is_the_pinned_owner_of_typed_graph():
+    from pathlib import Path
+    import hashlib
+    import json
+
+    root = Path(__file__).resolve().parents[1]
+    assert not (root / "shared/kgraph.py").exists()
+    lock = json.loads((root / "vendor.lock.json").read_text(encoding="utf-8"))
+    rows = [row for row in lock["files"]
+            if row["destination"] == "vendor/onto_typed_graph.py"]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["repository"] == "myon-bioinformatics/ONTO"
+    assert row["commit"] == "fa746786a76b33f732e3476c021c530d4c2c65c6"
+    assert row["source"] == "typed_graph.py"
+    raw = (root / row["destination"]).read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == row["sha256"]

@@ -53,7 +53,13 @@ TENSE_ALIASES = {"future": "fut", "present": "pres", "conditional": "cond"}
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT))
 import roundtrip as rt  # noqa: E402  (stdlib only; status() is the single source of truth)
-from shared.kgraph import CycleError, Graph, GraphError, aggregate, dependency_order  # noqa: E402
+from shared import load_vendored
+
+_graph = load_vendored("talkcompress_onto_typed_graph", "vendor/onto_typed_graph.py")
+CycleError, Graph, GraphError, aggregate, dependency_order = (
+    _graph.CycleError, _graph.Graph, _graph.GraphError,
+    _graph.aggregate, _graph.dependency_order,
+)
 
 
 def norm_en(s: str) -> str:

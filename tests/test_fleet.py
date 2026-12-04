@@ -33,7 +33,7 @@ class ScriptsDescribeThemselves(unittest.TestCase):
         fleet.check_ci(fleet.repo_root(__file__))
 
     def test_kgraph_imports_only_the_standard_library(self):
-        fleet.check_imports(fleet.repo_root(__file__), "shared/kgraph.py")
+        fleet.check_imports(fleet.repo_root(__file__), "vendor/onto_typed_graph.py")
 
     def test_no_top_level_vendor_package_imports(self):
         # 📦 vendored modules load by path under a repo-unique name (cli_args README: Loading a vendored copy)
