@@ -11,15 +11,16 @@ MorphoGrammarMinimal output; baseline is the unchanged output (lowercase variant
 
 Usage::
 
-    uv run python -m scripts.bracket_roles [--json]
+    uv run python -m talklib.bracket_roles --corpus tests/fixtures/pd_corpus [--json]
 """
 
 from __future__ import annotations
 
 import argparse, json, re, unicodedata
+from pathlib import Path
 from typing import Callable
 
-from scripts import bracket_chunk as bc
+from . import bracket_chunk as bc
 
 
 _QUOTE_RE = re.compile(r"[\"“]([^\"“”\n]*)[\"”]")
@@ -74,13 +75,14 @@ def measure(texts: dict[str, str], compress: Callable[[str], str], count: Callab
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--corpus", type=Path, required=True)
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
     import tiktoken
 
     from MorphoGrammarMinimal import morpho_grammar_minimal as mz
     enc = tiktoken.get_encoding("o200k_base")
-    rows = measure(bc.load_corpus(), mz.compress, lambda t: len(enc.encode(t)))
+    rows = measure(bc.load_corpus(args.corpus), mz.compress, lambda t: len(enc.encode(t)))
     if args.json:
         print(json.dumps(rows, indent=1, ensure_ascii=False))
         return 0
