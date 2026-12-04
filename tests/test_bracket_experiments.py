@@ -197,8 +197,12 @@ def test_old_bracket_entry_files_are_removed():
     assert (ROOT / "talklib/bracket_roles.py").is_file()
 
 
-@pytest.mark.parametrize("variant", ["package", "module", "function", "local", "combined", "stale-reference"])
-def test_relocation_bracket_dependency(variant, record_property):
+@pytest.mark.parametrize("variant,paths,contents", [
+    ("root-only", 0, 0), ("package", 2, 0), ("module", 1, 1),
+    ("function", 0, 2), ("local", 0, 1), ("combined", 2, 2),
+    ("stale-reference", 0, 1),
+])
+def test_relocation_bracket_dependency(variant, paths, contents, record_property):
     """Observe the actual provider/consumer in a declared, relocated file set."""
     import json
     import os
@@ -257,6 +261,13 @@ print(json.dumps(rows, sort_keys=True, ensure_ascii=True))
     report = xp.relocation_probe(ROOT, files, observe=observe, **options)
     record_property("relocation_report", json.dumps(report, sort_keys=True))
     assert report["baseline_sha256"], report
+    assert report["candidate_attempted"] is True, report
+    assert report["mutation_plan"] == {
+        "workspace_root_changed": True,
+        "relative_paths_changed": paths,
+        "contents_changed": contents,
+        "files_removed": 0,
+    }, report
     if variant == "stale-reference":
         assert report["status"] == "relocated_failed", report
         assert report["error_type"] == "CalledProcessError", report
