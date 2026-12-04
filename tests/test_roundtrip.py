@@ -36,6 +36,14 @@ run_cli = load_vendored("talkcompress_cli_args", "vendor/cli_args.py").run_cli
 ENTRY=[{'lang':'nl','from':['I have eaten'],'to':'ik at'}]
 
 
+def _stub_tense_matrix(monkeypatch):
+    """roundtrip imports ``scripts.tense_matrix``; replace that one identity with ENTRY."""
+    import scripts
+    fake_matrix = types.SimpleNamespace(build=lambda: ({"entries": ENTRY},))
+    monkeypatch.setitem(sys.modules, "scripts.tense_matrix", fake_matrix)
+    monkeypatch.setattr(scripts, "tense_matrix", fake_matrix, raising=False)
+
+
 def data():
     return {'templates':['{s}.'],'seeds':[1,2,3],'records':{},'min_trials':2,
             'thresholds':{'lt100m':.9,'ge100m':.9},'ge100m_langs':['en']}
@@ -255,7 +263,7 @@ def test_cli_saves_exact_invocation(monkeypatch,tmp_path,seeds,answers,exitcode)
     d['records']['de:x']={'trials':0,'restored':0,'timeouts':3,'failures':[]}
     fake(monkeypatch,answers);monkeypatch.setattr(rt,'load',lambda:d)
     monkeypatch.setattr(rt,'DATA_PATH',tmp_path/'result.json')
-    monkeypatch.setitem(sys.modules,'tense_matrix',types.SimpleNamespace(build=lambda:({'entries':ENTRY},)))
+    _stub_tense_matrix(monkeypatch)
     assert rt.main(['--run','--cmd','fake'])==exitcode
     assert json.loads((tmp_path/'result.json').read_text())==d
     assert d['run_history'][-1]['verifiable']==(exitcode==0)
@@ -600,7 +608,7 @@ def _cli(monkeypatch, tmp_path, d, fake):
     monkeypatch.setattr(rt, "load", lambda: d)
     monkeypatch.setattr(rt, "DATA_PATH", tmp_path / "r.json")
     monkeypatch.setattr(rt.subprocess, "run", fake)
-    monkeypatch.setitem(sys.modules, "tense_matrix", types.SimpleNamespace(build=lambda: ({"entries": ENTRY},)))
+    _stub_tense_matrix(monkeypatch)
     return rt.main(["--run", "--cmd", "fake"])
 
 
