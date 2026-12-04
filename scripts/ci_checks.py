@@ -11,11 +11,11 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
-from runpy import run_path
+from shared import load_vendored
 
 ROOT = Path(__file__).resolve().parents[1]
-_cli_args = run_path(str(ROOT / "vendor/cli_args.py"))
-Command, run_command = _cli_args["Command"], _cli_args["run_command"]
+_cli_args = load_vendored("talkcompress_cli_args", "vendor/cli_args.py")
+Command, run_command = _cli_args.Command, _cli_args.run_command
 
 COMPILE_ENTRIES = (
     "talkcompress.py",
@@ -74,7 +74,7 @@ def cmd_check_python(*, uv_python: str) -> int:
 def cmd_run_tests(*, run_all: str, selected_suites: str, junitxml: Path, uv_python: str) -> int:
     junitxml.parent.mkdir(parents=True, exist_ok=True)
     run_command(Command([
-        "uv", "run", "--locked", "python", str(Path(__file__).relative_to(ROOT)),
+        "uv", "run", "--locked", "python", "-m", "scripts.ci_checks",
         "check-python", "--uv-python", uv_python,
     ]), check=True, capture=False, cwd=ROOT)
     targets = select_pytest_targets(run_all, selected_suites)

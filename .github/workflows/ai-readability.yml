@@ -146,12 +146,12 @@ jobs:
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ needs.plan.outputs.shards }}
           PER_LANG: ${{ needs.plan.outputs.per_lang }}
-        run: python3 scripts/ci_checks.py air-restore
+        run: python3 -m scripts.ci_checks air-restore
       - if: always()
         env:
           MODEL: ${{ matrix.restorer }}
           SHARD: ${{ matrix.shard }}
-        run: python3 scripts/ci_checks.py air-stop
+        run: python3 -m scripts.ci_checks air-stop
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -212,7 +212,7 @@ jobs:
       - name: Verify judge files
         env:
           JUDGE: ${{ matrix.judge }}
-        run: python3 scripts/ci_checks.py air-verify-judge
+        run: python3 -m scripts.ci_checks air-verify-judge
       - if: matrix.backend == 'nli-onnx'
         uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
@@ -226,7 +226,7 @@ jobs:
           RESTORER: ${{ matrix.restorer }}
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ matrix.shards }}
-        run: python3 scripts/ci_checks.py air-judge-nli
+        run: python3 -m scripts.ci_checks air-judge-nli
       - if: matrix.backend != 'nli-onnx' && needs.plan.outputs.llama == 'build'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -241,12 +241,12 @@ jobs:
           LLAMA: ${{ needs.plan.outputs.llama }}
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ matrix.shards }}
-        run: python3 scripts/ci_checks.py air-judge-llm
+        run: python3 -m scripts.ci_checks air-judge-llm
       - if: always() && matrix.backend != 'nli-onnx'
         env:
           JUDGE: ${{ matrix.judge }}
           SHARD: ${{ matrix.shard }}
-        run: python3 scripts/ci_checks.py air-stop --model "$JUDGE"
+        run: python3 -m scripts.ci_checks air-stop --model "$JUDGE"
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -277,7 +277,7 @@ jobs:
           path: judges/
       - env:
           MODEL: ${{ matrix.restorer }}
-        run: python3 scripts/ci_checks.py air-report
+        run: python3 -m scripts.ci_checks air-report
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: air-report-${{ matrix.restorer }}

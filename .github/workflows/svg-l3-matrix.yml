@@ -82,18 +82,18 @@ jobs:
       - name: Start pinned llama.cpp (CPU, context 4096)
         env:
           MODEL: ${{ matrix.model }}
-        run: python -S scripts/ci_checks.py svg-l3-start
+        run: python -S -m scripts.ci_checks svg-l3-start
       - name: Measure every figure (svg_l3 exit status is recorded, never a verdict)
         env:
           MODEL: ${{ matrix.model }}
           LLAMA_EVIDENCE_JSONL: out/requests.jsonl
           LLAMA_URL: http://127.0.0.1:8080/v1/chat/completions
-        run: python -S scripts/ci_checks.py svg-l3-measure
+        run: python -S -m scripts.ci_checks svg-l3-measure
       - name: Raw numbers per figure (fails only if the measurement did not complete)
-        run: python -S scripts/ci_checks.py svg-l3-summarize
+        run: python -S -m scripts.ci_checks svg-l3-summarize
       - name: Collect provenance
         if: always()
-        run: python -S scripts/ci_checks.py svg-l3-collect
+        run: python -S -m scripts.ci_checks svg-l3-collect
       - name: Upload raw JSON and provenance (including incomplete runs)
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -104,4 +104,4 @@ jobs:
           if-no-files-found: warn
       - name: Stop model server
         if: always()
-        run: python -S scripts/ci_checks.py svg-l3-stop
+        run: python -S -m scripts.ci_checks svg-l3-stop
