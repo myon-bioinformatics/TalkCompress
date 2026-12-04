@@ -41,7 +41,7 @@ concurrency:
 jobs:
   plan:
     timeout-minutes: 30
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     outputs:
       llama: ${{ steps.plan.outputs.llama }}
       llama_commit: ${{ steps.plan.outputs.llama_commit }}
@@ -65,7 +65,7 @@ jobs:
   weights:
     timeout-minutes: 30
     needs: plan
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     strategy:
       matrix: ${{ fromJSON(needs.plan.outputs.models) }}
     steps:
@@ -91,7 +91,7 @@ jobs:
   # Optional: build llama-server once from the pinned commit, cached by commit (image mode skips the work).
   llama:
     needs: plan
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - if: needs.plan.outputs.llama == 'build'
@@ -103,7 +103,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: llama-bin
-          key: llama-server-${{ needs.plan.outputs.llama_commit }}-ubuntu-26.04-avx2
+          key: llama-server-${{ needs.plan.outputs.llama_commit }}-ubuntu-24.04-avx2
           lookup-only: true
       - if: needs.plan.outputs.llama == 'build' && steps.cache.outputs.cache-hit != 'true'
         env:
@@ -113,13 +113,13 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: llama-bin
-          key: llama-server-${{ needs.plan.outputs.llama_commit }}-ubuntu-26.04-avx2
+          key: llama-server-${{ needs.plan.outputs.llama_commit }}-ubuntu-24.04-avx2
       - if: needs.plan.outputs.llama != 'build'
         run: echo "pinned image mode; nothing to build"
 
   restore:
     needs: [plan, weights, llama]
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -137,7 +137,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: llama-bin
-          key: llama-server-${{ needs.plan.outputs.llama_commit }}-ubuntu-26.04-avx2
+          key: llama-server-${{ needs.plan.outputs.llama_commit }}-ubuntu-24.04-avx2
           fail-on-cache-miss: true
       - name: Verify weights, serve, restore this shard
         env:
@@ -163,7 +163,7 @@ jobs:
     timeout-minutes: 30
     needs: [plan, restore]
     if: ${{ !cancelled() }}
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.restorer_matrix) }}
@@ -191,7 +191,7 @@ jobs:
   judge:
     needs: [plan, weights, llama, merge]
     if: ${{ !cancelled() && needs.merge.result == 'success' }}
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -231,7 +231,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: llama-bin
-          key: llama-server-${{ needs.plan.outputs.llama_commit }}-ubuntu-26.04-avx2
+          key: llama-server-${{ needs.plan.outputs.llama_commit }}-ubuntu-24.04-avx2
           fail-on-cache-miss: true
       - if: matrix.backend != 'nli-onnx'
         name: Judge this shard (LLM logprobs)
@@ -258,7 +258,7 @@ jobs:
     timeout-minutes: 30
     needs: [plan, merge, judge]
     if: ${{ !cancelled() && needs.merge.result == 'success' }}
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.restorer_matrix) }}
