@@ -1,4 +1,4 @@
-"""Unicode mark class for stdlib regular-expression word boundaries."""
+"""Literal regex patterns and Unicode word boundaries for lexical matching."""
 import re, sys, unicodedata
 from functools import lru_cache
 
@@ -28,3 +28,23 @@ def mark_pattern() -> str:
 def _range(start: int, end: int) -> str:
     first = re.escape(chr(start))
     return first if start == end else first + "-" + re.escape(chr(end))
+
+
+# Preserve the existing kana/CJK and symbol substring policy.
+_LATIN_EDGE_CH = r"[^\W\u3040-\u30ff\u3400-\u9fff]"
+_LATIN_EDGE_END = re.compile(rf"{_LATIN_EDGE_CH}$")
+
+
+def nonascii_word_pattern(src: str) -> str:
+    """Bound letter-like edges by words and all Unicode mark categories."""
+    pat = re.escape(src)
+    if re.match(_LATIN_EDGE_CH, src):
+        pat = rf"(?<!{_LATIN_EDGE_CH})(?<!{mark_pattern()}){pat}"
+    if _LATIN_EDGE_END.search(src):
+        pat = rf"{pat}(?!{_LATIN_EDGE_CH}|{mark_pattern()})"
+    return pat
+
+
+def ascii_case_pattern(word: str) -> str:
+    """Escape *word*; for ASCII words keep IGNORECASE ASCII-only (ı/İ/ſ/K ≠ i/s/k)."""
+    return f"(?a:{re.escape(word)})" if word.isascii() else re.escape(word)

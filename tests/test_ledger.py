@@ -1542,12 +1542,12 @@ def test_ledger_word_present_and_replace():
     assert G._replace_src("In My Opinion", "in my opinion", "IMO") == "IMO"
 
 
-def test_ascii_ci_keeps_unicode_case_folding_for_non_ascii_words():
+def test_ascii_case_pattern_keeps_unicode_folding_for_non_ascii_words():
     import re
+    from shared.unicode_boundary import ascii_case_pattern
 
-    for mod in (G, L):
-        assert re.fullmatch(mod._ascii_ci("été"), "ÉTÉ", re.I)
-        assert not re.fullmatch(mod._ascii_ci("it"), "ıt", re.I)
+    assert re.fullmatch(ascii_case_pattern("été"), "ÉTÉ", re.I)
+    assert not re.fullmatch(ascii_case_pattern("it"), "ıt", re.I)
 
 
 # ──── nonascii_latin_boundary ─────────────────────────────────────
@@ -1574,8 +1574,8 @@ def test_ledger_nonascii_latin_src_word_edges():
     assert _e("外です") == "外です"
 
 
-def test_ledger_pattern_edges():
-    p = G.nonascii_word_pattern
+def test_nonascii_word_pattern_edges():
+    from shared.unicode_boundary import nonascii_word_pattern as p
     assert p("彼の") == "彼の"
     assert p("für").startswith("(?<!") and "(?!" in p("für")
     assert p("°") == "°"
@@ -1602,19 +1602,18 @@ def test_etymon_nonascii_word_edges():
     assert L.apply_etymon_align("base de données") == "db"
     nfd_tail = "réseau" + "\u0301"
     assert L.apply_etymon_align(nfd_tail) == nfd_tail
-    p = L.nonascii_word_pattern
-    assert p("彼の") == "彼の" and p("°") == "°"
 
 
 @pytest.mark.parametrize("mark", ["\u0301", "\u1ab0", "\u1dc0", "\u20d0", "\ufe20", "\u093e", "\u20dd", "\U0001d165"])
 def test_all_mark_categories_block_latin_edges(mark):
     assert unicodedata.category(mark).startswith("M")
-    for module in (G, L):
-        for text in ("für" + mark, mark + "für"):
-            assert re.search(module.nonascii_word_pattern("für"), text) is None
-        assert re.search(module.nonascii_word_pattern("für"), "「für」")
-        assert re.search(module.nonascii_word_pattern("彼の"), "彼の本")
-        assert re.search(module.nonascii_word_pattern("外"), "在外面")
+    from shared.unicode_boundary import nonascii_word_pattern
+
+    for text in ("für" + mark, mark + "für"):
+        assert re.search(nonascii_word_pattern("für"), text) is None
+    assert re.search(nonascii_word_pattern("für"), "「für」")
+    assert re.search(nonascii_word_pattern("彼の"), "彼の本")
+    assert re.search(nonascii_word_pattern("外"), "在外面")
     assert _e("für" + mark) == "für" + mark
     assert G._replace_src("für" + mark, "für", "for") == "für" + mark
     assert not G._word_present("für" + mark, "für")
