@@ -14,8 +14,7 @@ metrics (budget, ``content_token_loss``, TokenCostHeuristic ``estimate_tokens`` 
 bit-ish metrics (E ``density()`` / ``pronoun_bit_cost`` aggregated here).
 TokenCostHeuristic owns ``estimate_tokens``; E owns pronoun inventory bits; C owns the ledger.
 Final pipeline step ``B-final-zh-de`` / ``B-final-token`` (``--final-zh-de`` /
-``--final-token`` / ``--auto`` default end): B ``final_token_pass`` (alias
-``final_zh_de_token_pass``) — phrase candidate bank (ZH/DE compounds, EN acronyms
+``--final-token`` / ``--auto`` default end): B ``final_token_pass`` — phrase candidate bank (ZH/DE compounds, EN acronyms
 via cheapest) + ES/FR short tense + zh|de sentence minify to **reduce** tokens
 after A–E (複合名詞 etc. are candidate labels, not a noun-only policy).
 
@@ -587,7 +586,7 @@ def _run_final_zh_de(text: str, args: argparse.Namespace) -> str:
         tense = None
     te = getattr(args, "translate_engine", None) or "fixture"
     pn = bool(getattr(args, "preserve_newlines", False))
-    return t.final_zh_de_token_pass(
+    return t.final_token_pass(
         text,
         phrase_bank=phrase,
         tense_bank=tense,

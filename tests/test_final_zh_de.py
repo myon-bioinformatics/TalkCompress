@@ -98,10 +98,14 @@ def test_es_fr_tense_bank_all_drop_tokens():
         assert t.estimate_tokens(dst) < t.estimate_tokens(src)
 
 
+def test_final_pass_has_no_legacy_python_entry():
+    assert not hasattr(_mosaic(), "final_zh_de_token_pass")
+
+
 def test_final_pass_zh_sentence_from_bank():
     t = _mosaic()
     src = "Good morning."
-    out = t.final_zh_de_token_pass(src)
+    out = t.final_token_pass(src)
     # o200k: " Good morning." = 3 = " 早。" (no saving), so the source is kept
     assert out == src
     assert t.estimate_tokens(out) <= t.estimate_tokens(src)

@@ -19,7 +19,7 @@ accepts any language present in the fixtures. Live MT is opt-in via
 fan out to target langs **in parallel**, then rank by shortness + low 揺らぎ
 (ambiguity). Unlike ShorthandSessionEdge (C), B does **not** apply the agreed ledger.
 
-Final token pass (``final_zh_de_token_pass`` / ``--final-zh-de``): last-stage
+Final token pass (``final_token_pass`` / ``--final-zh-de``): last-stage
 cheapest-token candidates — compounds (incl. adj+noun), ZH densifiers, short tense
 conjugations (live Romance es/fr/pt + nl/el, plus one AI-round-tripped Latin
 future veniam, via ``FINAL_TENSE_LANGS``; going-to
@@ -1724,7 +1724,7 @@ def apply_es_fr_tense(
     )
 
 
-def final_zh_de_token_pass(
+def final_token_pass(
     text: str,
     *,
     phrase_bank: str | Path | None = None,
@@ -1738,9 +1738,9 @@ def final_zh_de_token_pass(
     apply_tense: bool = True,
     apply_sentences: bool = True,
 ) -> str:
-    """Final-stage token reduction (alias name kept for CLI ``--final-zh-de``).
+    """Final-stage token reduction.
 
-    Prefer calling ``final_token_pass``. Order: (1) phrase candidate bank
+    Order: (1) phrase candidate bank
     (ZH/DE compounds, EN acronyms, plus sibling pt/el/it/living-la via cheapest),
     (2) short conjugations (es_fr_tense + sibling pt/el gaps),
     (3) per-sentence minify restricted to ``FINAL_TOKEN_LANGS`` (zh|de).
@@ -1764,36 +1764,6 @@ def final_zh_de_token_pass(
             prefer_low_ambiguity=prefer_low_ambiguity,
         )
     return out
-
-
-def final_token_pass(
-    text: str,
-    *,
-    phrase_bank: str | Path | None = None,
-    tense_bank: str | Path | None = None,
-    translation_bank: str | Path | None = None,
-    preserve_newlines: bool = False,
-    translate_engine: str = "fixture",
-    translate_fn: Any | None = None,
-    prefer_low_ambiguity: bool = True,
-    apply_phrases: bool = True,
-    apply_tense: bool = True,
-    apply_sentences: bool = True,
-) -> str:
-    """Final token pass — preferred name for ``final_zh_de_token_pass``."""
-    return final_zh_de_token_pass(
-        text,
-        phrase_bank=phrase_bank,
-        tense_bank=tense_bank,
-        translation_bank=translation_bank,
-        preserve_newlines=preserve_newlines,
-        translate_engine=translate_engine,
-        translate_fn=translate_fn,
-        prefer_low_ambiguity=prefer_low_ambiguity,
-        apply_phrases=apply_phrases,
-        apply_tense=apply_tense,
-        apply_sentences=apply_sentences,
-    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1883,7 +1853,7 @@ def main(argv: list[str] | None = None) -> int:
     phrase_bank = args.zh_de_phrase_bank or None
     tense_bank = args.es_fr_tense_bank or None
     if args.final_zh_de and args.mode in ("tag", "compress"):
-        text = final_zh_de_token_pass(
+        text = final_token_pass(
             text,
             phrase_bank=phrase_bank,
             tense_bank=tense_bank,

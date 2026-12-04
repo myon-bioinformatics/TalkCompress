@@ -1001,7 +1001,7 @@ def test_ever_family_staged_before_final_zh_de_keeps_asap():
     mid = t.estimate_tokens(c_out)
     assert mid < before
 
-    final = t.final_zh_de_token_pass(c_out)
+    final = t.final_token_pass(c_out)
     after = t.estimate_tokens(final)
     assert after <= mid
     assert "however" in final.lower()
