@@ -53,26 +53,7 @@ _rx = lru_cache(maxsize=8192)(re.compile)
 
 if __name__ == '__main__' and not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from shared.unicode_boundary import mark_pattern
-
-# Preserve the existing kana/CJK and symbol substring policy.
-_LATIN_EDGE_CH = r"[^\W\u3040-\u30ff\u3400-\u9fff]"
-
-
-def nonascii_word_pattern(src: str) -> str:
-    """Bound letter-like edges by words and all Unicode mark categories."""
-    pat = re.escape(src)
-    if re.match(_LATIN_EDGE_CH, src):
-        pat = rf"(?<!{_LATIN_EDGE_CH})(?<!{mark_pattern()}){pat}"
-    if _rx(rf"{_LATIN_EDGE_CH}$").search(src):
-        pat = rf"{pat}(?!{_LATIN_EDGE_CH}|{mark_pattern()})"
-    return pat
-
-
-def _ascii_ci(word: str) -> str:
-    """Escape *word*; for ASCII words keep IGNORECASE ASCII-only (ı/İ/ſ/K ≠ i/s/k)."""
-    return f"(?a:{re.escape(word)})" if word.isascii() else re.escape(word)
-
+from shared import unicode_boundary
 
 _ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_LEDGER_PATH = _ROOT / "ShorthandSessionEdge" / "ledger" / "conventions.json"
@@ -855,8 +836,8 @@ def _word_present(text: str, word: str) -> bool:
     if not word:
         return False
     if word.isascii() and all(ch.isascii() for ch in word):
-        return _rx(rf"(?i)\b{_ascii_ci(word)}\b").search(text) is not None
-    return _rx(nonascii_word_pattern(word)).search(text) is not None
+        return _rx(rf"(?i)\b{unicode_boundary.ascii_case_pattern(word)}\b").search(text) is not None
+    return _rx(unicode_boundary.nonascii_word_pattern(word)).search(text) is not None
 
 
 def _ambiguity_skip(
@@ -889,7 +870,7 @@ def _ambiguity_skip(
     if src.isascii() and all(ch.isascii() for ch in src):
         tmp = _rx(rf"(?i)\b{re.escape(src)}\b").sub(" ", tmp, count=1)
     else:
-        tmp = _rx(nonascii_word_pattern(src)).sub(" ", tmp, count=1)
+        tmp = _rx(unicode_boundary.nonascii_word_pattern(src)).sub(" ", tmp, count=1)
     if _word_present(tmp, dst):
         return True
     return False
@@ -905,8 +886,8 @@ def _replace_src(text: str, src: str, dst: str) -> str:
     """ASCII word-boundary replace; non-ASCII Latin edges bounded, CJK plain."""
     if src.isascii() and all(ch.isascii() for ch in src):
         # literal dst: a backslash in a convention value is not a template
-        return _rx(rf"(?i)\b{_ascii_ci(src)}\b").sub(lambda _m: dst, text)
-    return _rx(nonascii_word_pattern(src)).sub(lambda _m: dst, text)
+        return _rx(rf"(?i)\b{unicode_boundary.ascii_case_pattern(src)}\b").sub(lambda _m: dst, text)
+    return _rx(unicode_boundary.nonascii_word_pattern(src)).sub(lambda _m: dst, text)
 
 
 _THAT_IS_APPOSITIVE = re.compile(r"(?:(?<=[,(;—] )|(?<=[(—]))(?a:that is)(?=[,:])", re.I)

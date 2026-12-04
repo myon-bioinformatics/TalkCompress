@@ -22,14 +22,13 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from shared.ledger import apply_ledger_lex  # noqa: E402
-from shared.unicode_boundary import mark_pattern as _mark_pattern  # noqa: E402
-_MARK_CLASS = _mark_pattern()
+from shared import unicode_boundary  # noqa: E402
+_MARK_CLASS = unicode_boundary.mark_pattern()
 from shared.lex_policy import (  # noqa: E402
     apply_en_contractions,
     apply_spelled_numbers,
     apply_unique_readings,
     emoji_default_map,
-    nonascii_word_pattern,
     strip_fillers,
 )
 
@@ -370,7 +369,7 @@ def _apply_map(text: str, m: dict[str, str]) -> str:
             continue
         if re.search(r"[^\x00-\x7f]", long) or not long.isascii():
             # Latin edges word-bounded like expand (señor ∌ señora); kana/CJK stay substrings.
-            out = _rx(nonascii_word_pattern(long)).sub(lambda _m, _s=short: _s, out)
+            out = _rx(unicode_boundary.nonascii_word_pattern(long)).sub(lambda _m, _s=short: _s, out)
             continue
         pat = _rx(_ascii_phrase_pattern(long), re.IGNORECASE)
         # literal replacement: a short such as ``C:\new`` or ``\g<0>`` is not a template
@@ -423,7 +422,7 @@ def expand(text: str, mapping: dict[str, str] | None = None, session: Session | 
             continue
         if re.search(r"[^\x00-\x7f]", short) or not short.isascii():
             # Latin edges are word-bounded (séc ∌ sécheresse); kana/CJK stay substrings.
-            out = _rx(nonascii_word_pattern(short)).sub(lambda _m, _l=long: _l, out)
+            out = _rx(unicode_boundary.nonascii_word_pattern(short)).sub(lambda _m, _l=long: _l, out)
         else:
             pat = _word_bounded(short)
             out = _rx(pat).sub(lambda _m, _l=long: _l, out)

@@ -23,29 +23,10 @@ _rx = lru_cache(maxsize=8192)(re.compile)
 # Also support direct CLI execution with shared/ on sys.path.
 if __package__:
     from .romance_gate import apply_outside_romance
-    from .unicode_boundary import mark_pattern
+    from . import unicode_boundary
 else:
     from romance_gate import apply_outside_romance
-    from unicode_boundary import mark_pattern
-
-# Preserve the existing kana/CJK and symbol substring policy.
-_LATIN_EDGE_CH = r"[^\W\u3040-\u30ff\u3400-\u9fff]"
-
-
-def nonascii_word_pattern(src: str) -> str:
-    """Bound letter-like edges by words and all Unicode mark categories."""
-    pat = re.escape(src)
-    if re.match(_LATIN_EDGE_CH, src):
-        pat = rf"(?<!{_LATIN_EDGE_CH})(?<!{mark_pattern()}){pat}"
-    if _rx(rf"{_LATIN_EDGE_CH}$").search(src):
-        pat = rf"{pat}(?!{_LATIN_EDGE_CH}|{mark_pattern()})"
-    return pat
-
-
-def _ascii_ci(word: str) -> str:
-    """Escape *word*; for ASCII words keep IGNORECASE ASCII-only (ı/İ/ſ/K ≠ i/s/k)."""
-    return f"(?a:{re.escape(word)})" if word.isascii() else re.escape(word)
-
+    import unicode_boundary
 
 # Light fillers / interjections to drop while compressing (case-insensitive for Latin).
 # Keep content words; only strip discourse grease.
@@ -415,7 +396,7 @@ def _spelled_numbers_en(text: str) -> str:
 
     out = _COMPOUND_NUM.sub(_comp, out)
     for word, num in sorted(_ALL_NUM_WORDS.items(), key=lambda kv: len(kv[0]), reverse=True):
-        out = _rx(rf"(?i)\b{_ascii_ci(word)}\b").sub(str(num), out)
+        out = _rx(rf"(?i)\b{unicode_boundary.ascii_case_pattern(word)}\b").sub(str(num), out)
     return out
 
 
@@ -462,7 +443,7 @@ EN_CONTRACTION_SPEC: tuple[tuple[str, str, str], ...] = (
 )
 
 _EN_CONTRACTIONS: list[tuple[re.Pattern[str], str]] = [
-    (re.compile(rf"\b{_ascii_ci(src)}\b", re.I), dst)
+    (re.compile(rf"\b{unicode_boundary.ascii_case_pattern(src)}\b", re.I), dst)
     for _sid, src, dst in EN_CONTRACTION_SPEC
 ]
 
@@ -1010,7 +991,7 @@ def strip_fillers(text: str, *, aggressive: bool = False) -> str:
     for f in en:
         if f in _INTERJECTION_ONLY:
             continue
-        e = _ascii_ci(f)
+        e = unicode_boundary.ascii_case_pattern(f)
         # "Oh, X" / "Well, X": drop the filler together with its comma.
         out = _rx(rf"(?i)(?:(?<=^)|(?<=[\s“\"(\[—])){e}\s*,\s*").sub("", out)
         # "..., I suppose, ..." / "..., you know." : drop with the leading comma.
@@ -1046,7 +1027,7 @@ def apply_unique_readings(text: str, *, compact: bool = False) -> str:
             # Only main-verb do + object. Aux/pro-verb do ("I do.", "Do you?") untouched.
             out = re.sub(_DO_MAIN_VERB, tight, out)
             continue
-        out = _rx(rf"(?i)\b{_ascii_ci(long)}\b").sub(tight, out)
+        out = _rx(rf"(?i)\b{unicode_boundary.ascii_case_pattern(long)}\b").sub(tight, out)
     if compact:
         out = apply_unique_compact(out)
     return out
@@ -1058,7 +1039,7 @@ def apply_unique_compact(text: str) -> str:
     for long, short in sorted(UNIQUE_COMPACT.items(), key=lambda kv: len(kv[0]), reverse=True):
         if long == short:
             continue
-        out = _rx(rf"(?i)\b{_ascii_ci(long)}\b").sub(short, out)
+        out = _rx(rf"(?i)\b{unicode_boundary.ascii_case_pattern(long)}\b").sub(short, out)
     return out
 
 
@@ -1067,10 +1048,10 @@ def apply_etymon_align(text: str) -> str:
     out = text
     for surface, etymon in sorted(ETYMON_ALIGN.items(), key=lambda kv: len(kv[0]), reverse=True):
         if surface.isascii():
-            out = _rx(rf"(?i)\b{_ascii_ci(surface)}\b").sub(etymon, out)
+            out = _rx(rf"(?i)\b{unicode_boundary.ascii_case_pattern(surface)}\b").sub(etymon, out)
         else:
             for form in (surface, surface[:1].upper() + surface[1:]):
-                out = _rx(nonascii_word_pattern(form)).sub(etymon, out)
+                out = _rx(unicode_boundary.nonascii_word_pattern(form)).sub(etymon, out)
     return out
 
 
