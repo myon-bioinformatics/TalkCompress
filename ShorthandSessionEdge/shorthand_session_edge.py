@@ -367,7 +367,7 @@ def _apply_map(text: str, m: dict[str, str]) -> str:
     for long, short in items:
         if not long:
             continue
-        if re.search(r"[^\x00-\x7f]", long) or not long.isascii():
+        if not long.isascii():
             # Latin edges word-bounded like expand (señor ∌ señora); kana/CJK stay substrings.
             out = _rx(unicode_boundary.nonascii_word_pattern(long)).sub(lambda _m, _s=short: _s, out)
             continue
@@ -383,26 +383,10 @@ _UTTERANCE_ONLY: frozenset[str] = frozenset({"see you"})
 
 
 def _ascii_phrase_pattern(long: str) -> str:
-    """Word-bounded pattern so 'see you' does not match inside 'see your'."""
-    # (?a:) keeps IGNORECASE ASCII-only inside the phrase: Turkish ı/İ, ſ and
-    # the Kelvin sign must not fold onto i/s/k (opınıon ≠ opinion).
-    pat = f"(?a:{re.escape(long)})"
-    if re.match(r"\w", long):
-        pat = r"(?<![\w'’])" + pat
-    if re.search(r"\w$", long):
-        pat = pat + r"(?![\w'’])"
+    """Add the shorthand-specific standalone farewell restriction."""
+    pat = unicode_boundary.ascii_apostrophe_word_pattern(long)
     if long.lower() in _UTTERANCE_ONLY:
         pat = r"(?<![\w'’] )" + pat
-    return pat
-
-
-def _word_bounded(short: str) -> str:
-    """Escape *short*; word-char edges must not touch other word chars."""
-    pat = f"(?a:{re.escape(short)})"  # ASCII-only IGNORECASE: ımo ≠ imo
-    if re.match(r"\w", short):
-        pat = r"(?<![\w'’])" + pat
-    if re.search(r"\w$", short):
-        pat = pat + r"(?![\w'’])"
     return pat
 
 
@@ -420,11 +404,11 @@ def expand(text: str, mapping: dict[str, str] | None = None, session: Session | 
     for short, long in sorted(inv.items(), key=lambda kv: len(kv[0]), reverse=True):
         if not short:
             continue
-        if re.search(r"[^\x00-\x7f]", short) or not short.isascii():
+        if not short.isascii():
             # Latin edges are word-bounded (séc ∌ sécheresse); kana/CJK stay substrings.
             out = _rx(unicode_boundary.nonascii_word_pattern(short)).sub(lambda _m, _l=long: _l, out)
         else:
-            pat = _word_bounded(short)
+            pat = unicode_boundary.ascii_apostrophe_word_pattern(short)
             out = _rx(pat).sub(lambda _m, _l=long: _l, out)
             if short.lower() != short:
                 out = _rx(pat, re.IGNORECASE).sub(lambda _m, _l=long: _l, out)
@@ -441,9 +425,7 @@ def suggest_hereafter(text: str, *, min_count: int = 2) -> list[dict[str, str | 
     """
     from collections import Counter
 
-    # Multi-word Latin-ish ngrams (2–4 words)
-    words = re.findall(r"[A-Za-z0-9']+|[぀-ヿ㐀-鿿]{2,}", text)
-    # Also scan raw lowercased sliding windows of 2-3 space-separated tokens
+    # Scan lowercased sliding windows of 2–4 tokens.
     lowered = text.lower()
     # Combining marks stay in the token: "İ".lower() is i + U+0307, which NFC
     # cannot recompose, so İstanbul must not split into "i stanbul".

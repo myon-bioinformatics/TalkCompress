@@ -48,3 +48,15 @@ def nonascii_word_pattern(src: str) -> str:
 def ascii_case_pattern(word: str) -> str:
     """Escape *word*; for ASCII words keep IGNORECASE ASCII-only (ı/İ/ſ/K ≠ i/s/k)."""
     return f"(?a:{re.escape(word)})" if word.isascii() else re.escape(word)
+
+
+def ascii_apostrophe_word_pattern(word: str) -> str:
+    """Bound ASCII literals at word and apostrophe edges (including Unicode neighbors)."""
+    if not word.isascii():
+        raise ValueError("expected ASCII text")
+    pat = ascii_case_pattern(word)
+    if re.match(r"\w", word):
+        pat = r"(?<![\w'’])" + pat
+    if re.search(r"\w$", word):
+        pat += r"(?![\w'’])"
+    return pat

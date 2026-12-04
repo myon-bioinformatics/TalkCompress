@@ -137,9 +137,16 @@ def test_expand_long_with_backslash():
 
 
 def test_word_bounded_edges():
-    assert s._word_bounded("ab") == r"(?<![\w'’])(?a:ab)(?![\w'’])"
-    assert s._word_bounded("w/") == r"(?<![\w'’])(?a:w/)"
-    assert s._word_bounded("/w") == r"(?a:/w)(?![\w'’])"
+    from shared.unicode_boundary import ascii_apostrophe_word_pattern
+    assert ascii_apostrophe_word_pattern("ab") == r"(?<![\w'’])(?a:ab)(?![\w'’])"
+    assert ascii_apostrophe_word_pattern("w/") == r"(?<![\w'’])(?a:w/)"
+    assert ascii_apostrophe_word_pattern("/w") == r"(?a:/w)(?![\w'’])"
+    import re
+    import pytest
+    pattern = re.compile(ascii_apostrophe_word_pattern("kiss"), re.I)
+    assert pattern.findall("KISS KİSS kıss kiſſ Kiss 'kiss' ’kiss’ 日本kiss kiss日本") == ["KISS"]
+    with pytest.raises(ValueError, match="ASCII"):
+        ascii_apostrophe_word_pattern("café")
 
 
 # ──── shorthand_expand_nonascii_boundary ──────────────────────────

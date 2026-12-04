@@ -835,7 +835,7 @@ def lex_replacements(
 def _word_present(text: str, word: str) -> bool:
     if not word:
         return False
-    if word.isascii() and all(ch.isascii() for ch in word):
+    if word.isascii():
         return _rx(rf"(?i)\b{unicode_boundary.ascii_case_pattern(word)}\b").search(text) is not None
     return _rx(unicode_boundary.nonascii_word_pattern(word)).search(text) is not None
 

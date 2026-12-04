@@ -14,6 +14,7 @@ if __name__ == '__main__' and not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from RulePeerCodec.rulebook import RuleBook
 from shared.llama_tokenizer import token_ids
+from shared.unicode_boundary import ascii_case_pattern
 
 FIELDS = {'service', 'environment', 'action', 'condition', 'retries', 'keep_backup'}
 INSTRUCTION = (
@@ -40,20 +41,9 @@ def corpus() -> tuple[list[dict], list[dict]]:
     return cases[:8], cases[8:]
 
 
-def _fold_alt(phrase: str) -> str:
-    """Escape *phrase*; ASCII phrases get ASCII-only IGNORECASE.
-
-    Unicode re.I folds Turkish İ/ı, long s ſ and the Kelvin sign K onto
-    i/s/k, so ``kiss`` would match ``KİSS`` / ``kıss`` (and the casefold
-    lookup then misses).  Non-ASCII phrases keep Unicode case folding.
-    """
-    esc = re.escape(phrase)
-    return f'(?a:{esc})' if phrase.isascii() else esc
-
-
 def _code_pattern(code: str) -> str:
     """Word-bounded (Unicode \\w edges) ASCII-only case-insensitive code match."""
-    return r'(?<!\w)' + _fold_alt(code) + r'(?!\w)'
+    return r'(?<!\w)' + ascii_case_pattern(code) + r'(?!\w)'
 
 
 def validate_mapping(payload: dict, training: list[dict]) -> list[dict[str, str]]:
@@ -101,8 +91,8 @@ def encode(text: str, mapping: list[dict[str, str]]) -> str:
     if not mapping:
         return text
     lookup = {unicodedata.normalize('NFC', r['long']).casefold(): r['short'] for r in mapping}
-    pattern = r'(?<!\w)(?:' + '|'.join(_fold_alt(x) for x in sorted(lookup, key=len, reverse=True)) + r')(?!\w)'
-    # İ/ı/ſ/K never fold onto an ASCII long form (see _fold_alt); the .get
+    pattern = r'(?<!\w)(?:' + '|'.join(ascii_case_pattern(x) for x in sorted(lookup, key=len, reverse=True)) + r')(?!\w)'
+    # İ/ı/ſ/K never fold onto an ASCII long form (see ascii_case_pattern); the .get
     # fallback keeps any other re.I-vs-casefold mismatch from raising KeyError.
     return re.sub(pattern, lambda m: lookup.get(m.group().casefold(), m.group()), text, flags=re.I)
 
