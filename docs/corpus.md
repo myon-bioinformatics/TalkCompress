@@ -169,7 +169,7 @@ Tatoeba API（2026-11-01 取得）から ja / en / fr の短文を 11〜12 件�
 
 Tatoeba の en/fr/ja は OPUS の20文と API seed（en 12 / fr 11 / ja 11）を保持し、ja は公式詳細配布の口語文300件を追加した。source はデータセット名 Tatoeba、acquisition_source は取得経路。公式配布分は OPUS 由来とは表記しない。文ごとの author / url と CC BY 2.0 FR を保持する。
 
-`fetch_corpus_major.py` は統合済みファイルの上書きを拒否する。再取得は既定の .cache/corpus/major/ 等に生成し、id・text を検査して統合する。`build_corpus.py` は OPUS / API の既存文を保持し、公式配布分だけを再生成する。
+`fetch_multilingual_corpus.py major` は統合済みファイルの上書きを拒否する。再取得は既定の .cache/corpus/major/ 等に生成し、id・text を検査して統合する。`build_corpus.py` は OPUS / API の既存文を保持し、公式配布分だけを再生成する。
 
 #135 の tier は1文かつ200コードポイント以下=short、5文以下かつ1000以下=medium、それ以外=long。mojibake は orig で判定。#137/#136 の medium は1文、long は同じ記事の文の連結であり、カテゴリ間で tier の意味は完全には一致しない。
 

@@ -33,7 +33,7 @@
       "sha256": "860a9996b56068212a82bb0a235cb7b3b50051ce7e420bfe39c652e59b6d8fd1",
       "retrieved_at": "2026-11-01",
       "ai_roundtrip": "未測定",
-      "attribution": "FLORES-200 © Meta AI（NLLB Team）、CC BY-SA 4.0（https://creativecommons.org/licenses/by-sa/4.0/ ）。出典: https://github.com/facebookresearch/flores/tree/main/flores200 。各行の url は元記事（Wikinews / Wikivoyage / Wikibooks）。tier=medium（1文）/long（記事単位で連結、ja/zh は区切りなし、他は半角スペース。改変あり）。全件は scripts/fetch_corpus_major.py"
+      "attribution": "FLORES-200 © Meta AI（NLLB Team）、CC BY-SA 4.0（https://creativecommons.org/licenses/by-sa/4.0/ ）。出典: https://github.com/facebookresearch/flores/tree/main/flores200 。各行の url は元記事（Wikinews / Wikivoyage / Wikibooks）。tier=medium（1文）/long（記事単位で連結、ja/zh は区切りなし、他は半角スペース。改変あり）。全件は scripts/fetch_multilingual_corpus.py major"
     },
     {
       "id": "tatoeba-zh-opus",
@@ -50,7 +50,7 @@
       "sha256": "4040556e5213dbfae99a61f857a06ab1d642adea76f984272809cce6fb580b73",
       "retrieved_at": "2026-11-01",
       "ai_roundtrip": "未測定",
-      "attribution": "Tatoeba 投稿者（https://tatoeba.org/ 、利用規約 https://tatoeba.org/en/terms_of_use ）。OPUS-Tatoeba v2023-04-12 mono（https://opus.nlpl.eu/Tatoeba/ ）経由で、文 ID・投稿者名は含まれない。tier=short。全件は scripts/fetch_corpus_major.py"
+      "attribution": "Tatoeba 投稿者（https://tatoeba.org/ 、利用規約 https://tatoeba.org/en/terms_of_use ）。OPUS-Tatoeba v2023-04-12 mono（https://opus.nlpl.eu/Tatoeba/ ）経由で、文 ID・投稿者名は含まれない。tier=short。全件は scripts/fetch_multilingual_corpus.py major"
     },
     {
       "id": "flores200-zh",
@@ -67,7 +67,7 @@
       "sha256": "b5a911c707955e95683c8d7c512a96ad46928c1db77e20e7141029d0dbd232a1",
       "retrieved_at": "2026-11-01",
       "ai_roundtrip": "未測定",
-      "attribution": "FLORES-200 © Meta AI（NLLB Team）、CC BY-SA 4.0（https://creativecommons.org/licenses/by-sa/4.0/ ）。出典: https://github.com/facebookresearch/flores/tree/main/flores200 。各行の url は元記事（Wikinews / Wikivoyage / Wikibooks）。tier=medium（1文）/long（記事単位で連結、ja/zh は区切りなし、他は半角スペース。改変あり）。全件は scripts/fetch_corpus_major.py"
+      "attribution": "FLORES-200 © Meta AI（NLLB Team）、CC BY-SA 4.0（https://creativecommons.org/licenses/by-sa/4.0/ ）。出典: https://github.com/facebookresearch/flores/tree/main/flores200 。各行の url は元記事（Wikinews / Wikivoyage / Wikibooks）。tier=medium（1文）/long（記事単位で連結、ja/zh は区切りなし、他は半角スペース。改変あり）。全件は scripts/fetch_multilingual_corpus.py major"
     },
     {
       "id": "tatoeba-es-opus",
@@ -84,7 +84,7 @@
       "sha256": "e924146ff24c5af580f012ca5ddb4569dd0548d2f890275752373f6080e43e2c",
       "retrieved_at": "2026-11-01",
       "ai_roundtrip": "未測定",
-      "attribution": "Tatoeba 投稿者（https://tatoeba.org/ 、利用規約 https://tatoeba.org/en/terms_of_use ）。OPUS-Tatoeba v2023-04-12 mono（https://opus.nlpl.eu/Tatoeba/ ）経由で、文 ID・投稿者名は含まれない。tier=short。全件は scripts/fetch_corpus_major.py"
+      "attribution": "Tatoeba 投稿者（https://tatoeba.org/ 、利用規約 https://tatoeba.org/en/terms_of_use ）。OPUS-Tatoeba v2023-04-12 mono（https://opus.nlpl.eu/Tatoeba/ ）経由で、文 ID・投稿者名は含まれない。tier=short。全件は scripts/fetch_multilingual_corpus.py major"
     },
     {
       "id": "flores200-es",
@@ -101,7 +101,7 @@
       "sha256": "289f167e56eb23e2080cfc3078c5a545d9927936a9aa6df1767adbf9cb9f7d36",
       "retrieved_at": "2026-11-01",
       "ai_roundtrip": "未測定",
-      "attribution": "FLORES-200 © Meta AI（NLLB Team）、CC BY-SA 4.0（https://creativecommons.org/licenses/by-sa/4.0/ ）。出典: https://github.com/facebookresearch/flores/tree/main/flores200 。各行の url は元記事（Wikinews / Wikivoyage / Wikibooks）。tier=medium（1文）/long（記事単位で連結、ja/zh は区切りなし、他は半角スペース。改変あり）。全件は scripts/fetch_corpus_major.py"
+      "attribution": "FLORES-200 © Meta AI（NLLB Team）、CC BY-SA 4.0（https://creativecommons.org/licenses/by-sa/4.0/ ）。出典: https://github.com/facebookresearch/flores/tree/main/flores200 。各行の url は元記事（Wikinews / Wikivoyage / Wikibooks）。tier=medium（1文）/long（記事単位で連結、ja/zh は区切りなし、他は半角スペース。改変あり）。全件は scripts/fetch_multilingual_corpus.py major"
     },
     {
       "id": "tatoeba-hi-opus",
@@ -118,7 +118,7 @@
       "sha256": "2488ec3644fe2a80ca28373a106d46a318c974d4a7e384b79f123d51368bed53",
       "retrieved_at": "2026-11-01",
       "ai_roundtrip": "未測定",
-      "attribution": "Tatoeba 投稿者（https://tatoeba.org/ 、利用規約 https://tatoeba.org/en/terms_of_use ）。OPUS-Tatoeba v2023-04-12 mono（https://opus.nlpl.eu/Tatoeba/ ）経由で、文 ID・投稿者名は含まれない。tier=short。全件は scripts/fetch_corpus_major.py"
+      "attribution": "Tatoeba 投稿者（https://tatoeba.org/ 、利用規約 https://tatoeba.org/en/terms_of_use ）。OPUS-Tatoeba v2023-04-12 mono（https://opus.nlpl.eu/Tatoeba/ ）経由で、文 ID・投稿者名は含まれない。tier=short。全件は scripts/fetch_multilingual_corpus.py major"
     },
     {
       "id": "flores200-hi",
@@ -135,7 +135,7 @@
       "sha256": "53057cad434f2c5736083df86b361d19f9b89a41cf7f6a7af5026bccffb3e884",
       "retrieved_at": "2026-11-01",
       "ai_roundtrip": "未測定",
-      "attribution": "FLORES-200 © Meta AI（NLLB Team）、CC BY-SA 4.0（https://creativecommons.org/licenses/by-sa/4.0/ ）。出典: https://github.com/facebookresearch/flores/tree/main/flores200 。各行の url は元記事（Wikinews / Wikivoyage / Wikibooks）。tier=medium（1文）/long（記事単位で連結、ja/zh は区切りなし、他は半角スペース。改変あり）。全件は scripts/fetch_corpus_major.py"
+      "attribution": "FLORES-200 © Meta AI（NLLB Team）、CC BY-SA 4.0（https://creativecommons.org/licenses/by-sa/4.0/ ）。出典: https://github.com/facebookresearch/flores/tree/main/flores200 。各行の url は元記事（Wikinews / Wikivoyage / Wikibooks）。tier=medium（1文）/long（記事単位で連結、ja/zh は区切りなし、他は半角スペース。改変あり）。全件は scripts/fetch_multilingual_corpus.py major"
     },
     {
       "id": "tatoeba-ar-opus",
@@ -152,7 +152,7 @@
       "sha256": "e68236ddd1807deb83b63542d8d394f659e3e3bcb84d417359b65e215a35c20c",
       "retrieved_at": "2026-11-01",
       "ai_roundtrip": "未測定",
-      "attribution": "Tatoeba 投稿者（https://tatoeba.org/ 、利用規約 https://tatoeba.org/en/terms_of_use ）。OPUS-Tatoeba v2023-04-12 mono（https://opus.nlpl.eu/Tatoeba/ ）経由で、文 ID・投稿者名は含まれない。tier=short。全件は scripts/fetch_corpus_major.py"
+      "attribution": "Tatoeba 投稿者（https://tatoeba.org/ 、利用規約 https://tatoeba.org/en/terms_of_use ）。OPUS-Tatoeba v2023-04-12 mono（https://opus.nlpl.eu/Tatoeba/ ）経由で、文 ID・投稿者名は含まれない。tier=short。全件は scripts/fetch_multilingual_corpus.py major"
     },
     {
       "id": "flores200-ar",
@@ -169,7 +169,7 @@
       "sha256": "6651215487f34e4432d5150fe68cc33bf3ef14f59a7d227b0284f9583d2e5170",
       "retrieved_at": "2026-11-01",
       "ai_roundtrip": "未測定",
-      "attribution": "FLORES-200 © Meta AI（NLLB Team）、CC BY-SA 4.0（https://creativecommons.org/licenses/by-sa/4.0/ ）。出典: https://github.com/facebookresearch/flores/tree/main/flores200 。各行の url は元記事（Wikinews / Wikivoyage / Wikibooks）。tier=medium（1文）/long（記事単位で連結、ja/zh は区切りなし、他は半角スペース。改変あり）。全件は scripts/fetch_corpus_major.py"
+      "attribution": "FLORES-200 © Meta AI（NLLB Team）、CC BY-SA 4.0（https://creativecommons.org/licenses/by-sa/4.0/ ）。出典: https://github.com/facebookresearch/flores/tree/main/flores200 。各行の url は元記事（Wikinews / Wikivoyage / Wikibooks）。tier=medium（1文）/long（記事単位で連結、ja/zh は区切りなし、他は半角スペース。改変あり）。全件は scripts/fetch_multilingual_corpus.py major"
     },
     {
       "id": "tatoeba-pt-opus",
@@ -186,7 +186,7 @@
       "sha256": "bf8e1be264b65b0f6373c8d8b57d1e7a0c3ab19d3e9d4ae789465e617bf511ff",
       "retrieved_at": "2026-11-01",
       "ai_roundtrip": "未測定",
-      "attribution": "Tatoeba 投稿者（https://tatoeba.org/ 、利用規約 https://tatoeba.org/en/terms_of_use ）。OPUS-Tatoeba v2023-04-12 mono（https://opus.nlpl.eu/Tatoeba/ ）経由で、文 ID・投稿者名は含まれない。tier=short。全件は scripts/fetch_corpus_major.py"
+      "attribution": "Tatoeba 投稿者（https://tatoeba.org/ 、利用規約 https://tatoeba.org/en/terms_of_use ）。OPUS-Tatoeba v2023-04-12 mono（https://opus.nlpl.eu/Tatoeba/ ）経由で、文 ID・投稿者名は含まれない。tier=short。全件は scripts/fetch_multilingual_corpus.py major"
     },
     {
       "id": "flores200-pt",
@@ -203,7 +203,7 @@
       "sha256": "377a31dd8f4be11c485438b940aff7ab2281d2aae3fecd6bfbb76be9b5bbe0f2",
       "retrieved_at": "2026-11-01",
       "ai_roundtrip": "未測定",
-      "attribution": "FLORES-200 © Meta AI（NLLB Team）、CC BY-SA 4.0（https://creativecommons.org/licenses/by-sa/4.0/ ）。出典: https://github.com/facebookresearch/flores/tree/main/flores200 。各行の url は元記事（Wikinews / Wikivoyage / Wikibooks）。tier=medium（1文）/long（記事単位で連結、ja/zh は区切りなし、他は半角スペース。改変あり）。全件は scripts/fetch_corpus_major.py"
+      "attribution": "FLORES-200 © Meta AI（NLLB Team）、CC BY-SA 4.0（https://creativecommons.org/licenses/by-sa/4.0/ ）。出典: https://github.com/facebookresearch/flores/tree/main/flores200 。各行の url は元記事（Wikinews / Wikivoyage / Wikibooks）。tier=medium（1文）/long（記事単位で連結、ja/zh は区切りなし、他は半角スペース。改変あり）。全件は scripts/fetch_multilingual_corpus.py major"
     },
     {
       "id": "tatoeba-fr",
@@ -237,7 +237,7 @@
       "sha256": "f4e2aed3078c426b4f2c503fe3c0445a7640cf3109ec46f8aecfe58031beaa46",
       "retrieved_at": "2026-11-01",
       "ai_roundtrip": "未測定",
-      "attribution": "FLORES-200 © Meta AI（NLLB Team）、CC BY-SA 4.0（https://creativecommons.org/licenses/by-sa/4.0/ ）。出典: https://github.com/facebookresearch/flores/tree/main/flores200 。各行の url は元記事（Wikinews / Wikivoyage / Wikibooks）。tier=medium（1文）/long（記事単位で連結、ja/zh は区切りなし、他は半角スペース。改変あり）。全件は scripts/fetch_corpus_major.py"
+      "attribution": "FLORES-200 © Meta AI（NLLB Team）、CC BY-SA 4.0（https://creativecommons.org/licenses/by-sa/4.0/ ）。出典: https://github.com/facebookresearch/flores/tree/main/flores200 。各行の url は元記事（Wikinews / Wikivoyage / Wikibooks）。tier=medium（1文）/long（記事単位で連結、ja/zh は区切りなし、他は半角スペース。改変あり）。全件は scripts/fetch_multilingual_corpus.py major"
     },
     {
       "id": "tatoeba-ru-opus",
@@ -254,7 +254,7 @@
       "sha256": "5212580b853074b81e7f45be05b9803aa801094b48bfb4c64b86b408a9493cca",
       "retrieved_at": "2026-11-01",
       "ai_roundtrip": "未測定",
-      "attribution": "Tatoeba 投稿者（https://tatoeba.org/ 、利用規約 https://tatoeba.org/en/terms_of_use ）。OPUS-Tatoeba v2023-04-12 mono（https://opus.nlpl.eu/Tatoeba/ ）経由で、文 ID・投稿者名は含まれない。tier=short。全件は scripts/fetch_corpus_major.py"
+      "attribution": "Tatoeba 投稿者（https://tatoeba.org/ 、利用規約 https://tatoeba.org/en/terms_of_use ）。OPUS-Tatoeba v2023-04-12 mono（https://opus.nlpl.eu/Tatoeba/ ）経由で、文 ID・投稿者名は含まれない。tier=short。全件は scripts/fetch_multilingual_corpus.py major"
     },
     {
       "id": "flores200-ru",
@@ -271,7 +271,7 @@
       "sha256": "5a9fe52cced6257f72b12b0c8418586b0e642de1f6cf6be473ebe02da438da9a",
       "retrieved_at": "2026-11-01",
       "ai_roundtrip": "未測定",
-      "attribution": "FLORES-200 © Meta AI（NLLB Team）、CC BY-SA 4.0（https://creativecommons.org/licenses/by-sa/4.0/ ）。出典: https://github.com/facebookresearch/flores/tree/main/flores200 。各行の url は元記事（Wikinews / Wikivoyage / Wikibooks）。tier=medium（1文）/long（記事単位で連結、ja/zh は区切りなし、他は半角スペース。改変あり）。全件は scripts/fetch_corpus_major.py"
+      "attribution": "FLORES-200 © Meta AI（NLLB Team）、CC BY-SA 4.0（https://creativecommons.org/licenses/by-sa/4.0/ ）。出典: https://github.com/facebookresearch/flores/tree/main/flores200 。各行の url は元記事（Wikinews / Wikivoyage / Wikibooks）。tier=medium（1文）/long（記事単位で連結、ja/zh は区切りなし、他は半角スペース。改変あり）。全件は scripts/fetch_multilingual_corpus.py major"
     },
     {
       "id": "tatoeba-ja",
@@ -305,7 +305,7 @@
       "sha256": "f1cb76b41d8f07268a12a0664799124dea8d749dc68cad7f94f6022ce8610381",
       "retrieved_at": "2026-11-01",
       "ai_roundtrip": "未測定",
-      "attribution": "FLORES-200 © Meta AI（NLLB Team）、CC BY-SA 4.0（https://creativecommons.org/licenses/by-sa/4.0/ ）。出典: https://github.com/facebookresearch/flores/tree/main/flores200 。各行の url は元記事（Wikinews / Wikivoyage / Wikibooks）。tier=medium（1文）/long（記事単位で連結、ja/zh は区切りなし、他は半角スペース。改変あり）。全件は scripts/fetch_corpus_major.py"
+      "attribution": "FLORES-200 © Meta AI（NLLB Team）、CC BY-SA 4.0（https://creativecommons.org/licenses/by-sa/4.0/ ）。出典: https://github.com/facebookresearch/flores/tree/main/flores200 。各行の url は元記事（Wikinews / Wikivoyage / Wikibooks）。tier=medium（1文）/long（記事単位で連結、ja/zh は区切りなし、他は半角スペース。改変あり）。全件は scripts/fetch_multilingual_corpus.py major"
     },
     {
       "id": "tatoeba-de-opus",
@@ -322,7 +322,7 @@
       "sha256": "605699d2b9bd4756a9ca5265d013129c3f3ee034d9896c76ed9d19bf6fe5168a",
       "retrieved_at": "2026-11-01",
       "ai_roundtrip": "未測定",
-      "attribution": "Tatoeba 投稿者（https://tatoeba.org/ 、利用規約 https://tatoeba.org/en/terms_of_use ）。OPUS-Tatoeba v2023-04-12 mono（https://opus.nlpl.eu/Tatoeba/ ）経由で、文 ID・投稿者名は含まれない。tier=short。全件は scripts/fetch_corpus_major.py"
+      "attribution": "Tatoeba 投稿者（https://tatoeba.org/ 、利用規約 https://tatoeba.org/en/terms_of_use ）。OPUS-Tatoeba v2023-04-12 mono（https://opus.nlpl.eu/Tatoeba/ ）経由で、文 ID・投稿者名は含まれない。tier=short。全件は scripts/fetch_multilingual_corpus.py major"
     },
     {
       "id": "flores200-de",
@@ -339,7 +339,7 @@
       "sha256": "b418325d7254f07a80b18f13fbacff75fea52f2d4f0d1ed1456fea23bbbde4f5",
       "retrieved_at": "2026-11-01",
       "ai_roundtrip": "未測定",
-      "attribution": "FLORES-200 © Meta AI（NLLB Team）、CC BY-SA 4.0（https://creativecommons.org/licenses/by-sa/4.0/ ）。出典: https://github.com/facebookresearch/flores/tree/main/flores200 。各行の url は元記事（Wikinews / Wikivoyage / Wikibooks）。tier=medium（1文）/long（記事単位で連結、ja/zh は区切りなし、他は半角スペース。改変あり）。全件は scripts/fetch_corpus_major.py"
+      "attribution": "FLORES-200 © Meta AI（NLLB Team）、CC BY-SA 4.0（https://creativecommons.org/licenses/by-sa/4.0/ ）。出典: https://github.com/facebookresearch/flores/tree/main/flores200 。各行の url は元記事（Wikinews / Wikivoyage / Wikibooks）。tier=medium（1文）/long（記事単位で連結、ja/zh は区切りなし、他は半角スペース。改変あり）。全件は scripts/fetch_multilingual_corpus.py major"
     },
     {
       "id": "tatoeba-ko-lowres",
@@ -356,7 +356,7 @@
       "sha256": "fdcd61e3130b994d96fe07e4371c0909489aee893d99953322b4527c321229ca",
       "retrieved_at": "2026-11-01",
       "ai_roundtrip": "未測定",
-      "attribution": "Tatoeba contributors（利用規約 https://tatoeba.org/en/terms_of_use ）。OPUS 経由: https://opus.nlpl.eu/Tatoeba/ （OPUS ファイルコード ko、取得元 sha256 72e21497f261ba7d174dfa4f191410e95fb3ec0b9f219c643672eace6df5f310）。tier=short。全量は scripts/fetch_corpus_lowres.py で再生成"
+      "attribution": "Tatoeba contributors（利用規約 https://tatoeba.org/en/terms_of_use ）。OPUS 経由: https://opus.nlpl.eu/Tatoeba/ （OPUS ファイルコード ko、取得元 sha256 72e21497f261ba7d174dfa4f191410e95fb3ec0b9f219c643672eace6df5f310）。tier=short。全量は scripts/fetch_multilingual_corpus.py lowres で再生成"
     },
     {
       "id": "flores200-ko-lowres",
@@ -390,7 +390,7 @@
       "sha256": "33d3fc63e785fca7d6dd0dbfd13b01c2cb4f2e974995cedde78bd1f1a85cfa54",
       "retrieved_at": "2026-11-01",
       "ai_roundtrip": "未測定",
-      "attribution": "Tatoeba contributors（利用規約 https://tatoeba.org/en/terms_of_use ）。OPUS 経由: https://opus.nlpl.eu/Tatoeba/ （OPUS ファイルコード vi、取得元 sha256 3c4188d7d83870d9b684ed7d67c2c4381a2332e52021b05f3c11915f58e1f590）。tier=short。全量は scripts/fetch_corpus_lowres.py で再生成"
+      "attribution": "Tatoeba contributors（利用規約 https://tatoeba.org/en/terms_of_use ）。OPUS 経由: https://opus.nlpl.eu/Tatoeba/ （OPUS ファイルコード vi、取得元 sha256 3c4188d7d83870d9b684ed7d67c2c4381a2332e52021b05f3c11915f58e1f590）。tier=short。全量は scripts/fetch_multilingual_corpus.py lowres で再生成"
     },
     {
       "id": "flores200-vi-lowres",
@@ -424,7 +424,7 @@
       "sha256": "2752f28cf14c8d012d164511bb58b3d15d252a8722bf22d2aeab32dc40a5add3",
       "retrieved_at": "2026-11-01",
       "ai_roundtrip": "未測定",
-      "attribution": "Tatoeba contributors（利用規約 https://tatoeba.org/en/terms_of_use ）。OPUS 経由: https://opus.nlpl.eu/Tatoeba/ （OPUS ファイルコード th、取得元 sha256 874e4df516f2b14f6614b5aabff197778b0838f93ac5733d35b49565bdb2b174）。tier=short。全量は scripts/fetch_corpus_lowres.py で再生成"
+      "attribution": "Tatoeba contributors（利用規約 https://tatoeba.org/en/terms_of_use ）。OPUS 経由: https://opus.nlpl.eu/Tatoeba/ （OPUS ファイルコード th、取得元 sha256 874e4df516f2b14f6614b5aabff197778b0838f93ac5733d35b49565bdb2b174）。tier=short。全量は scripts/fetch_multilingual_corpus.py lowres で再生成"
     },
     {
       "id": "flores200-th-lowres",
@@ -458,7 +458,7 @@
       "sha256": "52a6d092dbe92e3c5531e699865733c94043dc6cf7c0935cd6effdbb9ee02119",
       "retrieved_at": "2026-11-01",
       "ai_roundtrip": "未測定",
-      "attribution": "Tatoeba contributors（利用規約 https://tatoeba.org/en/terms_of_use ）。OPUS 経由: https://opus.nlpl.eu/Tatoeba/ （OPUS ファイルコード id、取得元 sha256 3e4f08eb043e95648cbe56d595a0ead3a4f351eb1414262bb0ccd07b073aca83）。tier=short。全量は scripts/fetch_corpus_lowres.py で再生成"
+      "attribution": "Tatoeba contributors（利用規約 https://tatoeba.org/en/terms_of_use ）。OPUS 経由: https://opus.nlpl.eu/Tatoeba/ （OPUS ファイルコード id、取得元 sha256 3e4f08eb043e95648cbe56d595a0ead3a4f351eb1414262bb0ccd07b073aca83）。tier=short。全量は scripts/fetch_multilingual_corpus.py lowres で再生成"
     },
     {
       "id": "flores200-id-lowres",
@@ -492,7 +492,7 @@
       "sha256": "b0d73c3e49d8cf14501b54c56b5fc9572dcda30b996c4f95fe3dfde77b432b42",
       "retrieved_at": "2026-11-01",
       "ai_roundtrip": "未測定",
-      "attribution": "Tatoeba contributors（利用規約 https://tatoeba.org/en/terms_of_use ）。OPUS 経由: https://opus.nlpl.eu/Tatoeba/ （OPUS ファイルコード tr、取得元 sha256 61b2b4bb62f442f4af13111b1a897e6cd14bf20c713bf0692adfe5ea92ed96a2）。tier=short。全量は scripts/fetch_corpus_lowres.py で再生成"
+      "attribution": "Tatoeba contributors（利用規約 https://tatoeba.org/en/terms_of_use ）。OPUS 経由: https://opus.nlpl.eu/Tatoeba/ （OPUS ファイルコード tr、取得元 sha256 61b2b4bb62f442f4af13111b1a897e6cd14bf20c713bf0692adfe5ea92ed96a2）。tier=short。全量は scripts/fetch_multilingual_corpus.py lowres で再生成"
     },
     {
       "id": "flores200-tr-lowres",
@@ -526,7 +526,7 @@
       "sha256": "352b99f67866a3c61ac71f390dba4d50a4e19100cb03b9b5e68798114617e4eb",
       "retrieved_at": "2026-11-01",
       "ai_roundtrip": "未測定",
-      "attribution": "Tatoeba contributors（利用規約 https://tatoeba.org/en/terms_of_use ）。OPUS 経由: https://opus.nlpl.eu/Tatoeba/ （OPUS ファイルコード he、取得元 sha256 1934d66e4450358cad385ecb5a0583113120b14cd89e97348875dd7aa5713083）。tier=short。全量は scripts/fetch_corpus_lowres.py で再生成"
+      "attribution": "Tatoeba contributors（利用規約 https://tatoeba.org/en/terms_of_use ）。OPUS 経由: https://opus.nlpl.eu/Tatoeba/ （OPUS ファイルコード he、取得元 sha256 1934d66e4450358cad385ecb5a0583113120b14cd89e97348875dd7aa5713083）。tier=short。全量は scripts/fetch_multilingual_corpus.py lowres で再生成"
     },
     {
       "id": "flores200-he-lowres",
@@ -560,7 +560,7 @@
       "sha256": "fe07d0400ac9616150d7cfc9c6491dac017a2e89d193adc66e814f1a0f90462b",
       "retrieved_at": "2026-11-01",
       "ai_roundtrip": "未測定",
-      "attribution": "Tatoeba contributors（利用規約 https://tatoeba.org/en/terms_of_use ）。OPUS 経由: https://opus.nlpl.eu/Tatoeba/ （OPUS ファイルコード pes、取得元 sha256 f0159d67e05802efde95ffe3c4f1ec6c8b7fe6816dab2fc9a3a589d92561f052）。tier=short。全量は scripts/fetch_corpus_lowres.py で再生成"
+      "attribution": "Tatoeba contributors（利用規約 https://tatoeba.org/en/terms_of_use ）。OPUS 経由: https://opus.nlpl.eu/Tatoeba/ （OPUS ファイルコード pes、取得元 sha256 f0159d67e05802efde95ffe3c4f1ec6c8b7fe6816dab2fc9a3a589d92561f052）。tier=short。全量は scripts/fetch_multilingual_corpus.py lowres で再生成"
     },
     {
       "id": "flores200-fa-lowres",
@@ -594,7 +594,7 @@
       "sha256": "d0fd963c27cc94be230298f51a09ef494b588e58e189bf4c70751d339ed27aa1",
       "retrieved_at": "2026-11-01",
       "ai_roundtrip": "未測定",
-      "attribution": "Tatoeba contributors（利用規約 https://tatoeba.org/en/terms_of_use ）。OPUS 経由: https://opus.nlpl.eu/Tatoeba/ （OPUS ファイルコード swh、取得元 sha256 a922ba70a73015b68c5f2447f609040ea8b7492e05bc6e0337391b580ec87bda）。tier=short。全量は scripts/fetch_corpus_lowres.py で再生成"
+      "attribution": "Tatoeba contributors（利用規約 https://tatoeba.org/en/terms_of_use ）。OPUS 経由: https://opus.nlpl.eu/Tatoeba/ （OPUS ファイルコード swh、取得元 sha256 a922ba70a73015b68c5f2447f609040ea8b7492e05bc6e0337391b580ec87bda）。tier=short。全量は scripts/fetch_multilingual_corpus.py lowres で再生成"
     },
     {
       "id": "flores200-sw-lowres",
@@ -628,7 +628,7 @@
       "sha256": "f602969e7d433726853c8968acaefeafcd80b279d62ce5d7ed8ee35050e0e593",
       "retrieved_at": "2026-11-01",
       "ai_roundtrip": "未測定",
-      "attribution": "Tatoeba contributors（利用規約 https://tatoeba.org/en/terms_of_use ）。OPUS 経由: https://opus.nlpl.eu/Tatoeba/ （OPUS ファイルコード bn、取得元 sha256 816f6d8d4d8f55304135385f0a23bf3494ee6972e80e34f76712bd236be60c95）。tier=short。全量は scripts/fetch_corpus_lowres.py で再生成"
+      "attribution": "Tatoeba contributors（利用規約 https://tatoeba.org/en/terms_of_use ）。OPUS 経由: https://opus.nlpl.eu/Tatoeba/ （OPUS ファイルコード bn、取得元 sha256 816f6d8d4d8f55304135385f0a23bf3494ee6972e80e34f76712bd236be60c95）。tier=short。全量は scripts/fetch_multilingual_corpus.py lowres で再生成"
     },
     {
       "id": "flores200-bn-lowres",
@@ -662,7 +662,7 @@
       "sha256": "d1cfc894ea73b64ca32d82ec3b0bc2f500fbe8e1c259abd8984d15cff7adc980",
       "retrieved_at": "2026-11-01",
       "ai_roundtrip": "未測定",
-      "attribution": "Tatoeba contributors（利用規約 https://tatoeba.org/en/terms_of_use ）。OPUS 経由: https://opus.nlpl.eu/Tatoeba/ （OPUS ファイルコード ta、取得元 sha256 9bea4291a732f89c1cb0c4269da590d4c5764ec7dd36f20583042c953b94cb5d）。tier=short。全量は scripts/fetch_corpus_lowres.py で再生成"
+      "attribution": "Tatoeba contributors（利用規約 https://tatoeba.org/en/terms_of_use ）。OPUS 経由: https://opus.nlpl.eu/Tatoeba/ （OPUS ファイルコード ta、取得元 sha256 9bea4291a732f89c1cb0c4269da590d4c5764ec7dd36f20583042c953b94cb5d）。tier=short。全量は scripts/fetch_multilingual_corpus.py lowres で再生成"
     },
     {
       "id": "flores200-ta-lowres",

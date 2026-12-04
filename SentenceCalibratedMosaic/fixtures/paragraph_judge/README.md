@@ -84,4 +84,4 @@ prompt; this overwrites `_raw.json` with the replayed answers, so run it on a sc
 * Files in this directory that contain FLORES text, including compressed and restored versions
   (modified), are distributed under **CC BY-SA 4.0**. The code stays MIT.
 * Rebuild / verify: `uv run python scripts/build_paragraph_sources.py [--check]` (downloads into the
-  git-ignored `.cache/corpus/` and refuses a sha256 mismatch).
+  git-ignored `.cache/corpus/downloads/` and refuses a sha256 mismatch).

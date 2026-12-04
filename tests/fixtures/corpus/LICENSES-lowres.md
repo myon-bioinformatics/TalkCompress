@@ -1,6 +1,6 @@
 # コーパス出典とライセンス（ko/vi/th/id/tr/he/fa/sw/bn/ta、担当: GitHubヘルプ4bot）
 
-`scripts/fetch_corpus_lowres.py` が生成する `tatoeba/<lang>.jsonl`（tier=short）と `flores200/<lang>.jsonl`（tier=medium/long）の出典です。リポジトリには tier ごと先頭 20 件のサンプルだけを置きます。全量は同スクリプトで `.cache/corpus/lowres/` に再生成します。形式・manifest は `docs/corpus.md` に従います。
+`scripts/fetch_multilingual_corpus.py lowres` が生成する `tatoeba/<lang>.jsonl`（tier=short）と `flores200/<lang>.jsonl`（tier=medium/long）の出典です。リポジトリには tier ごと先頭 20 件のサンプルだけを置きます。全量は同スクリプトで `.cache/corpus/lowres/` に再生成します。形式・manifest は `docs/corpus.md` に従います。
 
 ## ライセンスと帰属表示
 

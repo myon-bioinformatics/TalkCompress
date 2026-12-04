@@ -56,7 +56,7 @@ def test_tatoeba_acquisition_and_attribution_survive_integration():
 
 
 def test_opus_regeneration_does_not_destroy_other_acquisitions(tmp_path):
-    import fetch_corpus_major as fm
+    from scripts import fetch_multilingual_corpus as fm
     p = tmp_path / "tatoeba" / "ja.jsonl"
     p.parent.mkdir()
     data = json.dumps(_rows("tatoeba/ja.jsonl")[0]) + "\n"
