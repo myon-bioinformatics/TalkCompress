@@ -8,6 +8,8 @@ from __future__ import annotations
 import io, json, sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
@@ -41,8 +43,9 @@ def test_pipeline_a_without_key_errors():
 def test_parse_pipeline():
     c = load("DensityFacadeRoute.density_facade_route")
     assert c.parse_pipeline("C,E") == ["C", "E"]
-    assert c.parse_pipeline("3,4") == ["C", "E"]
-    assert c.parse_pipeline("shorthand,morpho") == ["C", "E"]
+    for retired in ("3,4", "shorthand,morpho"):
+        with pytest.raises(SystemExit, match="unknown pipeline layer"):
+            c.parse_pipeline(retired)
 
 
 def test_pipeline_c_e_classic_three_animals():
