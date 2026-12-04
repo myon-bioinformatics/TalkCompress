@@ -738,6 +738,20 @@ def en_baselines(src: str) -> list[str]:
     return out
 
 
+def utf8_size(text: str) -> int:
+    return len(text.encode("utf-8"))
+
+
+def best_english(src: str, tok) -> str:
+    """Rank canonical English baselines by tokens, then UTF-8 bytes."""
+    return min(en_baselines(src), key=lambda form: (tok(form), utf8_size(form)))
+
+
+def beats_english(form: str, src: str, tok) -> bool:
+    en = best_english(src, tok)
+    return (tok(form), utf8_size(form)) < (tok(en), utf8_size(en))
+
+
 ROUNDTRIP_ENFORCED_LANGS = frozenset({"nl"})
 # Individually reversed (lang, form) winners, measured with the immutable blind judge.
 # Not language-wide enforcement. A reversed cell stays English: do not promote
@@ -953,7 +967,6 @@ def build(gate=None) -> tuple[dict, dict, str]:
     existing = _existing_sources(t)
     reg = form_registry(conj)
     tok = o200k_tokens
-    u8 = lambda s: len(s.encode("utf-8"))  # noqa: E731
     cells: list[dict] = []
     entries: list[dict] = []
     for sub in SUBJECTS:
@@ -1013,8 +1026,8 @@ def build(gate=None) -> tuple[dict, dict, str]:
                                and _rt_status(c["form"], c["lang"]) == "unverified"
                                and (gate is None or gate(c["form"], c["lang"]))]
                     cands = [c for c in cands if c not in gated or c in nl_hold]
-                en_best = min(en_baselines(src), key=lambda f: (tok(f), u8(f)))
-                st, su = tok(en_best), u8(en_best)
+                en_best = best_english(src, tok)
+                st, su = tok(en_best), utf8_size(en_best)
                 cell["en_best"] = en_best
                 # English-homograph guard (runtime twin): drop candidates with an
                 # EN-spelled token; keep the measured losers for the report.
@@ -1028,7 +1041,7 @@ def build(gate=None) -> tuple[dict, dict, str]:
                 if homo:
                     cell["homograph_dropped"] = homo
                 if person == "2" and cands:
-                    key = lambda c: (tok(c["form"]), u8(c["form"]), len(c["form"]), c["form"])  # noqa: E731
+                    key = lambda c: (tok(c["form"]), utf8_size(c["form"]), len(c["form"]), c["form"])  # noqa: E731
                     allb = min(cands, key=key)
                     cell["usted_style_best"] = {"form": allb["form"], "number": allb["number"], "tok": tok(allb["form"])}
                     # usted/ustedes are 3rd-person forms: after subject drop they collapse
@@ -1047,15 +1060,15 @@ def build(gate=None) -> tuple[dict, dict, str]:
                     if cands:
                         scored0 = sorted(
                             cands,
-                            key=lambda c: (tok(c["form"]), u8(c["form"]), len(c["form"]), c["form"]),
+                            key=lambda c: (tok(c["form"]), utf8_size(c["form"]), len(c["form"]), c["form"]),
                         )
                         pick0 = t.prefer_on_tie(
                             (scored0[0]["form"], scored0[0]["lang"]),
                             [(c["form"], c["lang"]) for c in scored0],
-                            lambda f: (tok(f), u8(f)),
+                            lambda f: (tok(f), utf8_size(f)),
                         )
                         if pick0 in {(c["form"], c["lang"]) for c in rev_de} and (
-                            tok(pick0[0]), u8(pick0[0])
+                            tok(pick0[0]), utf8_size(pick0[0])
                         ) < (st, su):
                             cands = []
                         else:
@@ -1065,14 +1078,14 @@ def build(gate=None) -> tuple[dict, dict, str]:
                     continue
                 scored = sorted(
                     cands,
-                    key=lambda c: (tok(c["form"]), u8(c["form"]), len(c["form"]), c["form"]),
+                    key=lambda c: (tok(c["form"]), utf8_size(c["form"]), len(c["form"]), c["form"]),
                 )
                 # exact (token, utf8) tie rules (runtime twin: sentence_calibrated_mosaic.prefer_on_tie):
                 # de over nl; es/fr/pt over it/cs/pl.
                 pick = t.prefer_on_tie(
                     (scored[0]["form"], scored[0]["lang"]),
                     [(c["form"], c["lang"]) for c in scored],
-                    lambda f: (tok(f), u8(f)),
+                    lambda f: (tok(f), utf8_size(f)),
                 )
                 if pick != (scored[0]["form"], scored[0]["lang"]):
                     w = next(c for c in scored if (c["form"], c["lang"]) == pick)
@@ -1086,13 +1099,13 @@ def build(gate=None) -> tuple[dict, dict, str]:
                     cell["roundtrip_reversed"] = [best["form"]]
                 cell.update(
                     best=best["form"], lang=best["lang"], shape=best["shape"], number=best["number"],
-                    tok=[st, tok(best["form"])], utf8=[su, u8(best["form"])],
+                    tok=[st, tok(best["form"])], utf8=[su, utf8_size(best["form"])],
                 )
-                shrink = [c for c in scored if (tok(c["form"]), u8(c["form"])) < (st, su)]
+                shrink = [c for c in scored if (tok(c["form"]), utf8_size(c["form"])) < (st, su)]
                 cell["_pending"] = {
                     "src": src, "label": label, "best": best, "scored": scored, "kind": kind,
                     "num_key": (person, num), "keepc": shrink, "st": st, "su": su,
-                    "homo_shrinks": any((tok(h["form"]), u8(h["form"])) < (st, su) for h in homo),
+                    "homo_shrinks": any((tok(h["form"]), utf8_size(h["form"])) < (st, su) for h in homo),
                     "cls": _parity_class(sub), "reversed_parity": reversed_parity,
                 }
     # class-level decision: adopt iff for EVERY member token strictly shrinks and
@@ -1114,10 +1127,10 @@ def build(gate=None) -> tuple[dict, dict, str]:
             vw = class_verb[(p0["num_key"], tense, verb)]
             head = p["src"].split(" ", 1)[0]
             hit = [k for k in p["scored"] if vw and k["form"] == f"{head} {vw}"]
-            if hit and (tok(hit[0]["form"]), u8(hit[0]["form"])) < (p["st"], p["su"]):
+            if hit and (tok(hit[0]["form"]), utf8_size(hit[0]["form"])) < (p["st"], p["su"]):
                 b = hit[0]
                 c.update(status="adopt", best=b["form"], lang=b["lang"], shape=b["shape"], number=b["number"],
-                         tok=[p["st"], tok(b["form"])], utf8=[p["su"], u8(b["form"])], parity_verb=vw)
+                         tok=[p["st"], tok(b["form"])], utf8=[p["su"], utf8_size(b["form"])], parity_verb=vw)
                 c["_entry"] = {
                     "id": f"mx-{verb}-{tense}-{p['label']}", "from": [p["src"]], "to": b["form"],
                     "lang": b["lang"], "tense": tense, "subject": p["label"],
@@ -1133,7 +1146,7 @@ def build(gate=None) -> tuple[dict, dict, str]:
             p = c["_pending"]
             if p["reversed_parity"]:
                 return False
-            return (tok(p["best"]["form"]), u8(p["best"]["form"])) < (p["st"], p["su"])
+            return (tok(p["best"]["form"]), utf8_size(p["best"]["form"])) < (p["st"], p["su"])
         oks = [ok(c) for c in members]
         adopt = all(oks)
         if p0["kind"] == "pron" and p0["num_key"][0] in ("3s", "3p"):

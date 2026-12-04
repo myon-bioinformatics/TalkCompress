@@ -290,9 +290,6 @@ def build() -> dict:
 
 
 def report() -> dict:
-    sys.path.insert(0, str(ROOT / "scripts"))
-    import tokenizer_compat as tc
-
     mod = _est_mod()
     est_sp = lambda s: mod.estimate_tokens(" " + s)  # noqa: E731
     o = tm.o200k_tokens
@@ -309,7 +306,7 @@ def report() -> dict:
             if c.get("parity_verb") is not None and c["status"] == "reject":
                 continue
             n += 1
-            if tc._beats(c["best"], c["src"], o) != tc._beats(c["best"], c["src"], est_sp):
+            if tm.beats_english(c["best"], c["src"], o) != tm.beats_english(c["best"], c["src"], est_sp):
                 f += 1
                 ex.append(c["src"] + " -> " + c["best"])
         return n, f, ex[:8]
