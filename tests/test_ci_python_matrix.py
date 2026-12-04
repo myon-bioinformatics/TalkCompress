@@ -85,3 +85,24 @@ def test_onto_history_ci_pins_and_artifact_match_test_contract():
     assert "name: onto-snapshot-history" in job
     assert "path: build/measurements/onto-snapshot-history.json" in job
     assert "workflow_dispatch:" not in text
+
+def test_ci_uses_checked_cli_args_for_compilation_and_observed_svg_status(monkeypatch, tmp_path):
+    from runpy import run_path
+    from types import SimpleNamespace
+
+    checks = run_path(str(WORKFLOW.parents[2] / "scripts/ci_checks.py"))
+    calls = []
+    def observe(command, **kwargs):
+        calls.append((command.argv, kwargs))
+        return SimpleNamespace(returncode=1)
+
+    globals_ = checks["cmd_compile_entries"].__globals__
+    monkeypatch.setitem(globals_, "run_command", observe)
+    monkeypatch.setitem(globals_, "ROOT", tmp_path)
+    assert checks["cmd_compile_entries"]() == 0
+    assert calls[0][0][:3] == (sys.executable, "-m", "py_compile")
+    assert calls[0][1]["check"] is True
+    assert calls[0][1]["capture"] is False
+    assert checks["cmd_svg_l3_measure"](model="fixture") == 0
+    assert calls[-1][1]["check"] is False
+    assert (tmp_path / "out/svg_l3_exit_status.txt").read_text() == "svg_l3_exit_status=1\n"

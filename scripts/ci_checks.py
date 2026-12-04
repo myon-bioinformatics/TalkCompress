@@ -11,8 +11,11 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+from runpy import run_path
 
 ROOT = Path(__file__).resolve().parents[1]
+_cli_args = run_path(str(ROOT / "vendor/cli_args.py"))
+Command, run_command = _cli_args["Command"], _cli_args["run_command"]
 
 COMPILE_ENTRIES = (
     "talkcompress.py",
@@ -28,19 +31,6 @@ ROUTE_SOURCE = (
     "https://raw.githubusercontent.com/myon-bioinformatics/CaChereCyCle/"
     "df746c7339e70b1ab2bdd0e9f8c62e6afab1278f/store.jsonl"
 )
-
-
-def _run(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None = None,
-         check: bool = True, capture: bool = False) -> subprocess.CompletedProcess[str]:
-    merged = {**os.environ, **(env or {})}
-    return subprocess.run(
-        cmd,
-        cwd=str(cwd) if cwd else None,
-        env=merged,
-        text=True,
-        capture_output=capture,
-        check=check,
-    )
 
 
 def check_runtime_python(uv_python: str) -> None:
@@ -72,7 +62,7 @@ def select_pytest_targets(run_all: str, selected_suites: str) -> list[str]:
 
 
 def cmd_compile_entries() -> int:
-    _run([sys.executable, "-m", "py_compile", *COMPILE_ENTRIES], cwd=ROOT)
+    run_command(Command([sys.executable, "-m", "py_compile", *COMPILE_ENTRIES]), check=True, capture=False, cwd=ROOT)
     return 0
 
 
@@ -83,68 +73,68 @@ def cmd_check_python(*, uv_python: str) -> int:
 
 def cmd_run_tests(*, run_all: str, selected_suites: str, junitxml: Path, uv_python: str) -> int:
     junitxml.parent.mkdir(parents=True, exist_ok=True)
-    _run([
+    run_command(Command([
         "uv", "run", "--locked", "python", str(Path(__file__).relative_to(ROOT)),
         "check-python", "--uv-python", uv_python,
-    ], cwd=ROOT)
+    ]), check=True, capture=False, cwd=ROOT)
     targets = select_pytest_targets(run_all, selected_suites)
-    _run(["uv", "run", "--locked", "python", "-m", "pytest", "-q", *targets, f"--junitxml={junitxml}"], cwd=ROOT)
+    run_command(Command(["uv", "run", "--locked", "python", "-m", "pytest", "-q", *targets, f"--junitxml={junitxml}"]), check=True, capture=False, cwd=ROOT)
     return 0
 
 
 def cmd_browser_install() -> int:
-    _run([
+    run_command(Command([
         "uv", "run", "--locked", "--only-group", "browser", "--python", "3.15",
         "python", "-m", "playwright", "install", "--with-deps", "--only-shell", "chromium",
-    ], cwd=ROOT)
+    ]), check=True, capture=False, cwd=ROOT)
     return 0
 
 
 def cmd_browser_tests(*, junitxml: Path) -> int:
     junitxml.parent.mkdir(parents=True, exist_ok=True)
-    _run([
+    run_command(Command([
         "uv", "run", "--locked", "--only-group", "browser", "--python", "3.15",
         "python", "-m", "pytest", "-q", "tests/test_svg_render.py", "tests/test_svg_figure.py",
         f"--junitxml={junitxml}",
-    ], cwd=ROOT)
+    ]), check=True, capture=False, cwd=ROOT)
     return 0
 
 
 def cmd_air_restore(*, model: str, llama: str, shard: str, shards: str, per_lang: str) -> int:
     bin_args = ["--llama-bin", "llama-bin/llama-server"] if llama == "build" else []
-    _run([sys.executable, "scripts/ai_readability.py", "fetch", model], cwd=ROOT)
+    run_command(Command([sys.executable, "scripts/ai_readability.py", "fetch", model]), check=True, capture=False, cwd=ROOT)
     out_dir = ROOT / "out"
     out_dir.mkdir(parents=True, exist_ok=True)
     shutil.copy2(ROOT / "models" / model / "provenance.json", out_dir / f"weights-{model}.json")
-    _run([
+    run_command(Command([
         sys.executable, "scripts/ai_readability.py", "serve",
         "--model", model, *bin_args, "--log", f"out/llama-server-{model}-{shard}.log",
-    ], cwd=ROOT)
-    _run([
+    ]), check=True, capture=False, cwd=ROOT)
+    run_command(Command([
         sys.executable, "scripts/ai_readability.py", "restore",
         "--model", model, *bin_args, "--shard", shard, "--shards", shards,
         "--per-lang", per_lang, "--out", f"out/shard-{model}-{shard}.json",
-    ], cwd=ROOT)
+    ]), check=True, capture=False, cwd=ROOT)
     if shard == "0":
         try:
-            subprocess.run([
+            run_command(Command([
                 sys.executable, "scripts/ai_readability.py", "route",
                 "--model", model, *bin_args, "--out", f"out/route-{model}.json",
                 "--source", ROUTE_SOURCE,
-            ], cwd=str(ROOT), timeout=900, check=True)
+            ]), cwd=ROOT, timeout=900, check=True, capture=False)
         except (subprocess.SubprocessError, OSError):
             print("::warning::route comparison did not finish")
     return 0
 
 
 def cmd_air_stop(*, model: str, shard: str) -> int:
-    _run([sys.executable, "scripts/ai_readability.py", "stop", "--log", f"out/llama-server-{model}-{shard}.log"],
+    run_command(Command([sys.executable, "scripts/ai_readability.py", "stop", "--log", f"out/llama-server-{model}-{shard}.log"]), capture=False,
          cwd=ROOT, check=False)
     return 0
 
 
 def cmd_air_verify_judge(*, judge: str) -> int:
-    _run([sys.executable, "scripts/ai_readability.py", "fetch", judge], cwd=ROOT)
+    run_command(Command([sys.executable, "scripts/ai_readability.py", "fetch", judge]), check=True, capture=False, cwd=ROOT)
     out_dir = ROOT / "out"
     out_dir.mkdir(parents=True, exist_ok=True)
     shutil.copy2(ROOT / "models" / judge / "provenance.json", out_dir / f"weights-{judge}.json")
@@ -152,34 +142,34 @@ def cmd_air_verify_judge(*, judge: str) -> int:
 
 
 def cmd_air_judge_nli(*, judge: str, restorer: str, shard: str, shards: str) -> int:
-    _run(["uv", "sync", "--locked", "--only-group", "judge"], cwd=ROOT)
-    _run([
+    run_command(Command(["uv", "sync", "--locked", "--only-group", "judge"]), check=True, capture=False, cwd=ROOT)
+    run_command(Command([
         "uv", "run", "--no-sync", "python", "scripts/ai_readability.py", "judge", "merged/readability.json",
         "--model", judge, "--shard", shard, "--shards", shards,
         "--out", f"out/judge-{restorer}-{judge}-{shard}.json",
-    ], cwd=ROOT)
+    ]), check=True, capture=False, cwd=ROOT)
     return 0
 
 
 def cmd_air_judge_llm(*, judge: str, restorer: str, llama: str, shard: str, shards: str) -> int:
     bin_args = ["--llama-bin", "llama-bin/llama-server"] if llama == "build" else []
-    _run([
+    run_command(Command([
         sys.executable, "scripts/ai_readability.py", "serve",
         "--model", judge, *bin_args, "--log", f"out/llama-server-{judge}-{shard}.log",
-    ], cwd=ROOT)
-    _run([
+    ]), check=True, capture=False, cwd=ROOT)
+    run_command(Command([
         sys.executable, "scripts/ai_readability.py", "judge", "merged/readability.json",
         "--model", judge, *bin_args, "--shard", shard, "--shards", shards,
         "--out", f"out/judge-{restorer}-{judge}-{shard}.json",
-    ], cwd=ROOT)
+    ]), check=True, capture=False, cwd=ROOT)
     return 0
 
 
 def cmd_air_report(*, model: str) -> int:
-    _run([
+    run_command(Command([
         sys.executable, "scripts/ai_readability.py", "report", "merged/readability.json",
         f"judges/judge-{model}-*.json", "--out", "report/report.json", "--markdown", "report/summary.md",
-    ], cwd=ROOT)
+    ]), check=True, capture=False, cwd=ROOT)
     summary_file = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary_file:
         with open(summary_file, "a", encoding="utf-8") as handle:
@@ -191,7 +181,7 @@ def cmd_svg_l3_start(*, model: str, llama_image: str, llama_context: str) -> int
     models = json.loads((ROOT / "shared" / "l3_models.json").read_text(encoding="utf-8"))
     template = models[model].get("template") or ""
     extra = ["--chat-template-file", f"/lab/{template}"] if template else []
-    _run([
+    run_command(Command([
         "docker", "run", "--detach", "--name", "svg-l3-model", "--cpus=2", "--memory=6g",
         "-p", "127.0.0.1:8080:8080",
         "-v", f"{ROOT / 'models'}:/models:ro",
@@ -199,7 +189,7 @@ def cmd_svg_l3_start(*, model: str, llama_image: str, llama_context: str) -> int
         llama_image, "-m", "/models/model.gguf", "--host", "0.0.0.0", "--port", "8080",
         "-c", llama_context, "-t", "2", "-tb", "2", "-ngl", "0", "--parallel", "1",
         "--jinja", "--reasoning-format", "none", "--reasoning", "off", *extra,
-    ])
+    ]), check=True, capture=False)
     for _ in range(90):
         try:
             with urllib.request.urlopen("http://127.0.0.1:8080/health", timeout=2) as resp:
@@ -208,17 +198,17 @@ def cmd_svg_l3_start(*, model: str, llama_image: str, llama_context: str) -> int
         except (urllib.error.URLError, OSError):
             pass
         time.sleep(2)
-    _run(["docker", "logs", "svg-l3-model"], check=False)
+    run_command(Command(["docker", "logs", "svg-l3-model"]), capture=False, check=False)
     return 1
 
 
 def cmd_svg_l3_measure(*, model: str) -> int:
     figures = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "examples" / "figures").glob("*.svg"))
-    result = _run([
+    result = run_command(Command([
         sys.executable, "shared/svg_l3.py", *figures,
         "--cmd", "python shared/llama_cmd.py", "--model", model,
         "--source-control", "-o", "out/l3-report.json",
-    ], cwd=ROOT, check=False)
+    ]), capture=False, cwd=ROOT, check=False)
     # shared/svg_l3.py exits 1 when any figure fails the DSL; that is a result, not a job failure.
     line = f"svg_l3_exit_status={result.returncode}\n"
     sys.stdout.write(line)
@@ -229,10 +219,10 @@ def cmd_svg_l3_measure(*, model: str) -> int:
 
 
 def cmd_svg_l3_summarize() -> int:
-    result = _run([
+    result = run_command(Command([
         sys.executable, "scripts/svg_l3_bench.py", "summarize",
         "out/l3-report.json", "out/requests.jsonl", "--out-dir", "out",
-    ], cwd=ROOT, check=False)
+    ]), capture=False, cwd=ROOT, check=False)
     summary_file = os.environ.get("GITHUB_STEP_SUMMARY")
     summary_md = ROOT / "out" / "summary.md"
     if summary_file and summary_md.is_file():
@@ -258,13 +248,13 @@ def cmd_svg_l3_collect(*, llama_image: str, llama_max_tokens: str, llama_context
         (["docker", "logs", "svg-l3-model"], out_dir / "llama-server.log"),
         (["docker", "inspect", "svg-l3-model"], out_dir / "container.json"),
     ):
-        res = _run(cmd, check=False, capture=True)
+        res = run_command(Command(cmd), check=False, capture=True)
         target.write_text((res.stdout or "") + (res.stderr or ""), encoding="utf-8")
     return 0
 
 
 def cmd_svg_l3_stop() -> int:
-    _run(["docker", "rm", "-f", "svg-l3-model"], check=False)
+    run_command(Command(["docker", "rm", "-f", "svg-l3-model"]), capture=False, check=False)
     return 0
 
 
