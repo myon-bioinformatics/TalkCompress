@@ -15,7 +15,7 @@ TalkCompress は A–E（+ 共有推定器 TokenCostHeuristic）の**親**です
 
 各ユニットは 3 語の表示名で呼ぶ。散文で単独の「Zip」は使わない。D の層指定には `A` / `B` / `C` / `E`（および数字の `1`〜`4`）、または `rule_peer_codec`・`sentence_calibrated_mosaic`・`shorthand_session_edge`・`morpho_grammar_minimal` などの正規名を使う。旧名（`zipilogue` / `tessera` / `tessera_talk` / `shorthand_edge` / `density_zip` / `densityzip` / `morpho_zip`）の互換入力は廃止し、誤指定はエラーにする。
 
-RulePeerCodec の封筒は改名に合わせて破壊的に変更した（マジック `RPC1`、KDF ソルト `TalkCompress/RulePeerCodec/v1`）。旧 ZIP1 形式は読み取り互換を維持するが、新規出力は RPC1 のみ。旧環境は新形式を読めず、鍵のフィンガープリントも異なる。鍵・正規化モードの自動再試行や暗号文の自動移行は行わない。鍵の入力は `--key` / `--key-file` のみで、環境変数の鍵入力は廃止した。リポジトリ名 TalkCompress とパッケージ名 `talk-compress` も変更しない。
+RulePeerCodec の封筒は改名に合わせて破壊的に変更した（マジック `RPC1`、KDF ソルト `TalkCompress/RulePeerCodec/v1`）。読み書きは RPC1 のみ。廃止した ZIP1 は `bad magic` で拒否する。旧暗号文を必要とする場合は、旧コミットを明示的に利用する必要がある。鍵・正規化モードの自動再試行や暗号文の自動移行は行わない。鍵の入力は `--key` / `--key-file` のみで、環境変数の鍵入力は廃止した。リポジトリ名 TalkCompress とパッケージ名 `talk-compress` も変更しない。
 
 ## 真親への登録はしない
 

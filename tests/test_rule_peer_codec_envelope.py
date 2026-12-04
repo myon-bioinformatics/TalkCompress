@@ -1,11 +1,10 @@
-"""RulePeerCodec (A) 封筒: 鍵の正規化、RPC1 固定ベクタ、ZIP1 読み取り互換。
+"""RulePeerCodec (A) 封筒: 鍵の正規化、RPC1 固定ベクタ、廃止形式の拒否。
 
 - key_normalization: Synthetic public fixtures only: no real user keys, network or model work.
 - rule_peer_codec_key_compat: Fixed RPC1 envelopes (regenerated from the pre-NFC vectors' keys, nonce and payload).
-- zip1_read_compat: Immutable public ZIP1 vectors; RPC1 remains the only write format.
+- Retired ZIP1 vectors: rejected before key derivation; RPC1 is the only format.
 """
 
-from RulePeerCodec import rule_peer_codec as codec
 from RulePeerCodec import rule_peer_codec as z
 from pathlib import Path
 import base64
@@ -316,72 +315,49 @@ def test_binary_key_file_unchanged(monkeypatch, tmp_path):
     assert z.derive_key(key) != z.derive_key(key.rstrip(b'\r\n'))
 
 
-# ──── zip1_read_compat ────────────────────────────────────────────
+# ──── RPC1-only format gate ───────────────────────────────────
 
-"""Immutable public ZIP1 vectors; RPC1 remains the only write format."""
-
-
-FIXTURE_zip1_read_compat = json.loads((ROOT / 'tests/fixtures/zip1_legacy_keys.json').read_text())
+RETIRED_ZIP1 = json.loads((ROOT / "tests/fixtures/zip1_legacy_keys.json").read_text())
 
 
-def frame(envelope):
-    raw = envelope.encode() if isinstance(envelope, str) else envelope
-    return bytearray(base64.urlsafe_b64decode(raw + b'=' * (-len(raw) % 4)))
+@pytest.mark.parametrize("row", RETIRED_ZIP1["rows"], ids=lambda row: row["label"])
+def test_retired_zip1_is_rejected_before_derivation(monkeypatch, row):
+    def unexpected(*args, **kwargs):
+        pytest.fail("retired format reached key derivation")
+
+    monkeypatch.setattr(z, "derive_key", unexpected)
+    with pytest.raises(ValueError, match="bad magic"):
+        z.decode(row["envelope"], key=row["key"])
+    with pytest.raises(ValueError, match="bad magic"):
+        z.decode_frames(row["envelope"], key=row["key"])
 
 
-@pytest.mark.parametrize('row', FIXTURE_zip1_read_compat['rows'], ids=lambda row: row['label'])
-def test_frozen_zip1_read_and_rpc1_write(row):
-    assert frame(row['envelope'])[:4] == b'ZIP1'
-    payload = FIXTURE_zip1_read_compat['payload'].encode()
-    assert codec.decode(row['envelope'], key=row['key']) == payload
-    new = codec.encode(payload, key=row['key'])
-    assert frame(new)[:4] == b'RPC1'
-    assert codec.decode(new, key=row['key']) == payload
-    assert codec.decode_frames(row['envelope'].encode() + b'\n' + new, key=row['key']) == [payload, payload]
-    assert codec.key_fingerprint(row['key']) != row['fingerprint']
-
-
-@pytest.mark.parametrize('row', FIXTURE_zip1_read_compat['rows'], ids=lambda row: row['label'])
-def test_zip1_fail_closed(row):
-    for kwargs in ({'key': 'wrong'}, {'key': row['key'], 'aad': 'wrong'}):
-        with pytest.raises(ValueError, match='MAC verification failed'):
-            codec.decode(row['envelope'], **kwargs)
+def test_rpc1_header_and_tampering():
+    envelope = z.encode(b"payload", key="fixture", nonce=bytes(range(16)))
+    frame = bytearray(base64.urlsafe_b64decode(envelope + b"=" * (-len(envelope) % 4)))
+    assert frame[:4] == b"RPC1"
+    assert z.decode(envelope, key="fixture") == b"payload"
     for offset in (6, 26, -1):
-        raw = frame(row['envelope']); raw[offset] ^= 1
-        with pytest.raises(ValueError, match='MAC verification failed'):
-            codec.decode(base64.urlsafe_b64encode(raw), key=row['key'])
-    for envelope, magic in ((row['envelope'], b'RPC1'), (codec.encode(b'x', key=row['key']), b'ZIP1')):
-        raw = frame(envelope); raw[:4] = magic
-        with pytest.raises(ValueError, match='MAC verification failed'):
-            codec.decode(base64.urlsafe_b64encode(raw), key=row['key'])
-    raw = frame(row['envelope']); raw[4] = 2
-    with pytest.raises(ValueError, match='unsupported version'):
-        codec.decode(base64.urlsafe_b64encode(raw), key=row['key'])
-    with pytest.raises(ValueError, match='MAC verification failed'):
-        codec.decode(FIXTURE_zip1_read_compat['rows'][2]['envelope'], key=FIXTURE_zip1_read_compat['rows'][2]['key'], key_normalization='NFC')
+        damaged = frame.copy()
+        damaged[offset] ^= 1
+        with pytest.raises(ValueError, match="MAC verification failed"):
+            z.decode(base64.urlsafe_b64encode(damaged), key="fixture")
+    wrong_magic = frame.copy()
+    wrong_magic[:4] = b"ZIP1"
+    with pytest.raises(ValueError, match="bad magic"):
+        z.decode(base64.urlsafe_b64encode(wrong_magic), key="fixture")
+    wrong_version = frame.copy()
+    wrong_version[4] = 2
+    with pytest.raises(ValueError, match="unsupported version"):
+        z.decode(base64.urlsafe_b64encode(wrong_version), key="fixture")
 
 
-def test_cli_zip1_decode():
-    row = FIXTURE_zip1_read_compat['rows'][0]
-    result = subprocess.run([sys.executable, str(ROOT / 'RulePeerCodec/rule_peer_codec.py'), 'decode', '--key', row['key'], '--text', row['envelope']], capture_output=True)
-    assert result.returncode == 0, result.stderr
-    assert result.stdout == FIXTURE_zip1_read_compat['payload'].encode()
-
-
-# Original main vectors, with authenticated non-empty AAD.
-LEGACY_NFD_zip1_read_compat = b'WklQMQEQAAECAwQFBgcICQoLDA0ODwAAACLtZRyAg3ee6-X7XRaCKbU2a_jLB25O64Gh3id1QiYo0yANsOn1Av5OxxC_R_DCeDP1dlZyWSeecujhTo035ptctJw'
-
-
-IMPLICIT_107_NFC_zip1_read_compat = b'WklQMQEQAAECAwQFBgcICQoLDA0ODwAAACIaLgMcMMRHQhli4wSJ25_eKT7XQWwAVXu4yfbE8HiZgX0P1ZQ83wwPMtGmlwaCm6DEa4pXc_uyohJanZ7EqED8U1c'
-
-
-def test_zip1_aad_and_explicit_normalization():
-    key = 'SYNTHETIC cafe\u0301 fixture; not a secret'
-    payload = b'PUBLIC SYNTHETIC LEGACY V1 PAYLOAD'
-    assert codec.decode(LEGACY_NFD_zip1_read_compat, key=key, aad='fixture-channel') == payload
-    assert codec.decode(IMPLICIT_107_NFC_zip1_read_compat, key=key, aad='fixture-channel', key_normalization='NFC') == payload
-    for envelope, mode in ((LEGACY_NFD_zip1_read_compat, 'NFC'), (IMPLICIT_107_NFC_zip1_read_compat, 'none')):
-        with pytest.raises(ValueError, match='MAC verification failed'):
-            codec.decode(envelope, key=key, aad='fixture-channel', key_normalization=mode)
-    with pytest.raises(ValueError, match='MAC verification failed'):
-        codec.decode(LEGACY_NFD_zip1_read_compat, key=key, aad='wrong')
+def test_cli_rejects_retired_envelope():
+    row = RETIRED_ZIP1["rows"][0]
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "decode", "--key", row["key"], "--text", row["envelope"]],
+        capture_output=True,
+    )
+    assert result.returncode != 0
+    assert result.stdout == b""
+    assert b"bad magic" in result.stderr

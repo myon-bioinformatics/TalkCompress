@@ -41,8 +41,6 @@ _SCRYPT_N: Final[int] = 2**14
 _SCRYPT_R: Final[int] = 8
 _SCRYPT_P: Final[int] = 1
 _SCRYPT_SALT: Final[bytes] = b"TalkCompress/RulePeerCodec/v1"
-_LEGACY_MAGIC: Final[bytes] = b"ZIP1"
-_LEGACY_SCRYPT_SALT: Final[bytes] = b"TalkCompress/Zipilogue/v1"
 
 
 def _key_bytes(passphrase: bytes | str, *, key_normalization: str = "none") -> bytes:
@@ -67,14 +65,10 @@ def derive_key(passphrase: bytes | str, *, key_normalization: str = "none") -> b
     The mode is not stored in the v1 envelope. Peers must agree on it; decoding
     never retries another mode or migrates/re-encrypts ciphertext.
     """
-    return _derive_key(passphrase, salt=_SCRYPT_SALT, key_normalization=key_normalization)
-
-
-def _derive_key(passphrase, *, salt, key_normalization):
     raw = _key_bytes(passphrase, key_normalization=key_normalization)
     return hashlib.scrypt(
         raw,
-        salt=salt,
+        salt=_SCRYPT_SALT,
         n=_SCRYPT_N,
         r=_SCRYPT_R,
         p=_SCRYPT_P,
@@ -117,13 +111,13 @@ def _normalize_aad(aad: bytes | str | None) -> bytes:
     return aad
 
 
-def _mac(key: bytes, nonce: bytes, ciphertext: bytes, aad: bytes = b"", *, magic: bytes = MAGIC) -> bytes:
-    # Empty AAD keeps the legacy MAC (backward compatible).
+def _mac(key: bytes, nonce: bytes, ciphertext: bytes, aad: bytes = b"") -> bytes:
+    # Empty AAD omits the optional context field in the RPC1 MAC.
     # Non-empty AAD folds aad_len (4 BE) + aad so channel labels separate MAC space.
     if aad:
-        material = magic + bytes([VERSION]) + nonce + struct.pack(">I", len(aad)) + aad + ciphertext
+        material = MAGIC + bytes([VERSION]) + nonce + struct.pack(">I", len(aad)) + aad + ciphertext
     else:
-        material = magic + bytes([VERSION]) + nonce + ciphertext
+        material = MAGIC + bytes([VERSION]) + nonce + ciphertext
     return hmac.new(key, material, hashlib.sha256).digest()
 
 
@@ -176,8 +170,7 @@ def decode(
     min_len = 4 + 1 + 1 + NONCE_LEN + 4 + MAC_LEN
     if len(frame) < min_len:
         raise ValueError("envelope too short")
-    magic = frame[:4]
-    if magic not in (MAGIC, _LEGACY_MAGIC):
+    if frame[:4] != MAGIC:
         raise ValueError("bad magic")
     ver = frame[4]
     if ver != VERSION:
@@ -195,10 +188,8 @@ def decode(
     ct = frame[off : off + ct_len]
     off += ct_len
     tag = frame[off : off + MAC_LEN]
-    # Select one domain from the header; authenticate that same header. No fallback.
-    salt = _SCRYPT_SALT if magic == MAGIC else _LEGACY_SCRYPT_SALT
-    k = _derive_key(key, salt=salt, key_normalization=key_normalization)
-    expect = _mac(k, nonce, ct, aad_b, magic=magic)
+    k = derive_key(key, key_normalization=key_normalization)
+    expect = _mac(k, nonce, ct, aad_b)
     if not hmac.compare_digest(tag, expect):
         raise ValueError("MAC verification failed")
     ks = _keystream(k, nonce, len(ct))
