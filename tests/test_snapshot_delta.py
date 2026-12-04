@@ -54,6 +54,18 @@ def test_invalid_updates_fail_closed(mutation):
         apply_update(base, json.dumps(packet, ensure_ascii=False))
 
 
+def test_shared_packet_json_contract():
+    from RulePeerCodec.snapshot_delta import packet_json, unique_packet_keys
+
+    value = {"日本語": "🧬\r\n", "entries": [1, True, None]}
+    assert packet_json(value) == json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    assert json.loads(packet_json(value), object_pairs_hook=unique_packet_keys) == value
+    with pytest.raises(ValueError, match="duplicate packet key"):
+        json.loads('{"nested":{"x":1,"x":2}}', object_pairs_hook=unique_packet_keys)
+    with pytest.raises(ValueError):
+        packet_json({"value": float("nan")})
+
+
 def test_expansion_limit_duplicate_key_and_counter():
     with pytest.raises(ValueError, match="byte limit"):
         make_update(None, "a" * (MAX_SNAPSHOT_BYTES + 1))

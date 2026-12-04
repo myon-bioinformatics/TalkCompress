@@ -18,7 +18,8 @@ MAX_LINES = 4096
 MAX_PACKET_BYTES = 6 * MAX_SNAPSHOT_BYTES + 65536
 
 
-def _wire(value):
+def packet_json(value):
+    """Canonical compact JSON envelope text for exact transport codecs."""
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
 
 
@@ -69,7 +70,7 @@ def _line_edits(base, target):
 def update_candidates(base, target):
     """Full, one-splice, and (bounded) line-diff packets, in stable order."""
     target_sha = _digest(target)
-    yield "full", _wire({"v": 1, "kind": "full", "sha256": target_sha, "text": target})
+    yield "full", packet_json({"v": 1, "kind": "full", "sha256": target_sha, "text": target})
     if base is None:
         return
     base_sha = _digest(base)
@@ -78,7 +79,7 @@ def update_candidates(base, target):
                         ("lines", _line_edits(base, target))):
         if edits is None:
             continue
-        wire = _wire({"v": 1, "kind": "delta", "base_sha256": base_sha,
+        wire = packet_json({"v": 1, "kind": "delta", "base_sha256": base_sha,
                       "sha256": target_sha, "edits": edits})
         if wire not in seen:
             seen.add(wire)
@@ -101,7 +102,8 @@ def make_update(base, target, *, count=lambda text: len(text.encode("utf-8"))):
     return wire
 
 
-def _unique(pairs):
+def unique_packet_keys(pairs):
+    """Reject duplicate envelope fields; original payload JSON is opaque text."""
     value = {}
     for key, item in pairs:
         if key in value:
@@ -115,7 +117,7 @@ def apply_update(base, wire):
     if type(wire) is not str or len(wire.encode("utf-8")) > MAX_PACKET_BYTES:
         raise ValueError("snapshot packet exceeds wire limit or is not text")
     try:
-        packet = json.loads(wire, object_pairs_hook=_unique)
+        packet = json.loads(wire, object_pairs_hook=unique_packet_keys)
     except RecursionError as exc:
         raise ValueError("snapshot packet nesting exceeds limit") from exc
     if type(packet) is not dict or type(packet.get("v")) is not int or packet["v"] != 1:

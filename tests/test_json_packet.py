@@ -70,6 +70,8 @@ def test_corrupt_packet_fails_closed(key, value):
 def test_duplicate_envelope_keys_and_expansion_limit():
     with pytest.raises(ValueError, match="duplicate"):
         talkcompress.unpack_json(b'{"schema":1,"schema":2}')
+    with pytest.raises(ValueError, match="duplicate packet key"):
+        talkcompress.unpack_json(b'{"nested":{"x":1,"x":2}}')
     document = {"schema": "talkcompress-json-packet/1", "sha256": "0" * 64,
                 "source_bytes": MAX_JSON_BYTES,
                 "entries": ['"' + "x" * 1000 + '"'],

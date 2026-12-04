@@ -13,31 +13,17 @@ from pathlib import Path
 import zlib
 
 from .json_lexicon import candidates, decode_lexemes, encode_lexemes
-from .snapshot_delta import MAX_SNAPSHOT_BYTES
+from .snapshot_delta import MAX_SNAPSHOT_BYTES, packet_json, unique_packet_keys
 
 SCHEMA = "talkcompress-json-packet/1"
 MAX_JSON_BYTES = MAX_SNAPSHOT_BYTES
-
-
-def _wire(document):
-    return json.dumps(document, ensure_ascii=False, separators=(",", ":"),
-                      allow_nan=False).encode("utf-8")
-
-
-def _unique(pairs):
-    value = {}
-    for key, item in pairs:
-        if key in value:
-            raise ValueError("duplicate packet key")
-        value[key] = item
-    return value
 
 
 def unpack_json(packet):
     """Restore original bytes; no base, external dictionary or tokenizer needed."""
     if type(packet) is not bytes or len(packet) > MAX_JSON_BYTES:
         raise ValueError("JSON packet exceeds limit or is not bytes")
-    document = json.loads(packet.decode("utf-8"), object_pairs_hook=_unique)
+    document = json.loads(packet.decode("utf-8"), object_pairs_hook=unique_packet_keys)
     if (type(document) is not dict
             or set(document) != {"schema", "sha256", "source_bytes", "entries", "payload"}
             or document["schema"] != SCHEMA
@@ -79,9 +65,9 @@ def pack_json(raw, *, require_zlib_saving=False, fine_grained=False):
                   source_zlib_bytes=raw_zlib)
     best = None
     for method, entries in candidates(raw, max_bytes=MAX_JSON_BYTES, fine_grained=fine_grained):
-        packet = _wire({"schema": SCHEMA, "sha256": digest, "source_bytes": len(raw),
-                        "entries": entries,
-                        "payload": encode_lexemes(raw, entries, max_bytes=MAX_JSON_BYTES)})
+        packet = packet_json({"schema": SCHEMA, "sha256": digest, "source_bytes": len(raw),
+                              "entries": entries,
+                              "payload": encode_lexemes(raw, entries, max_bytes=MAX_JSON_BYTES)}).encode("utf-8")
         packed_zlib = len(zlib.compress(packet))
         eligible = (len(packet) < len(raw)
                     and (not require_zlib_saving or packed_zlib < raw_zlib))
