@@ -347,7 +347,6 @@ CONJ_ALIAS_TO_CANONICAL: dict[str, str] = {
     "もしくは": "/",
     "cuz": "cuz",  # readable informal clip (see MorphoGrammarMinimal/fixtures/informal_candidates.json)
     "because": "cuz",
-    "bc": "cuz",  # legacy emit; input alias only
     "∴": "therefore",
     "∵": "cuz",
     "+": "+",
@@ -356,7 +355,7 @@ CONJ_ALIAS_TO_CANONICAL: dict[str, str] = {
 _CONJ_SURFACE_RE = _ci_compile(
     r"および|並びに|もしくは|若しくは|または|かつ|"
     r"\bbecause\b|\btherefore\b|\bwhereas\b|\bin addition\b|"
-    r"\band\b|\bor\b|\bund\b|\bet\b|\by\b|\boder\b|\bou\b|\bcuz\b|\bbc\b|[＆&/∴∵+]",
+    r"\band\b|\bor\b|\bund\b|\bet\b|\by\b|\boder\b|\bou\b|\bcuz\b|[＆&/∴∵+]",
     re.I,
 )
 
@@ -437,7 +436,6 @@ PREP_ALIAS_TO_CANONICAL: dict[str, str] = {
     "为了": "for",  # ZH purpose-for
     "←": "←",
     "from": "←",
-    "fr": "←",  # alias; for-real 揺らぎ — prefer ← as emitted short
     "desde": "←",  # ES
     "depuis": "←",  # FR
     "aus": "←",  # DE out-of/from
@@ -451,7 +449,7 @@ _PREP_SURFACE_RE = _ci_compile(
     r"\bcon\b|\bavec\b|\bmit\b|\bpara\b|\bpour\b|\bf[uü]r\b|"
     r"\bdesde\b|\bdepuis\b|\baus\b|\bbei\b|"
     r"ために|為に|为了|"
-    r"w/|\bfr\b|\b4\b|@|←",
+    r"w/|\b4\b|@|←",
     re.I,
 )
 
@@ -575,13 +573,12 @@ PARTICLE_ALIAS_TO_CANONICAL: dict[str, str] = {
     "と": "&",
     "←": "←",
     "から": "←",
-    "fr": "←",  # alias only; same as prep from
 }
 _PARTICLE_SURFACE_RE = re.compile(
     r"までは|からは|には|では|とは|"
     r"まで|から|"
     r"[はねよさをがにへとでも]|"
-    r"→|←|∈|〜|\+|\bfr\b|&",
+    r"→|←|∈|〜|\+|&",
 )
 
 # Polarity flag (! / ¬): extra 1 bit, separate from aux/adverb inventory width.
@@ -710,7 +707,7 @@ CLOSED_INVENTORIES: dict[str, ClosedInventory] = {
         CONJ_EXTENDED,
         CONJ_ALIAS_TO_CANONICAL,
         _CONJ_SURFACE_RE,
-        "because→cuz (readable clip; bc/∵ input aliases; scored in fixtures/informal_candidates.json); ∴ removed (token loser → therefore); "
+        "because→cuz (readable clip; ∵ mathematical input; scored in fixtures/informal_candidates.json); ∴ removed (token loser → therefore); "
         "dotted/math typing may land later; C owns moreover→also / nevertheless→but",
     ),
     "adverb": ClosedInventory(
@@ -736,7 +733,7 @@ CLOSED_INVENTORIES: dict[str, ClosedInventory] = {
         PREP_EXTENDED,
         PREP_ALIAS_TO_CANONICAL,
         _PREP_SURFACE_RE,
-        "pack1 with|for|←|@ → 2bit (w/, 4 removed: token losers); from/から→← (fr alias, for-real 揺らぎ); ML con/avec/mit, para/pour/für, ために/為に/为了, desde/depuis/aus, bei; skip C under/above; in/on deferred",
+        "pack1 with|for|←|@ → 2bit (w/, 4 removed: token losers); from/から→← (no ambiguous fr alias); ML con/avec/mit, para/pour/für, ために/為に/为了, desde/depuis/aus, bei; skip C under/above; in/on deferred",
     ),
     "prep2": ClosedInventory(
         "prep2",
@@ -1308,7 +1305,7 @@ _SUBS: list[tuple[re.Pattern[str], str]] = [
     # sentence-final modality particles
     (re.compile(r"[ねよさ]+(?=[。．.!！？?]|$)"), ""),
     # --- prepositions pack1; C owns under/above/below/beneath — skip
-    # from/から → ← (LTR-minimal; pairs with →). fr not emitted (for-real 揺らぎ); fr alias in inventory only.
+    # from/から → ← (LTR-minimal; pairs with →). Ambiguous fr is not an input alias.
     (_ci_compile(r"\bdesde\b", re.I), "←"),  # ES
     (_ci_compile(r"\bdepuis\b", re.I), "←"),  # FR
     (_ci_compile(r"\baus\b", re.I), "←"),  # DE
