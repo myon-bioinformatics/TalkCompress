@@ -8,7 +8,7 @@ SentenceCalibratedMosaic（旧 TesseraTalk）の対応表（英語 → 短い他
   利用側は同一内容の `vendor/onto_typed_graph.py` を固定配布し、`shared/kgraph.py` は削除済み。
   型付き隣接リスト・逆引き索引・関係種別で絞った探索・status 集計を再利用する。
   数一致追従の判定順（追従元が先）と循環検出は標準の `graphlib.TopologicalSorter`（`CycleError`）を使う。
-- テスト: `tests/test_mapping_graph.py`、`tests/test_kgraph.py`
+- テスト: `tests/test_mapping_graph.py`、`tests/test_onto_typed_graph.py`
 - **これはモデルと読み取り専用ツールであり、移行ではない。** 採用・リバース・往復ゲートの挙動は一切変えない。
   既存の設定（`ROUNDTRIP_*`）と生成物（`tense_matrix.json` / `tense_matrix_report.json` / `roundtrip.json`）を
   読むだけで、どのファイルにも書き込まない。

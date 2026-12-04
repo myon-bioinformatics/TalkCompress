@@ -1,4 +1,4 @@
-"""shared/kgraph.py: the self-written stdlib graph core (docs/ontology/)."""
+"""Pinned ONTO typed-graph contract for TalkCompress mapping data."""
 
 from __future__ import annotations
 
