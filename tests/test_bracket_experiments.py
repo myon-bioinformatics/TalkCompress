@@ -197,12 +197,25 @@ def test_old_bracket_entry_files_are_removed():
     assert (ROOT / "talklib/bracket_roles.py").is_file()
 
 
-@pytest.mark.parametrize("variant,paths,contents", [
-    ("root-only", 0, 0), ("package", 2, 0), ("module", 1, 1),
-    ("function", 0, 2), ("local", 0, 1), ("combined", 2, 2),
-    ("stale-reference", 0, 1),
-])
-def test_relocation_bracket_dependency(variant, paths, contents, record_property):
+def _bracket_relocation_cases():
+    from shared import load_vendored
+
+    xp = load_vendored("talkcompress_xprobe", "vendor/xprobe.py")
+    plan = xp.relocation_factor_cases(
+        ["package", "module", "function"], seed=42, max_order=3, combination_count=4)
+    assert plan["all_candidates_selected"]
+    assert plan["candidate_total"] == plan["selected_count"] == 7
+    return [
+        pytest.param(tuple(case["factors"]), id=case["id"]) for case in plan["cases"]
+    ] + [
+        pytest.param((), id="root-only"),
+        pytest.param(("local",), id="local"),
+        pytest.param(("stale-reference",), id="stale-reference"),
+    ]
+
+
+@pytest.mark.parametrize("factors", _bracket_relocation_cases())
+def test_relocation_bracket_dependency(factors, record_property):
     """Observe the actual provider/consumer in a declared, relocated file set."""
     import json
     import os
@@ -214,17 +227,17 @@ def test_relocation_bracket_dependency(variant, paths, contents, record_property
     consumer = "talklib/bracket_roles.py"
     files = {provider: provider, consumer: consumer}
     options = {}
-    if variant in ("package", "combined"):
+    if "package" in factors:
         files = {name: name.replace("talklib/", "probe_pkg/") for name in files}
-    if variant in ("module", "combined"):
+    if "module" in factors:
         files[provider] = files[provider].replace("bracket_chunk.py", "probe_chunk.py")
         options["python_renames"] = {consumer: {"bracket_chunk": "probe_chunk"}}
-    if variant in ("function", "combined", "stale-reference"):
+    if "function" in factors or "stale-reference" in factors:
         rules = options.setdefault("python_renames", {})
         rules[provider] = {"chunks": "probe_chunks"}
-        if variant != "stale-reference":
+        if "stale-reference" not in factors:
             rules.setdefault(consumer, {})["chunks"] = "probe_chunks"
-    if variant == "local":
+    if "local" in factors:
         options["python_renames"] = {consumer: {"multi": "probe_multi"}}
         options["python_rename_scopes"] = {consumer: "_fmt"}
 
@@ -260,6 +273,12 @@ print(json.dumps(rows, sort_keys=True, ensure_ascii=True))
     before = {name: (ROOT / name).read_bytes() for name in files}
     report = xp.relocation_probe(ROOT, files, observe=observe, **options)
     record_property("relocation_report", json.dumps(report, sort_keys=True))
+    record_property("relocation_factors", json.dumps(list(factors)))
+    # A package move already changes both paths. Scoped local renames and
+    # the deliberately uncoordinated fault remain isolated from global renames.
+    paths = 2 if "package" in factors else int("module" in factors)
+    contents = (2 if "function" in factors else
+                int(any(name in factors for name in ("module", "local", "stale-reference"))))
     assert report["baseline_sha256"], report
     assert report["candidate_attempted"] is True, report
     assert report["mutation_plan"] == {
@@ -268,7 +287,7 @@ print(json.dumps(rows, sort_keys=True, ensure_ascii=True))
         "contents_changed": contents,
         "files_removed": 0,
     }, report
-    if variant == "stale-reference":
+    if "stale-reference" in factors:
         assert report["status"] == "relocated_failed", report
         assert report["error_type"] == "CalledProcessError", report
     else:
