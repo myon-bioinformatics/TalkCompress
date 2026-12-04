@@ -167,6 +167,7 @@ jobs:
       commit-sha: ${{ github.event.pull_request.head.sha || github.sha }}
       expected-reports: ${{ needs.browser.result == 'skipped' && '["junit-py3.15/pytest-3.15.xml"]' || '["junit-py3.15/pytest-3.15.xml","junit-pybrowser/pytest-browser.xml"]' }}
       artifact-pattern: "junit-py*"
+      transport-artifacts: ${{ needs.changes.outputs.run_all != 'false' && needs.test.result != 'skipped' && '["onto-snapshot-history/onto-snapshot-history.json"]' || '[]' }}
       output-artifact: "failure-identity"
 
   actionlint:
