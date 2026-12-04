@@ -8,8 +8,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
-import svg_l3_bench as bench  # noqa: E402
+from scripts import svg_l3_bench as bench  # noqa: E402
 
 
 from shared import load_vendored

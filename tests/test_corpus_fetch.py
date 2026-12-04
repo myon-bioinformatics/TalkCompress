@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-import corpus_manifest as cm
+from scripts import corpus_manifest as cm
 from scripts import fetch_multilingual_corpus as corpus
 import hashlib
 import io
@@ -182,7 +182,7 @@ def test_shared_download_cache_verifies_cold_and_warm_bytes(tmp_path, monkeypatc
 
 
 def test_paragraph_generator_reuses_pinned_downloads():
-    import build_paragraph_sources as paragraph
+    from scripts import build_paragraph_sources as paragraph
     assert paragraph.fetch is corpus.fetch
     assert paragraph.DOWNLOADS == corpus.DOWNLOADS
     assert paragraph.FLORES_SHA256 == corpus.FLORES_SHA256

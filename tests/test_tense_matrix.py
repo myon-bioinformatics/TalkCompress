@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-import json, sys
+import json
 from collections import Counter; from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from scripts import tense_matrix as tm  # noqa: E402
 
 from importlib import import_module as _load

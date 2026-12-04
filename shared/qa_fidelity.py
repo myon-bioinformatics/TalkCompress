@@ -25,10 +25,9 @@ from __future__ import annotations
 import argparse, json, re, shlex, subprocess, sys, unicodedata
 from dataclasses import dataclass; from datetime import date; from pathlib import Path
 
-try:
-    from shared.keep_check import contains_exact, extract_exact
-except ImportError:
-    from keep_check import contains_exact, extract_exact
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from shared.keep_check import contains_exact, extract_exact
 
 KIND_QUESTION = {
     "url": "List all URLs mentioned. Copy each URL exactly.",

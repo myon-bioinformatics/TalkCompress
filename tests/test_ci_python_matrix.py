@@ -32,21 +32,18 @@ def test_uv_python_is_bound_to_315_for_test_job():
     ("", "", []),
 ])
 def test_junit_runs_only_the_selected_files_or_falls_back(run_all, suites, expected):
-    sys.path.insert(0, str(WORKFLOW.parents[2] / "scripts"))
-    import ci_checks
+    from scripts import ci_checks
     assert ci_checks.select_pytest_targets(run_all, suites) == expected
 
 
 def test_runtime_guard_accepts_actual_interpreter(capsys):
-    sys.path.insert(0, str(WORKFLOW.parents[2] / "scripts"))
-    import ci_checks
+    from scripts import ci_checks
     ci_checks.check_runtime_python(f'{sys.version_info.major}.{sys.version_info.minor}')
     assert sys.executable in capsys.readouterr().out
 
 
 def test_runtime_guard_rejects_mislabeled_interpreter():
-    sys.path.insert(0, str(WORKFLOW.parents[2] / "scripts"))
-    import ci_checks
+    from scripts import ci_checks
     wrong_minor = sys.version_info.minor + 1
     try:
         ci_checks.check_runtime_python(f'{sys.version_info.major}.{wrong_minor}')

@@ -15,8 +15,9 @@ from __future__ import annotations
 import argparse, hashlib, json, re, sys, urllib.request
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from corpus_manifest import MANIFEST, ROOT, validate_manifest  # noqa: E402
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from scripts.corpus_manifest import MANIFEST, ROOT, validate_manifest  # noqa: E402
 
 CACHE = ROOT / ".cache" / "corpus"
 TIMEOUT = 60  # 秒。urlopen が無期限に固まらないように

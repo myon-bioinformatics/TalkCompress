@@ -1,15 +1,14 @@
 """scripts/corpus_manifest.py と corpus_fetch.py の検証器テスト。"""
 from __future__ import annotations
 
-import copy, hashlib, io, json, sys
+import copy, hashlib, io, json
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "scripts"))
-import corpus_fetch as cf  # noqa: E402
-import corpus_manifest as cm  # noqa: E402
+from scripts import corpus_fetch as cf  # noqa: E402
+from scripts import corpus_manifest as cm  # noqa: E402
 
 GOOD = {
     "id": "x", "source": "Tatoeba", "url": "https://tatoeba.org/", "license": "CC BY 2.0 FR",

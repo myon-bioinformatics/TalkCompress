@@ -1,9 +1,10 @@
 """asr_normalize の o200k トークン数 → バイト数を測る。uv run python scripts/measure_asr_normalize.py"""
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shared"))
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import tiktoken
-import asr_normalize as a
+from shared import asr_normalize as a
 
 J = "日本語のテキストです。ありがとうございます。café — “hi” ok"
 CASES = [

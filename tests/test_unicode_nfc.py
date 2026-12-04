@@ -9,11 +9,9 @@ from MorphoGrammarMinimal import morpho_grammar_minimal as M
 from MorphoGrammarMinimal.morpho_grammar_minimal import compress
 from RulePeerCodec.rule_peer_codec import derive_key
 from SentenceCalibratedMosaic import sentence_calibrated_mosaic as T
-from pathlib import Path
 from shared.qa_fidelity import Probe
 from shared.qa_fidelity import matches
-import dialogue_lab as d
-import sys
+from RulePeerCodec import dialogue_lab as d
 import unicodedata
 
 
@@ -142,9 +140,6 @@ def test_derive_key_nfc_not_nfkc():
 
 
 # ──── nfc_latin ───────────────────────────────────────────────────
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "RulePeerCodec"))
-
 
 NFD = lambda s: unicodedata.normalize("NFD", s)  # noqa: E731
 

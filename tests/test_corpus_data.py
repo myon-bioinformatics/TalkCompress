@@ -1,11 +1,9 @@
 """#135 で追加した口語・文字化け・混在文コーパスの中身の検査（形式・数値の整合は corpus_manifest.check）。"""
 from __future__ import annotations
 
-import json, pathlib, sys
+import json, pathlib
 
 import pytest
-
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "scripts"))
 
 CORPUS = pathlib.Path(__file__).parent / "fixtures" / "corpus"
 ENTRIES = [e for e in json.loads((CORPUS / "manifest.json").read_text(encoding="utf-8"))["entries"]
@@ -67,7 +65,7 @@ def test_opus_regeneration_does_not_destroy_other_acquisitions(tmp_path):
 
 
 def test_tier_thresholds():
-    import build_corpus as bc
+    from scripts import build_corpus as bc
     assert bc.tier("短い文です。") == "short"
     assert bc.tier("あ" * 200) == "short"
     assert bc.tier("あ" * 201) == "medium"
@@ -79,7 +77,7 @@ def test_tier_thresholds():
 
 @pytest.mark.parametrize("entry", ENTRIES, ids=lambda e: e["path"])
 def test_rows_use_tier_function(entry):
-    import build_corpus as bc
+    from scripts import build_corpus as bc
     for r in _rows(entry["path"]):
         assert r["tier"] == bc.tier(r.get("orig", r["text"]))
 

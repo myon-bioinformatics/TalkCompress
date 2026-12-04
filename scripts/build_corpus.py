@@ -15,8 +15,9 @@ import bz2, datetime as dt, hashlib, json, pathlib, random, re, sys, urllib.requ
 
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "scripts"))
-import corpus_manifest as cm  # noqa: E402
+if __package__ in (None, ""):
+    sys.path.insert(0, str(ROOT))
+from scripts import corpus_manifest as cm  # noqa: E402
 
 RAW = ROOT / ".cache" / "corpus_raw"
 OUT = cm.CORPUS_DIR

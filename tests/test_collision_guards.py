@@ -10,7 +10,7 @@ from pathlib import Path
 from importlib import import_module as load
 import copy
 import json
-import reaudit_a_3bot_roundtrip as reaudit_a
+from scripts import reaudit_a_3bot_roundtrip as reaudit_a
 from scripts import roundtrip as rt
 import sys
 from scripts import tense_matrix as tm

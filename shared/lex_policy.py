@@ -12,7 +12,7 @@ Layer ownership (TalkCompress):
 
 from __future__ import annotations
 
-import json, re
+import json, re, sys
 from pathlib import Path; from typing import Any
 from functools import lru_cache
 # ⚡ compiled once per pattern: these loops build more patterns than re's own cache keeps (512),
@@ -20,13 +20,10 @@ from functools import lru_cache
 _rx = lru_cache(maxsize=8192)(re.compile)
 
 
-# Also support direct CLI execution with shared/ on sys.path.
-if __package__:
-    from .romance_gate import apply_outside_romance
-    from . import unicode_boundary
-else:
-    from romance_gate import apply_outside_romance
-    import unicode_boundary
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from shared.romance_gate import apply_outside_romance
+from shared import unicode_boundary
 
 # Light fillers / interjections to drop while compressing (case-insensitive for Latin).
 # Keep content words; only strip discourse grease.
@@ -1159,7 +1156,6 @@ def diff_policy(
 
 def main(argv: list[str] | None = None) -> int:
     import argparse
-    import sys
 
     p = argparse.ArgumentParser(description="TalkCompress shared lexeme policy tools")
     p.add_argument("--dump", action="store_true", help="print current policy JSON to stdout")

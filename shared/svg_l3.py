@@ -28,12 +28,10 @@ from __future__ import annotations
 import argparse, hashlib, json, os, re, shlex, subprocess, sys, xml.etree.ElementTree as ET
 from dataclasses import dataclass; from decimal import Decimal, DecimalException; from pathlib import Path
 
-try:
-    from shared.qa_fidelity import Probe, make_prompt
-    from shared.svg_dsl import analyze, canonicalize
-except ImportError:
-    from qa_fidelity import Probe, make_prompt
-    from svg_dsl import analyze, canonicalize
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from shared.qa_fidelity import Probe, make_prompt
+from shared.svg_dsl import analyze, canonicalize
 
 DSL_VERSION = "0"
 PROMPT_VERSION = "2"  # includes the probe answer contract

@@ -22,11 +22,11 @@ shows up as finish_reason=length and is rejected, not scored.
 from __future__ import annotations
 
 import hashlib, json, os, sys, time, traceback, urllib.error, urllib.request
+from pathlib import Path
 
-try:
-    from shared.qa_fidelity import final_answer
-except ImportError:
-    from qa_fidelity import final_answer
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from shared.qa_fidelity import final_answer
 
 DEFAULT_URL = "http://127.0.0.1:8080/v1/chat/completions"
 

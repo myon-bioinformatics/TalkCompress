@@ -21,9 +21,9 @@ from types import SimpleNamespace
 import copy
 import hashlib
 import json
-import reaudit_a_3bot_roundtrip as reaudit
-import reaudit_a_3bot_roundtrip as reaudit_a
-import remaining_roundtrip_20261110 as rem
+from scripts import reaudit_a_3bot_roundtrip as reaudit
+from scripts import reaudit_a_3bot_roundtrip as reaudit_a
+from scripts import remaining_roundtrip_20261110 as rem
 from scripts import roundtrip as rt
 import subprocess
 import sys
@@ -890,7 +890,7 @@ def test_alt_only_passes_are_transparently_documented():
 def test_live_runner_uses_its_own_checkout_from_another_repo(tmp_path, monkeypatch):
     from http.server import HTTPServer
     from threading import Thread
-    import live_roundtrip
+    from scripts import live_roundtrip
     from tests.test_llama_cmd import _Handler
 
     checkout = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()

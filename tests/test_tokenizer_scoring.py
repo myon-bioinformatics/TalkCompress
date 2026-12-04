@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-import ast, json, sys
+import ast, json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
 
 from scripts import roundtrip as rt  # noqa: E402
 from scripts import tense_matrix as tm  # noqa: E402

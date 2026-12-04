@@ -19,10 +19,9 @@ from __future__ import annotations
 import argparse, hashlib, json, re, subprocess, sys, xml.etree.ElementTree as ET
 from importlib.metadata import version; from pathlib import Path
 
-try:
-    from shared.svg_dsl import canonicalize
-except ImportError:
-    from svg_dsl import canonicalize
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from shared.svg_dsl import canonicalize
 
 FONT_FAMILY = "Noto Sans CJK JP"
 

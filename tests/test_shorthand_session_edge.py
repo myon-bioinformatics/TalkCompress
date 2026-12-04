@@ -79,7 +79,7 @@ def test_cli_does_not_double_trailing_newline() -> None:
 def test_main_in_process_keeps_single_newline(monkeypatch, capsys) -> None:
     import io
 
-    from shorthand_session_edge import main
+    from ShorthandSessionEdge.shorthand_session_edge import main
 
     monkeypatch.setattr(sys, "stdin", io.StringIO("hello\n"))
     assert main(["compress", "--no-ledger"]) == 0
@@ -104,7 +104,7 @@ def test_nonascii_short_is_literal() -> None:
 def test_main_expand_keeps_single_newline(monkeypatch, capsys) -> None:
     import io
 
-    from shorthand_session_edge import main
+    from ShorthandSessionEdge.shorthand_session_edge import main
 
     monkeypatch.setattr(sys, "stdin", io.StringIO("brb\n"))
     assert main(["expand"]) == 0

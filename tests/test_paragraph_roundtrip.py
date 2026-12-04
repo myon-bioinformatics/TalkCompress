@@ -43,7 +43,7 @@ def test_paragraph_shape_and_licence(pid):
 
 
 def pr_flores_sha():
-    import build_paragraph_sources as b
+    from scripts import build_paragraph_sources as b
     return b.FLORES_SHA256
 
 

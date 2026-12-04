@@ -7,7 +7,8 @@ import argparse, collections, importlib.util, json, random, sys, unicodedata
 from pathlib import Path
 repo=Path(__file__).resolve().parents[1]
 root=repo.parent
-sys.path[:0]=[str(repo),str(repo/'shared')]
+if __package__ in (None, ""):
+ sys.path.insert(0, str(repo))
 BASE=['한국어','안녕하세요 세계','Tiếng Việt','café','क़','क्ष','क्‍ष','क्‌ष','שָׁלוֹם','مَرْحَبًا','☺️','❤️','葛\U000e0100城','ᄒᆞᆫ','ꥠힰ','क्ॹ','க்ஷ','👨‍👩‍👧‍👦','']
 RANDOM_SETS=[('random_bn','কখগঘঙচছজঝঞটঠডঢণতথদধনপফবভমযরলশষসহািীুূেৈোৌ্'),('random_ta','கஙசஞடணதநபமயரலவழளறனாிீுூெேைொோௌ்'),('random_km_my','កខគឃងចឆជញដឋឌតថទនបផពមយរាលិីឹកខကခဂဃငစဆဇညတထဒနပဖဗမယရလဝါိီုူ')]
 SCRIPTS=[('bengali',0x980,0x9ff),('tamil',0xb80,0xbff),('deva',0x900,0x97f),('arabic',0x600,0x6ff),('hebrew',0x590,0x5ff)]

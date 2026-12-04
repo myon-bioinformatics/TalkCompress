@@ -11,7 +11,7 @@ from MorphoGrammarMinimal.morpho_grammar_minimal import strip_articles
 from shared.lex_policy import apply_spelled_numbers
 from shared.romance_gate import apply_outside_romance
 from shared.romance_gate import is_romance
-import morpho_grammar_minimal as m
+from MorphoGrammarMinimal import morpho_grammar_minimal as m
 import unicodedata
 
 import pytest

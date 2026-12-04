@@ -43,9 +43,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-for _p in (ROOT, ROOT / "scripts", ROOT / "shared"):
-    if str(_p) not in sys.path:
-        sys.path.insert(0, str(_p))
+if __package__ in (None, ""):
+    sys.path.insert(0, str(ROOT))
 from scripts import paragraph_roundtrip as pr  # noqa: E402  (pack, prompt, rule scoring: shared, not copied)
 
 CATALOG = ROOT / "shared/l3_models.json"
@@ -111,7 +110,7 @@ JUDGE_PROMPT = ("Two {lang} sentences follow. Sentence B is an attempt to restor
 
 
 def route(source: str, url: str, model: str, entry: str = "mcp-toolcall-lab.route-judgments") -> dict:
-    from route_benchmark import route as compare
+    from scripts.route_benchmark import route as compare
     return compare(source, url, model, temperature=DEFAULTS["temperature"], seed=DEFAULTS["llama_seed"], entry=entry)
 
 
@@ -319,7 +318,7 @@ def stop(log: Path) -> dict:
 
 
 def ask(prompt: str, url: str, max_tokens: int) -> dict:
-    from llama_cmd import extract_answer  # shared: rejects truncated / reasoning-only answers
+    from shared.llama_cmd import extract_answer  # rejects truncated / reasoning-only answers
     body = json.dumps({"messages": [{"role": "user", "content": prompt}], "temperature": DEFAULTS["temperature"],
                        "seed": DEFAULTS["llama_seed"], "max_tokens": max_tokens, "stream": False,
                        # Thinking off for Qwen3-style templates (the server also runs with --reasoning off).
