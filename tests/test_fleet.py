@@ -18,7 +18,11 @@ class VendorLock(unittest.TestCase):
             delegate.assert_called_once_with("talkcompress_fleet_check", ROOT / "vendor/fleet_check.py")
 
     def test_fleet_check_matches_locked_source(self):
-        fleet.check_lock(ROOT, sources={"vendor/fleet_check.py": (fleet.PARENT, "fleet_check.py")})
+        fleet.check_lock(ROOT, sources={
+            "vendor/fleet_check.py": (fleet.PARENT, "fleet_check.py"),
+            "vendor/xprobe.py": ("myon-bioinformatics/xprobe", "xprobe.py"),
+            "vendor/xprobe-LICENSE": ("myon-bioinformatics/xprobe", "LICENSE"),
+        })
 
 
 # 🧰 Scripts: 📝 each one describes itself and ⌨️ one that reads sys.argv declares its arguments (argparse /

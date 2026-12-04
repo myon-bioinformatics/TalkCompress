@@ -1,7 +1,6 @@
 """The public entry routes to actual existing implementations, including sparse byte mode."""
 import json
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 
@@ -9,6 +8,7 @@ import pytest
 
 import talkcompress
 from RulePeerCodec import snapshot_delta
+from tests._helpers import sparse_relocation
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -36,36 +36,56 @@ def test_grammar_and_frozen_dictionary_via_public_api():
     assert talkcompress.load_counter("none") == (None, "tokenizer not requested")
 
 
-def test_root_snapshot_cli_two_file_sparse_checkout(tmp_path):
-    checkout = tmp_path / "TalkCompress"
-    checkout.mkdir()
-    (checkout / "RulePeerCodec").mkdir()
-    for name in ("talkcompress.py", "RulePeerCodec/snapshot_delta.py"):
-        shutil.copyfile(ROOT / name, checkout / name)
-    source, base, packet, output = (tmp_path / name for name in ("source", "base", "packet", "output"))
-    before = "日本語🧬\r\n" * 200
-    after = before.replace("日本語", "東京", 1)
-    base.write_bytes(before.encode())
-    source.write_bytes(after.encode())
-    def run(*args):
-        return subprocess.run([sys.executable, "-S", str(checkout / "talkcompress.py"), *args],
-                              cwd=tmp_path, capture_output=True, text=True, check=True, timeout=20)
-    result = run("snapshot", "--mode", "encode", "--base", str(base),
-                 "--input", str(source), "--output", str(packet))
-    assert json.loads(result.stdout)["kind"] == "delta"
-    run("snapshot", "--mode", "decode", "--base", str(base),
-        "--input", str(packet), "--output", str(output))
-    assert output.read_bytes() == source.read_bytes()
-    assert "snapshot" in run("--help").stdout
-    assert "--mode" in run("snapshot", "--help").stdout
-    unavailable = subprocess.run(
-        [sys.executable, "-S", str(checkout / "talkcompress.py"), "snapshot",
-         "--mode", "encode", "--tokenizer", "qwen3", "--input", str(source),
-         "--output", str(tmp_path / "not-created")],
-        cwd=tmp_path, capture_output=True, text=True, timeout=20)
-    assert unavailable.returncode == 2
-    assert "full TalkCompress checkout" in unavailable.stderr
-    assert not (tmp_path / "not-created").exists()
+def test_root_snapshot_cli_two_file_sparse_checkout(record_property):
+    files = ("talkcompress.py", "RulePeerCodec/snapshot_delta.py")
+
+    def observe(cwd, run):
+        source, base, packet, output = (cwd / name for name in ("source", "base", "packet", "output"))
+        before = "日本語🧬\r\n" * 200
+        after = before.replace("日本語", "東京", 1)
+        base.write_bytes(before.encode())
+        source.write_bytes(after.encode())
+        result = run("snapshot", "--mode", "encode", "--base", base,
+                     "--input", source, "--output", packet)
+        assert json.loads(result.stdout)["kind"] == "delta"
+        run("snapshot", "--mode", "decode", "--base", base,
+            "--input", packet, "--output", output)
+        assert output.read_bytes() == source.read_bytes()
+        assert "snapshot" in run("--help").stdout
+        assert "--mode" in run("snapshot", "--help").stdout
+        unavailable = run("snapshot", "--mode", "encode", "--tokenizer", "qwen3",
+                          "--input", source, "--output", cwd / "not-created", check=False)
+        assert unavailable.returncode == 2
+        assert "full TalkCompress checkout" in unavailable.stderr
+        assert not (cwd / "not-created").exists()
+        return packet.read_bytes() + b"\\0" + output.read_bytes()
+
+    report = sparse_relocation(files, observe)
+    record_property("snapshot_relocation", json.dumps(report))
+    assert report["status"] == "pass", report
+
+
+def test_relocation_detects_missing_declared_import_without_legacy_alias(record_property):
+    files = ("talkcompress.py", "RulePeerCodec/snapshot_delta.py")
+    observed = []
+
+    def observe(cwd, run):
+        result = run("--help", check=False)
+        observed.append(result)
+        result_code = result.returncode
+        if result_code != 0:
+            raise RuntimeError("declared entry failed")
+        return result.stdout.encode("utf-8")
+
+    report = sparse_relocation(files, observe, overrides={
+        "RulePeerCodec/snapshot_delta.py": "移設 コード/talklib/snapshot_delta.py",
+    })
+    record_property("snapshot_missing_import", json.dumps(report))
+    assert report["status"] == "relocated_failed", report
+    assert len(observed) == 2 and observed[0].returncode == 0
+    assert observed[1].returncode != 0
+    assert "ModuleNotFoundError" in observed[1].stderr
+    assert "RulePeerCodec" in observed[1].stderr
 
 
 @pytest.mark.parametrize("command", ["text", "grammar", "compare", "experiment", "session", "pack-json"])

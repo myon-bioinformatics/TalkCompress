@@ -390,3 +390,17 @@ quantizes nor silently drops original binary64 coordinates. CCCC verifies
 and compresses the resulting bytes. No claim about post-DEFLATE savings.
 
 Explicit bit-packed integers use the same API: `pack_integer_rows(rows, columns=..., bits=6, signed=False)` stores values 0..63 in TNB1. Widths 1..64 are supported, including 3/4/5/6/7/12, with signed two's-complement or unsigned values. Row shape, width, signedness and zero terminal padding are validated; no floats are quantized, no bit width is guessed when `bits` is explicit, and the default TNI1 byte-aligned path remains unchanged. The 14-byte header is included in any size comparison; actual compressed/UTF-8/token size is not guaranteed smaller. CCCC stores or spells these bytes unchanged; SSIS keeps SQS1 for sequence semantics.
+
+
+### Relocation regression (xprobe / cli_args)
+
+The existing two-file snapshot and four-file JSON packet regression tests
+exercise the real CLI twice using xprobe's `relocation_probe` and the locked
+`cli_args` command runner. Only their declared sources are staged; the
+second layout uses a Unicode/space-containing directory, a separate cwd,
+no inherited Python search path and a fresh cache location. The receipt
+compares packet and restored output bytes and records hashes in existing
+pytest/JUnit evidence. A deliberate move of the required snapshot module
+to an incompatible path must fail, rather than be masked by a legacy alias.
+The manifest is test-specific; this does not certify all research scripts,
+data or production vendor layouts, and does not rename any source file.

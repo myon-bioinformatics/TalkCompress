@@ -57,3 +57,36 @@ def ns(**kwargs):
     )
     defaults.update(kwargs)
     return c.argparse.Namespace(**defaults)
+
+
+def sparse_relocation(files, observe, *, overrides=None):
+    """Stage only the declared CLI files and compare observations in isolated layouts."""
+    import sys
+    from shared import load_vendored
+
+    probe = load_vendored("talkcompress_xprobe", "vendor/xprobe.py")
+    cli = load_vendored("talkcompress_cli_args", "vendor/cli_args.py")
+    layout = {name: "移設 コード/" + name for name in files}
+    layout.update(overrides or {})
+    if set(layout) != set(files):
+        raise ValueError("overrides must name declared files")
+
+    def observe_layout(workspace, paths):
+        cwd = workspace / "別 作業"
+        cwd.mkdir()
+        env = cli.build_env({"HOME": str(cwd), "USERPROFILE": str(cwd),
+                             "XDG_CACHE_HOME": str(cwd / "cache")})
+        for name in ("PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP"):
+            env.pop(name, None)
+
+        def run(*args, check=True):
+            command = cli.Command((sys.executable, "-E", "-S",
+                                   str(paths["talkcompress.py"]), *(str(arg) for arg in args)))
+            result = cli.run_command(command, cwd=cwd, env=env, timeout=20,
+                                     max_output_bytes=1_000_000, check=check)
+            assert result.executed and not result.timed_out and not result.output_limited
+            return result
+
+        return observe(cwd, run)
+
+    return probe.relocation_probe(ROOT, layout, observe=observe_layout)

@@ -1,10 +1,6 @@
 """Exact standalone packet, complete cost and bounded decoder regression."""
 import json
 import hashlib
-from pathlib import Path
-import shutil
-import subprocess
-import sys
 import zlib
 
 import pytest
@@ -12,7 +8,7 @@ import pytest
 import talkcompress
 from RulePeerCodec.json_packet import MAX_JSON_BYTES
 
-ROOT = Path(__file__).resolve().parents[1]
+from tests._helpers import sparse_relocation
 
 
 def example():
@@ -80,34 +76,34 @@ def test_duplicate_envelope_keys_and_expansion_limit():
         talkcompress.unpack_json(json.dumps(document).encode())
 
 
-def test_sparse_public_cli_roundtrip_and_no_unprofitable_packet(tmp_path):
-    checkout = tmp_path / "TalkCompress"
-    (checkout / "RulePeerCodec").mkdir(parents=True)
-    for name in ("talkcompress.py", "RulePeerCodec/snapshot_delta.py",
-                 "RulePeerCodec/json_lexicon.py", "RulePeerCodec/json_packet.py"):
-        shutil.copyfile(ROOT / name, checkout / name)
-    source, packet, restored = (tmp_path / name for name in ("source", "packet", "restored"))
-    source.write_bytes(example())
-    def run(*args):
-        return subprocess.run([sys.executable, "-S", str(checkout / "talkcompress.py"),
-                               "pack-json", *args], cwd=tmp_path, capture_output=True,
-                              text=True, timeout=20)
-    encoded = run("--mode", "encode", "--input", str(source), "--output", str(packet),
-                  "--fine-grained")
-    assert encoded.returncode == 0, encoded.stderr
-    assert json.loads(encoded.stdout)["roundtrip_verified"]
-    assert json.loads(encoded.stdout)["fine_grained"] is True
-    decoded = run("--mode", "decode", "--input", str(packet), "--output", str(restored))
-    assert decoded.returncode == 0, decoded.stderr
-    assert restored.read_bytes() == source.read_bytes()
-    assert run("--mode", "decode", "--input", str(packet), "--output", str(tmp_path / "invalid"),
-               "--fine-grained").returncode == 2
-    assert run("--mode", "decode", "--input", str(packet), "--output", str(source)).returncode == 2
-    small, unused = tmp_path / "small", tmp_path / "unused"
-    small.write_bytes(b"{}")
-    result = run("--mode", "encode", "--input", str(small), "--output", str(unused))
-    assert result.returncode == 0 and json.loads(result.stdout)["status"] == "no_saving"
-    assert not unused.exists()
+def test_sparse_public_cli_roundtrip_and_no_unprofitable_packet(record_property):
+    files = ("talkcompress.py", "RulePeerCodec/snapshot_delta.py",
+             "RulePeerCodec/json_lexicon.py", "RulePeerCodec/json_packet.py")
+
+    def observe(cwd, run):
+        source, packet, restored = (cwd / name for name in ("source", "packet", "restored"))
+        source.write_bytes(example())
+        encoded = run("pack-json", "--mode", "encode", "--input", source, "--output", packet,
+                      "--fine-grained")
+        assert json.loads(encoded.stdout)["roundtrip_verified"]
+        assert json.loads(encoded.stdout)["fine_grained"] is True
+        run("pack-json", "--mode", "decode", "--input", packet, "--output", restored)
+        assert restored.read_bytes() == source.read_bytes()
+        assert run("pack-json", "--mode", "decode", "--input", packet, "--output",
+                   cwd / "invalid", "--fine-grained", check=False).returncode == 2
+        assert run("pack-json", "--mode", "decode", "--input", packet, "--output",
+                   source, check=False).returncode == 2
+        small, unused = cwd / "small", cwd / "unused"
+        small.write_bytes(b"{}")
+        result = run("pack-json", "--mode", "encode", "--input", small, "--output", unused)
+        assert json.loads(result.stdout)["status"] == "no_saving"
+        assert not unused.exists()
+        return packet.read_bytes() + b"\\0" + restored.read_bytes()
+
+    report = sparse_relocation(files, observe)
+    record_property("json_packet_relocation", json.dumps(report))
+    assert report["status"] == "pass", report
+
 
 @pytest.mark.parametrize("require_zlib_saving", [False, True])
 def test_fine_grained_packet_search_is_bounded_and_never_worse(require_zlib_saving):
