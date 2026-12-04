@@ -54,24 +54,24 @@
 | 代名詞 pronoun | I/my/me/mine … U/your/you/yours … he/his/him … she/her/hers … it/its … they/their/them/theirs + y'all | 26 | **5** | **格軸**+独立所有格；表層 utf8+token 優先；she 開放；**neuter=it（事物）**；君/彼/彼女=入力別名；bits 設計/レポート | `you…`→`U…`；`mine is yours` 維持；`彼女を`→`her` |
 | 指示代名詞 deixis | ça / eso / these / those / あれ | 5 | **3** | **人称・it と別在庫**；this/これ/这→ça；that/それ/那→eso（関係詞 that は除外）；token→utf8 cheapest | `this book`→`ça book`；`それは本`→`eso本`；`I think that…` は that 維持 |
 | 冠詞 article | ∅ | 1 | **0** | the/a/an → 削除（引用は保持） | `the cat` → `cat` |
-| 接続詞 conjunction | & / cuz / therefore | 4 | 2 | and→& or→/ **because→cuz**（bc/∵ は入力別名）therefore は英語のまま（∴ は token loser） | `… because …` → `… cuz …` |
+| 接続詞 conjunction | & / cuz / therefore | 4 | 2 | and→& or→/ **because→cuz**（∵ は数式入力、旧 bc 別名は廃止）therefore は英語のまま（∴ は token loser） | `… because …` → `… cuz …` |
 | 副詞 adverb | tho / ~ / ˅ / esp. | 4 | 2 | however→tho approx→~ very→˅ esp.→esp.；拡張 □=always / oft=often；**never→¬ not→!**（極性は助動詞と共有・在庫外1bit）。∀ は whatever 用 | `however very` → `tho ˅`；`always never` → `□ ¬` |
 | 助動詞 auxiliary | can / will / must / may | 4 | 2 | could→can should→must might→may（**would は will に写像しない**：時制・法が変わるため）；**I'll は C**；否定 `can't/won't/shouldn't/mustn't/may not`→`!can/!will/!must/!may`；`don't/not`→`!`；肯定は素の can/will/must/may。**極性 `!` = 在庫幅とは別1bit** | `I could` → `I can`；`I won't` → `I !will` |
-| 前置詞 preposition | with / for / ← / @ | 4 | 2 | with と for は英語のまま（`w/`・`4` は o200k 文中で token loser、入力別名）。**from→←** at→@；`fr` は別名のみ（colloquial **for real** 揺らぎ）。ML: con/avec/mit・para/pour/für・desde/depuis/aus・bei。**under/above は C** | `for lunch from home at noon` → `for lunch ← home @ noon` |
+| 前置詞 preposition | with / for / ← / @ | 4 | 2 | with と for は英語のまま（`w/`・`4` は o200k 文中で token loser、入力別名）。**from→←** at→@；曖昧な `fr` は入力別名として受け付けない（colloquial **for real** と衝突）。ML: con/avec/mit・para/pour/für・desde/depuis/aus・bei。**under/above は C** | `for lunch from home at noon` → `for lunch ← home @ noon` |
 | 前置詞2 prep2 | de / 无 / 内 / 前 / 後 | 5 | **3** | of→de；without→**无**（`w/o`/`sin`/`sans`/`ohne` 別名）；within→内（dentro/innerhalb）；before→前（antes/avant/vor）；after→後（después/après/nach）。pack1 分離で 2bit 維持。C 前後/内外は触らない | `of … without … before …` → `de … 无 … 前 …` |
-| 助詞 particle | ∅ / → / ∈ / 〜 | 4 | 2 | は/が/を/ねよさ→∅；に/へ→→；で→∈；まで→〜。拡張 も→+ と→& **から→←**。**と=& はトークン観点 OK**；から=← は前置 from と共有（`fr` 別名のみ） | `学校に行く` → `学校→行く`；`東京から` → `東京←` |
+| 助詞 particle | ∅ / → / ∈ / 〜 | 4 | 2 | は/が/を/ねよさ→∅；に/へ→→；で→∈；まで→〜。拡張 も→+ と→& **から→←**。**と=& はトークン観点 OK**；から=← は前置 from と共有（`fr` 別名は廃止） | `学校に行く` → `学校→行く`；`東京から` → `東京←` |
 | 比較 compare | ≥ / ≤ | 2 | **1** | **言語非依存**: JA/ZH 以上/以下；EN more than/at least/…；ES más de/al menos/…；FR plus/moins de；DE mehr/weniger als → 同じ ≥/≤。≒/=（approx-equal/equal）。単独 under/below/above は C | `18歳以上` / `más de 3` → `≥` |
 | 極性 polarity | ! / ¬ | — | **1**/標 | 在庫幅ではないフラグ。助動詞否定・副詞 not/never で共有。肯定 = マーカー無し | `!can` は aux 2bit + 極性1bit |
 
 > **for / 4 の注意**: emit は `for`。`4` は o200k 文中（tiktoken 0.14.0、先頭スペース）で 2 トークン、`for` は 1 トークン（公式 estimate_tokens は両方 1 で見逃す）。数字 four や「4 hours」等とも衝突する。ビット在庫（2bit）とは別評価。採点は [`fixtures/informal_candidates.json`](fixtures/informal_candidates.json)。目的の for 相当は EN `for` に加え ES/FR/DE `para`/`pour`/`für`、JA `ために`/`為に`、ZH `为了`→`for`（裸の `为`/`por` は曖昧のため見送り）。`ために` は助詞 `に→→` より先に適用。
 
-> **from→← / fr の注意**: canonical 短形は **`←`**（`→`＝に/へ と対；LTR 1 字）。`fr` は別名として残すが、colloquial EN **for real** との揺らぎがあるため **出力は ← を優先**（`fr` への自動短縮はしない）。
+> **from→← / fr の注意**: canonical 短形は **`←`**（`→`＝に/へ と対；LTR 1 字）。`fr` は colloquial EN **for real** や言語コードと衝突するため、旧入力別名を廃止した。`from`・`から`・`←` の正規変換は維持する。
 
 **拡張:** conjunction +∵/+（N=6→3bit）；adverb +also/□/oft；preposition +to（N=5→3bit）；pronoun +mine/theirs/ours/yours（N 微増・仍≈5bit）；particle +/&/←（N=7→3bit）。prep2 はコアで N=5→3bit（pack 分離で pack1 は 2bit 維持）。
 
 **C との境界:** moreover/furthermore/nevertheless・regarding→re:・as follows→↓・inter alia→i.a.・under/above/below・**I'll 族（`family=abbrev` 縮約）**・チャット頭字語・e.g./etc.・**information→ℹ️（`family=emoji`）**・開いた数学記号（`family=symbol` ≠∞±…）・台帳の前後/内外ペアは C。短形は数学/記号優先（両方効くとき絵文字より記号）。 C 台帳 lex の `metrics.bit` は本モジュールの `utf8_bits` /（在庫適用時）`closed_inventory_bits` を参照する（所有は E のまま）。E の bare 前/後（EN before/after）と 以上/以下→≥/≤、助詞コアは別。`in`/`on` は曖昧のため自動書き換え見送り。
 
-**because / cuz:** `because→cuz` 採用（2026-11-08）。because / bc / cuz はいずれも o200k 1 トークン（7 / 2 / 3 バイト）。`bc` は 1 バイト少ないが British Columbia / before Christ などと紛れるため、同トークンなら意味の明瞭さを優先して +1 バイトを許容。旧出力の `bc` と `∵` は入力別名として `cuz` に寄せ、展開も because に戻す。
+**because / cuz:** `because→cuz` 採用（2026-11-08）。because / bc / cuz はいずれも o200k 1 トークン（7 / 2 / 3 バイト）。`bc` は 1 バイト少ないが British Columbia / before Christ などと紛れるため、同トークンなら意味の明瞭さを優先して +1 バイトを許容。旧出力の `bc` は曖昧さ（地名・暦年など）を解消できないため入力別名を廃止した。数式の `∵` は `cuz` に寄せる。過去の候補採点・バイト数は研究証跡として残す。
 
 **口語クリップ採点台帳:** 閉じた在庫の意味について口語・略記の候補（cuz / 4 / w/ / w/o / tho / esp. / oft / fr など）は [`fixtures/informal_candidates.json`](fixtures/informal_candidates.json) に実測トークン・バイトと reject 理由付きで記録する。tokens は公式 `estimate_tokens`、参照実測は tiktoken 0.14.0 の o200k_base（文中は先頭スペース付き）。採点の第一は o200k、第二はバイト。公式推定とずれる例: 文中の `4`（推定 1、o200k 2）、`especially`（推定 3、o200k 1）。「否定せず」「見送り可」とコメントに書くだけで採点集合から外すのは不可。AI 可読性は未測定。`tests/test_informal_candidates.py` が実測値と、勝者が現行 emit と一致すること（emit は変えない）を検証する。
 

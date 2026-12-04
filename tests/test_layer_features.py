@@ -425,7 +425,9 @@ def test_morpho_conjunction_inventory():
     assert "&" in out and "/" in out and "cuz" in out and "bc" not in out.split() and "therefore" in out  # ∴ removed
     assert m.canonicalize_closed("conjunction", "and") == "&"
     assert m.canonicalize_closed("conjunction", "because") == "cuz"
-    assert m.canonicalize_closed("conjunction", "bc") == "cuz"  # legacy input
+    assert m.canonicalize_closed("conjunction", "bc") is None  # ambiguous retired input
+    assert m.canonicalize_closed("conjunction", "∵") == "cuz"
+    assert m.conjunction_bit_cost("bc")["count"] == 0
     c = m.conjunction_bit_cost("a & b / c cuz d therefore e")
     assert c["bits_per"] == 2
     assert c["count"] >= 4
@@ -502,7 +504,8 @@ def test_morpho_preposition_inventory():
     c = m.preposition_bit_cost("with for ← @")
     assert c["bits_per"] == 2 and c["count"] == 4 and c["total_bits"] == 8
     assert m.canonicalize_closed("preposition", "from") == "←"
-    assert m.canonicalize_closed("preposition", "fr") == "←"  # alias
+    assert m.canonicalize_closed("preposition", "fr") is None  # ambiguous retired input
+    assert m.preposition_bit_cost("fr")["count"] == 0
     assert m.canonicalize_closed("preposition", "desde") == "←"
     assert m.canonicalize_closed("preposition", "con") == "with"
     assert m.canonicalize_closed("preposition", "pour") == "for"
@@ -1060,7 +1063,8 @@ def test_morpho_particle_inventory():
     assert m.canonicalize_closed("particle", "も", extended=True) == "+"
     assert m.canonicalize_closed("particle", "と", extended=True) == "&"
     assert m.canonicalize_closed("particle", "から", extended=True) == "←"
-    assert m.canonicalize_closed("particle", "fr", extended=True) == "←"
+    assert m.canonicalize_closed("particle", "fr", extended=True) is None
+    assert m.closed_bit_cost("particle", "fr", extended=True)["count"] == 0
     out = m.compress(
         "猫は魚を食べる。学校に行く。家で働く。駅まで歩く。",
         unique=False,
@@ -1133,7 +1137,7 @@ def test_morpho_compare_inventory():
 
 
 def test_morpho_from_arrow_and_ml_aliases():
-    """from/から → ← canonical; fr alias; ES/FR/DE prep+subject fold when bits match."""
+    """from/から → ← canonical; ambiguous fr removed; ES/FR/DE fold retains evidence."""
     m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     assert m.PREP_CANONICAL == ("with", "for", "←", "@")  # w/, 4 token losers
     assert m.PARTICLE_EXTENDED[-1] == "←"
