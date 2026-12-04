@@ -1596,10 +1596,9 @@
       ],
       "to": "cuz",
       "input_aliases": [
-        "bc",
         "∵"
       ],
-      "rationale": "because → cuz（読める口語クリップ。because/bc と同じ 1 トークン、bc 比 +1 バイトは意味の明瞭さで許容。bc/∵ は入力別名（input_aliases：旧出力の互換用で、from に入れると token/byte 負けゲートに掛かるため分離）。採点記録は MorphoZip/fixtures/informal_candidates.json）",
+      "rationale": "because → cuz（読める口語クリップ。because/bc と同じ 1 トークン、bc 比 +1 バイトは意味の明瞭さで許容。∵ は入力別名（input_aliases：from に入れると token/byte 負けゲートに掛かるため分離）。bc は曖昧略記のため入力別名からも廃止（#275）。採点記録は MorphoZip/fixtures/informal_candidates.json）",
       "inventory": "conjunction",
       "metrics": {
         "token": {

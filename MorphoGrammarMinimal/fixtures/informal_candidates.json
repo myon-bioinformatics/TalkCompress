@@ -43,7 +43,7 @@
           "sentence_tokens": 7,
           "o200k_tokens": 1,
           "o200k_sentence_tokens": 7,
-          "reject": "同トークン・1 バイト少ないが、British Columbia / before Christ 等と衝突する曖昧略記で読みにくい。旧 emit なので入力別名として残す"
+          "reject": "同トークン・1 バイト少ないが、British Columbia / before Christ 等と衝突する曖昧略記で読みにくい。入力別名も廃止（#275）"
         },
         {
           "form": "'cause",

@@ -94,14 +94,16 @@ def test_ai_readability_is_unmeasured():
         assert e["ai_readability"] == "未測定", e["meaning"]
 
 
-def test_winner_matches_engine_and_legacy_aliases():
+def test_winner_matches_engine_aliases():
     m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     e = _entry("because")
     assert e["winner"] in m.CONJ_CANONICAL
     out = m.compress("We left because it rained.", unique=False, etymon=False)
     assert "cuz" in out.split() and "bc" not in out.split() and "because" not in out
-    for src in ("because", "cuz", "bc", "∵"):
+    for src in ("because", "cuz", "∵"):
         assert m.canonicalize_closed("conjunction", src) == "cuz", src
+    # bc は曖昧略記として入力別名からも外した（#275）
+    assert m.canonicalize_closed("conjunction", "bc") is None
 
 
 def test_scored_winners_match_current_emit_without_changing_it():
@@ -139,6 +141,5 @@ def test_ledger_because_row_points_at_winner():
     assert row["to"] == _entry("because")["winner"]
     for a in row["input_aliases"]:
         assert m.canonicalize_closed("conjunction", a) == row["to"]
-    # ∵ は展開側で whereas に割り当て済み（既存仕様）なので、展開検証は cuz / 旧 bc のみ
-    for a in ("cuz", "bc"):
-        assert m.expand(a) == "because"
+    # ∵ は展開側で whereas に割り当て済み（既存仕様）なので、展開検証は cuz のみ
+    assert m.expand("cuz") == "because"
