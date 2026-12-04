@@ -9,6 +9,7 @@ import argparse, hashlib, json, urllib.request
 from pathlib import Path
 
 from scripts.fetch_l3_model import prepare
+from shared.llama_tokenizer import token_ids
 from .rulebook import RuleBook
 from .session_cost import measure_session
 
@@ -21,20 +22,15 @@ class LlamaTokenizer:
         self.timeout = timeout
         self.records: dict[str, list[int]] = {}
 
+    def _post(self, payload: dict) -> dict:
+        req = urllib.request.Request(self.url, data=json.dumps(payload).encode("utf-8"),
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=self.timeout) as response:
+            return json.load(response)
+
     def __call__(self, text: str) -> int:
         if text not in self.records:
-            body = json.dumps({"content": text, "add_special": False,
-                               "parse_special": False, "with_pieces": False}).encode("utf-8")
-            req = urllib.request.Request(self.url, data=body,
-                                         headers={"Content-Type": "application/json"})
-            with urllib.request.urlopen(req, timeout=self.timeout) as response:
-                payload = json.load(response)
-            tokens = payload.get("tokens")
-            if not isinstance(tokens, list) or any(type(t) is not int or t < 0 for t in tokens):
-                raise ValueError("/tokenize must return a list of nonnegative integer token IDs")
-            if not text and tokens:
-                raise ValueError("empty text must cost zero without special tokens")
-            self.records[text] = tokens
+            self.records[text] = token_ids(text, self._post)
         return len(self.records[text])
 
 
@@ -80,7 +76,8 @@ def main(argv=None) -> int:
         "implementation_sha256": {
             name: hashlib.sha256(Path(name).read_bytes()).hexdigest()
             for name in ("RulePeerCodec/session_tokens.py", "RulePeerCodec/session_cost.py",
-                         "RulePeerCodec/rulebook.py", "shared/l3_models.json")
+                         "RulePeerCodec/rulebook.py", "shared/l3_models.json",
+                         "shared/llama_tokenizer.py")
         },
         "status": "unmeasured",
         "fixture_sha256": hashlib.sha256(fixture_bytes).hexdigest(),

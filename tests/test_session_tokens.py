@@ -102,6 +102,9 @@ class SessionTokenTests(unittest.TestCase):
             report = json.loads(output.read_text())
             self.assertEqual(status, 0)
             self.assertEqual(report['status'], 'measured')
+            import hashlib
+            self.assertEqual(report['implementation_sha256']['shared/llama_tokenizer.py'],
+                             hashlib.sha256(Path('shared/llama_tokenizer.py').read_bytes()).hexdigest())
             self.assertEqual(report['semantic_understanding']['status'], 'unmeasured')
             self.assertIsNone(report['task_success']['success_rate'])
             self.assertTrue(report['costs']['tokens']['repeated']['exact_roundtrip'])

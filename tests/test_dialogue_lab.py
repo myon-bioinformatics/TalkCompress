@@ -169,11 +169,30 @@ def test_client_does_not_accept_non_object_json(monkeypatch):
         client.ask('receiver', 'fixture')
 
 
-def test_tokenizer_unavailable_is_not_silently_an_estimate(monkeypatch):
+@pytest.mark.parametrize('response', [None, [], {}, {'tokens': 42}, {'tokens': [True]},
+                                      {'tokens': [-1]}, {'tokens': [1.5]}, {'tokens': ['1']}])
+def test_tokenizer_unavailable_is_not_silently_an_estimate(monkeypatch, response):
     client = Client('http://127.0.0.1:8080')
-    monkeypatch.setattr(client, 'post', lambda *args: {'tokens': 42})
+    monkeypatch.setattr(client, 'post', lambda *args: response)
     with pytest.raises(ValueError, match='tokenizer'):
         client.tokens('text')
+
+
+def test_dialogue_uses_shared_tokenizer_wire_policy(monkeypatch):
+    client = Client('http://127.0.0.1:8080')
+    calls = []
+    def post(path, payload):
+        calls.append((path, payload))
+        return {'tokens': [0, 5] if payload['content'] else []}
+    monkeypatch.setattr(client, 'post', post)
+    assert client.tokens('日本語<|im_start|>') == 2
+    assert client.tokens('') == 0
+    assert calls == [('/tokenize', {'content': text, 'add_special': False,
+                                    'parse_special': False, 'with_pieces': False})
+                     for text in ('日本語<|im_start|>', '')]
+    monkeypatch.setattr(client, 'post', lambda *args: {'tokens': [1]})
+    with pytest.raises(ValueError, match='empty text'):
+        client.tokens('')
 
 
 def test_proposer_gets_same_length_limit_as_validator_and_precise_feedback():

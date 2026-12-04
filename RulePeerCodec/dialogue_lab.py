@@ -13,6 +13,7 @@ if __name__ == '__main__' and not __package__:
     import sys
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from RulePeerCodec.rulebook import RuleBook
+from shared.llama_tokenizer import token_ids
 
 FIELDS = {'service', 'environment', 'action', 'condition', 'retries', 'keep_backup'}
 INSTRUCTION = (
@@ -125,11 +126,7 @@ class Client:
             return json.load(response)
 
     def tokens(self, text: str) -> int:
-        response = self.post('/tokenize', {'content': text, 'add_special': False, 'parse_special': False})
-        tokens = response['tokens']
-        if not isinstance(tokens, list):
-            raise ValueError('tokenizer did not return tokens')
-        return len(tokens)
+        return len(token_ids(text, lambda payload: self.post('/tokenize', payload)))
 
     def ask(self, role: str, prompt: str, max_tokens: int = 256) -> dict:
         payload = {'messages': [{'role': 'system', 'content': INSTRUCTION},

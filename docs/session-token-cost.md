@@ -62,6 +62,10 @@ needed.
 
 ## Accounting policy
 
+`shared/llama_tokenizer.py` owns the strict ordinary-text token-ID protocol;
+the session cache and dialogue lab share it. New session reports include its
+source hash; previously recorded experiments remain unchanged.
+
 - The compact `export_rules()` JSON is distributed once; each original,
   encoded message, and nonempty retransmission is a separate tokenization.
 - Requests explicitly set `add_special=false`, `parse_special=false`, and
