@@ -195,3 +195,72 @@ def test_old_bracket_entry_files_are_removed():
     assert not (ROOT / "scripts/bracket_roles.py").exists()
     assert (ROOT / "talklib/bracket_chunk.py").is_file()
     assert (ROOT / "talklib/bracket_roles.py").is_file()
+
+
+@pytest.mark.parametrize("variant", ["package", "module", "function", "local", "combined", "stale-reference"])
+def test_relocation_bracket_dependency(variant, record_property):
+    """Observe the actual provider/consumer in a declared, relocated file set."""
+    import json
+    import os
+    from shared import load_vendored
+
+    xp = load_vendored("talkcompress_xprobe", "vendor/xprobe.py")
+    cli = load_vendored("talkcompress_cli_args", "vendor/cli_args.py")
+    provider = "talklib/bracket_chunk.py"
+    consumer = "talklib/bracket_roles.py"
+    files = {provider: provider, consumer: consumer}
+    options = {}
+    if variant in ("package", "combined"):
+        files = {name: name.replace("talklib/", "probe_pkg/") for name in files}
+    if variant in ("module", "combined"):
+        files[provider] = files[provider].replace("bracket_chunk.py", "probe_chunk.py")
+        options["python_renames"] = {consumer: {"bracket_chunk": "probe_chunk"}}
+    if variant in ("function", "combined", "stale-reference"):
+        rules = options.setdefault("python_renames", {})
+        rules[provider] = {"chunks": "probe_chunks"}
+        if variant != "stale-reference":
+            rules.setdefault(consumer, {})["chunks"] = "probe_chunks"
+    if variant == "local":
+        options["python_renames"] = {consumer: {"multi": "probe_multi"}}
+        options["python_rename_scopes"] = {consumer: "_fmt"}
+
+    # Resolve only the declared entry and provider, not the original checkout.
+    # The relative import inside bracket_roles is exercised without patching it.
+    code = """
+import importlib, json, pathlib, sys
+root, entry, provider = map(pathlib.Path, sys.argv[1:])
+sys.path.insert(0, str(root))
+module = ".".join(entry.relative_to(root).with_suffix("").parts)
+roles = importlib.import_module(module)
+assert pathlib.Path(roles.__file__).resolve() == entry.resolve()
+assert pathlib.Path(roles.bc.__file__).resolve() == provider.resolve()
+sample = "in possession of good fortune, for Paris, must"
+assert roles.apply(sample, "P2") == "in(possession) of({good fortune}), for(Paris), must"
+assert roles.apply("in Zu\\u0308rich for Paris, now", "P1") == "in Zürich for(Paris), now"
+rows = roles.measure({"x.txt": sample}, lambda s: s, len)
+print(json.dumps(rows, sort_keys=True, ensure_ascii=True))
+"""
+
+    def observe(workspace, placements):
+        cwd = workspace / "empty"
+        cwd.mkdir()
+        env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ}
+        env.update({key: str(cwd) for key in ("HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR")})
+        return cli.run_command_bytes(
+            cli.Command((sys.executable, "-I", "-S", "-B", "-c", code,
+                         str(workspace), str(placements[consumer]), str(placements[provider]))),
+            cwd=cwd, env=cli.build_env(env, inherit=False), stdin=b"",
+            timeout=15, max_output_bytes=64 * 1024,
+        ).stdout
+
+    before = {name: (ROOT / name).read_bytes() for name in files}
+    report = xp.relocation_probe(ROOT, files, observe=observe, **options)
+    record_property("relocation_report", json.dumps(report, sort_keys=True))
+    assert report["baseline_sha256"], report
+    if variant == "stale-reference":
+        assert report["status"] == "relocated_failed", report
+        assert report["error_type"] == "CalledProcessError", report
+    else:
+        assert report["status"] == "pass", report
+        assert report["baseline_sha256"] == report["relocated_sha256"], report
+    assert before == {name: (ROOT / name).read_bytes() for name in files}

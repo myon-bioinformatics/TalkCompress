@@ -29,6 +29,17 @@ jobs:
           candidate-versions: "3.12"
           case: >-
             {"script":"talkcompress.py","args":["text","--pipeline","C,E","--text","um thank you for your information"]}
+      - name: Bracket relocation acceptance (Python 3.12)
+        if: ${{ !cancelled() }}
+        run: uv run --locked --python 3.12 python -m pytest -q tests/test_bracket_experiments.py -k relocation_bracket_dependency --junitxml build/test-results/pytest-relocation-3.12.xml
+      - name: Preserve relocation JUnit
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit-pyrelocation-3.12
+          path: build/test-results/pytest-relocation-3.12.xml
+          if-no-files-found: warn
+          retention-days: 14
 
   changes:
     name: Change detection
@@ -165,7 +176,7 @@ jobs:
     with:
       producer-failed: ${{ contains(needs.*.result, 'failure') }}
       commit-sha: ${{ github.event.pull_request.head.sha || github.sha }}
-      expected-reports: ${{ needs.browser.result == 'skipped' && '["junit-py3.15/pytest-3.15.xml"]' || '["junit-py3.15/pytest-3.15.xml","junit-pybrowser/pytest-browser.xml"]' }}
+      expected-reports: ${{ needs.browser.result == 'skipped' && '["junit-py3.15/pytest-3.15.xml","junit-pyrelocation-3.12/pytest-relocation-3.12.xml"]' || '["junit-py3.15/pytest-3.15.xml","junit-pyrelocation-3.12/pytest-relocation-3.12.xml","junit-pybrowser/pytest-browser.xml"]' }}
       artifact-pattern: "junit-py*"
       transport-artifacts: ${{ needs.changes.outputs.run_all != 'false' && needs.test.result != 'skipped' && '["onto-snapshot-history/onto-snapshot-history.json"]' || '[]' }}
       output-artifact: "failure-identity"
