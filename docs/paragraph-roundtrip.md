@@ -23,6 +23,10 @@ sentences, e.g. en-flores-05).
 
 ## Methods
 
+The recorded 2026-11-13 method labels below are frozen provenance. Current
+execution uses `B-final-token` and `--final-token`; the historical label is not
+accepted as a router input.
+
 DensityFacadeRoute with CLI defaults: `control` (uncompressed), `C`, `E`, `CE`, `CEF` (= C,E,B-final-zh-de,
 what `--auto` picks for Latin-script prose), `BEF` (B,E,B-final-zh-de). Only `control`, `CEF` and
 `BEF` are judged; the others are tokens/bytes only. `control` measures how much the judge rewrites a

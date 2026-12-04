@@ -329,7 +329,7 @@ uv run python RulePeerCodec/rule_peer_codec.py rule-negotiate --state book.json 
 uv run python talkcompress.py text --layer B --translate-min --text "Good morning. See you later."
 
 # 最終トークン削減（複合形/ZH densifier・ES/FR 短時制・zh|de；--auto でも末尾に付く）
-uv run python talkcompress.py text --pipeline C,E --final-zh-de \
+uv run python talkcompress.py text --pipeline C,E --final-token \
   --text "I will go to the train station as soon as possible."
 
 # C: 台帳（左右・前後・接続詞英語短形）/ chat パック

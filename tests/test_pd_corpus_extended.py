@@ -46,5 +46,5 @@ def test_extended_corpus_zero_crash(fname):
         assert not out.lstrip().startswith(","), (fname, s, out)
         assert ",," not in out or ",," in s, (fname, s, out)
         if i in sub:
-            out2 = dz.run_pipeline(["C", "E", "B-final-zh-de"], s, args)
+            out2 = dz.run_pipeline(["C", "E", "B-final-token"], s, args)
             assert isinstance(out2, str) and out2.strip(), (fname, s)

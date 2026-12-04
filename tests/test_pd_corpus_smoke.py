@@ -151,7 +151,7 @@ def test_pd_corpus_random_compress_c_e_final(passages, pd_seed, pd_n):
 
     for p in chosen:
         text, meta = _slice_passage(rng, p)
-        out = dz.run_pipeline(["C", "E", "B-final-zh-de"], text, args)
+        out = dz.run_pipeline(["C", "E", "B-final-token"], text, args)
         assert isinstance(out, str)
         assert out.strip()
         # Soft non-increase on whitespace tokens preferred; allow equal

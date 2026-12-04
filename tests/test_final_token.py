@@ -151,39 +151,55 @@ def test_i_went_maps_to_fui():
     assert t.estimate_tokens(out) < t.estimate_tokens("I went home.")
 
 
-def test_pipeline_parse_final_token_alias():
+def test_pipeline_parse_final_token():
     d = _density()
-    assert d.parse_pipeline("C,E,final-token") == ["C", "E", "B-final-zh-de"]
-    assert d.FINAL_TOKEN_STEP == d.FINAL_ZH_DE_STEP
+    assert d.parse_pipeline("C,E,B-final-token") == ["C", "E", "B-final-token"]
+    assert d.FINAL_TOKEN_STEP == "B-final-token"
 
 
-def test_pipeline_ends_with_final_zh_de_on_auto():
+def test_pipeline_ends_with_final_token_on_auto():
     d = _density()
     from argparse import Namespace
 
     layers = d.choose_auto_layers(
         "um thank you for your information please",
-        Namespace(auto_machine=False, no_final_zh_de=False),
+        Namespace(auto_machine=False, no_final_token=False),
     )
-    assert layers[-1] == d.FINAL_ZH_DE_STEP
+    assert layers[-1] == d.FINAL_TOKEN_STEP
 
 
-def test_pipeline_parse_final_step():
+def test_retired_final_step_names_are_rejected():
+    import pytest
     d = _density()
-    assert d.parse_pipeline("C,E,final-zh-de") == ["C", "E", "B-final-zh-de"]
-    assert d.parse_pipeline("C,E,zhde") == ["C", "E", "B-final-zh-de"]
+    for retired in ("B-final-zh-de", "final-zh-de", "zhde", "zh-de", "final_token", "final-token"):
+        with pytest.raises(SystemExit, match="unknown pipeline layer"):
+            d.parse_pipeline("C,E," + retired)
 
 
-def test_with_final_zh_de_flag():
+def test_retired_final_cli_options_are_rejected():
+    import pytest
+    d = _density()
+    for retired in ("--final-zh-de", "--no-final-zh-de"):
+        with pytest.raises(SystemExit) as error:
+            d.build_parser().parse_args([retired])
+        assert error.value.code == 2
+    with pytest.raises(SystemExit) as error:
+        _mosaic().main(["--final-zh-de"])
+    assert error.value.code == 2
+    assert d.build_parser().parse_args(["--final-token"]).final_token
+    assert d.build_parser().parse_args(["--no-final-token"]).no_final_token
+
+
+def test_with_final_token_flag():
     d = _density()
     from argparse import Namespace
 
     base = ["C", "E"]
-    on = d.with_final_zh_de(base, Namespace(final_zh_de=True, no_final_zh_de=False, auto=False))
-    assert on == ["C", "E", "B-final-zh-de"]
-    off = d.with_final_zh_de(
-        ["C", "E", "B-final-zh-de"],
-        Namespace(final_zh_de=True, no_final_zh_de=True, auto=False),
+    on = d.with_final_token(base, Namespace(final_token=True, no_final_token=False, auto=False))
+    assert on == ["C", "E", "B-final-token"]
+    off = d.with_final_token(
+        ["C", "E", "B-final-token"],
+        Namespace(final_token=True, no_final_token=True, auto=False),
     )
     assert off == ["C", "E"]
 
@@ -192,10 +208,10 @@ def test_run_pipeline_order_ends_with_final(capsys):
     d = _density()
 
     text = "Meet me at the train station."
-    args = ns(final_zh_de=True, no_final_zh_de=False, translate_engine="fixture")
+    args = ns(final_token=True, no_final_token=False, translate_engine="fixture")
     trace: list = []
-    out = d.run_pipeline(["C", "E", "B-final-zh-de"], text, args, trace=trace)
-    assert trace[-1]["layer"] == "B-final-zh-de"
+    out = d.run_pipeline(["C", "E", "B-final-token"], text, args, trace=trace)
+    assert trace[-1]["layer"] == "B-final-token"
     assert "Bahnhof" in out
     # token drop vs raw
     t = _mosaic()

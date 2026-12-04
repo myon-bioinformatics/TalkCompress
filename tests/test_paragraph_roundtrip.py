@@ -98,6 +98,12 @@ def test_o200k_counts_match_tiktoken_on_a_sample():
         assert it["methods"]["CEF"]["o200k"] == pr.o200k(it["methods"]["CEF"]["text"])
 
 
+def test_historical_method_labels_are_evidence_only():
+    assert pr.FINAL == pr.density().FINAL_TOKEN_STEP == "B-final-token"
+    assert ITEMS["methods"]["CEF"] == "C,E,B-final-zh-de"
+    assert pr.METHODS["CEF"] == ["C", "E", pr.FINAL]
+
+
 def test_compression_is_reproducible_on_a_sample():
     for pid in ("en-pd-01", "pt-flores-01"):
         for m in ("CEF", "BEF"):

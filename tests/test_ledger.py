@@ -980,8 +980,8 @@ def test_ever_family_no_matter_to_ever():
     assert "I'll" in out or "i'll" in out.lower()
 
 
-def test_ever_family_staged_before_final_zh_de_keeps_asap():
-    """C then B-final-zh-de: -ever applies; ASAP stays preferred over 尽快."""
+def test_ever_family_staged_before_final_token_keeps_asap():
+    """C then B-final-token: -ever applies; ASAP stays preferred over 尽快."""
     from tests._helpers import ns
 
     s = _load("ShorthandSessionEdge.shorthand_session_edge")
@@ -1010,12 +1010,12 @@ def test_ever_family_staged_before_final_zh_de_keeps_asap():
     assert "Bahnhof" in final or "iré" in final
 
     trace: list = []
-    args = ns(final_zh_de=True, no_final_zh_de=False, translate_engine="fixture")
-    pipe = d.run_pipeline(["C", "B-final-zh-de"], src, args, trace=trace)
+    args = ns(final_token=True, no_final_token=False, translate_engine="fixture")
+    pipe = d.run_pipeline(["C", "B-final-token"], src, args, trace=trace)
     assert "however" in pipe.lower()
     assert "ASAP" in pipe
     assert "尽快" not in pipe
-    assert trace[-1]["layer"] == "B-final-zh-de"
+    assert trace[-1]["layer"] == "B-final-token"
 
 
 def test_however_hard_not_tho_after_ce():

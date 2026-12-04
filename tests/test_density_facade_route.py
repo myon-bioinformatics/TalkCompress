@@ -1,7 +1,7 @@
-"""DensityFacadeRoute (D) CLI: --hist-state、--final-zh-de と --mode、stdout と --out の改行。
+"""DensityFacadeRoute (D) CLI: --hist-state、--final-token と --mode、stdout と --out の改行。
 
 - density_hist_state
-- density_mode_final_pass: --final-zh-de must not turn a non-compress --mode into compress (DensityFacadeRoute).
+- density_mode_final_pass: --final-token must not turn a non-compress --mode into compress (DensityFacadeRoute).
 - density_output_newlines: Density's stdout and --out agree after Shorthand preserves line endings.
 """
 
@@ -80,7 +80,7 @@ def test_density_hist_state_keeps_independent_budget(tmp_path):
 
 # ──── density_mode_final_pass ─────────────────────────────────────
 
-"""--final-zh-de must not turn a non-compress --mode into compress (DensityFacadeRoute)."""
+"""--final-token must not turn a non-compress --mode into compress (DensityFacadeRoute)."""
 
 
 _spec = importlib.util.spec_from_file_location("density_facade_route_mode_final", ROOT / "DensityFacadeRoute" / "density_facade_route.py")
@@ -107,19 +107,19 @@ def _run_density_mode_final_pass(capsys, *argv: str) -> tuple[str, str]:
     ],
 )
 def test_final_flag_keeps_mode(capsys, argv):
-    assert _run_density_mode_final_pass(capsys, *argv, "--final-zh-de")[0] == _run_density_mode_final_pass(capsys, *argv)[0]
+    assert _run_density_mode_final_pass(capsys, *argv, "--final-token")[0] == _run_density_mode_final_pass(capsys, *argv)[0]
 
 
 def test_final_flag_still_appended_on_compress(capsys):
-    _, err = _run_density_mode_final_pass(capsys, "--layer", "C", "--final-zh-de", "--trace", "--text", "für die Bürger")
+    _, err = _run_density_mode_final_pass(capsys, "--layer", "C", "--final-token", "--trace", "--text", "für die Bürger")
     layers = [t["layer"] for t in json.loads(err.strip().splitlines()[-1])["trace"]]
-    assert layers == ["C", dz_density_mode_final_pass.FINAL_ZH_DE_STEP]
+    assert layers == ["C", dz_density_mode_final_pass.FINAL_TOKEN_STEP]
 
 
 def test_final_flag_still_appended_on_encode(capsys):
-    _, err = _run_density_mode_final_pass(capsys, "--layer", "A", "--key", "k" * 32, "--final-zh-de", "--trace", "--text", "hello")
+    _, err = _run_density_mode_final_pass(capsys, "--layer", "A", "--key", "k" * 32, "--final-token", "--trace", "--text", "hello")
     layers = [t["layer"] for t in json.loads(err.strip().splitlines()[-1])["trace"]]
-    assert layers == ["A", dz_density_mode_final_pass.FINAL_ZH_DE_STEP]
+    assert layers == ["A", dz_density_mode_final_pass.FINAL_TOKEN_STEP]
 
 
 # ──── density_output_newlines ─────────────────────────────────────
@@ -151,12 +151,12 @@ def test_decode_with_final_flag_preserves_original_task(capsys):
                     "--text", "hello world"]) == 0
     encrypted = capsys.readouterr().out.rstrip("\n")
     assert dz.main(["--layer", "A", "--mode", "decode", "--key", key,
-                    "--text", encrypted, "--final-zh-de"]) == 0
+                    "--text", encrypted, "--final-token"]) == 0
     assert capsys.readouterr().out == "hello world\n"
 
 
 def test_explicit_encode_mode_keeps_requested_final_pass(capsys):
     assert dz.main(["--layer", "A", "--mode", "encode", "--key", "k" * 32,
-                    "--text", "hello", "--final-zh-de", "--trace"]) == 0
+                    "--text", "hello", "--final-token", "--trace"]) == 0
     trace = json.loads(capsys.readouterr().err.strip().splitlines()[-1])["trace"]
-    assert [step["layer"] for step in trace] == ["A", dz.FINAL_ZH_DE_STEP]
+    assert [step["layer"] for step in trace] == ["A", dz.FINAL_TOKEN_STEP]

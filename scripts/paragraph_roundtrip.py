@@ -73,7 +73,10 @@ LANG_NAMES = {"en": "English", "de": "German", "es": "Spanish", "fr": "French", 
               "ja": "Japanese", "zh": "Chinese", "it": "Italian", "nl": "Dutch", "el": "Greek",
               "cs": "Czech", "pl": "Polish", "la": "Latin"}
 
-FINAL = "B-final-zh-de"
+FINAL = "B-final-token"
+# The fixed para20261113 evidence uses this original method label. It is
+# serialized as provenance only; the live router never accepts the retired ID.
+RECORDED_FINAL_LABEL = "B-final-zh-de"
 METHODS = {"control": [], "C": ["C"], "E": ["E"], "CE": ["C", "E"],
            "CEF": ["C", "E", FINAL], "BEF": ["B", "E", FINAL]}
 JUDGED = ("control", "CEF", "BEF")
@@ -155,7 +158,8 @@ def build_items(sources: dict, *, tokens=o200k, comp=compress) -> dict:
             t = sum(i["methods"][m]["o200k"] for i in rows); b = sum(i["methods"][m]["bytes"] for i in rows)
             summary.setdefault(m, {})[scope] = {"paragraphs": len(rows), "o200k": [t0, t], "bytes": [b0, b],
                                                 "o200k_delta_pct": pct(t, t0), "bytes_delta_pct": pct(b, b0)}
-    return {"run": RUN, "methods": {m: ",".join(v) or "identity" for m, v in METHODS.items()},
+    return {"run": RUN, "methods": {m: ",".join(RECORDED_FINAL_LABEL if layer == FINAL else layer for layer in v)
+                                     or "identity" for m, v in METHODS.items()},
             "judged_methods": list(JUDGED), "sources_sha256": sha256(dumps(sources)),
             "tokenizer": "o200k_base (tiktoken), whole paragraph, no leading space",
             "items": items, "summary": summary}

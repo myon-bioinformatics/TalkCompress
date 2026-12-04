@@ -339,9 +339,9 @@ def test_abrupt_fragments_ce_no_crash():
 
 
 def test_abrupt_fragments_ceb_final_no_crash():
-    """Same fragments through C→E→B-final-zh-de (still no restoration bar)."""
+    """Same fragments through C→E→B-final-token (still no restoration bar)."""
     for name, src in _ABRUPT_FRAGMENTS:
-        out = _run_layers(src, ["C", "E", "B-final-zh-de"])
+        out = _run_layers(src, ["C", "E", "B-final-token"])
         _soft_ok(src, out, meta={"id": name, "layer": "CEB", "source": "fabricated"})
 
 
@@ -388,7 +388,7 @@ def test_pd_mid_split_random_ce(pd_texts, mid_seed, mid_n):
 
 
 def test_pd_mid_split_ceb_final(pd_texts, mid_seed, mid_n):
-    """Offset seed: PD mid-splits through C→E→B-final-zh-de."""
+    """Offset seed: PD mid-splits through C→E→B-final-token."""
     rng = random.Random(mid_seed + 23)
     n = min(mid_n, len(pd_texts))
     for p in rng.sample(pd_texts, n):
@@ -396,7 +396,7 @@ def test_pd_mid_split_ceb_final(pd_texts, mid_seed, mid_n):
         if got is None:
             continue
         chunk, meta = got
-        out = _run_layers(chunk, ["C", "E", "B-final-zh-de"])
+        out = _run_layers(chunk, ["C", "E", "B-final-token"])
         _soft_ok(
             chunk,
             out,
@@ -444,7 +444,7 @@ def test_translated_mid_cjk_ceb(translated_texts, mid_seed):
         if got is None:
             continue
         chunk, meta = got
-        out = _run_layers(chunk, ["C", "E", "B-final-zh-de"])
+        out = _run_layers(chunk, ["C", "E", "B-final-token"])
         _soft_ok(
             chunk,
             out,

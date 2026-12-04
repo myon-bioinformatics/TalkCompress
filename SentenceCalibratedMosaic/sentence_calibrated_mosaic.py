@@ -19,13 +19,13 @@ accepts any language present in the fixtures. Live MT is opt-in via
 fan out to target langs **in parallel**, then rank by shortness + low 揺らぎ
 (ambiguity). Unlike ShorthandSessionEdge (C), B does **not** apply the agreed ledger.
 
-Final token pass (``final_token_pass`` / ``--final-zh-de``): last-stage
+Final token pass (``final_token_pass`` / ``--final-token``): last-stage
 cheapest-token candidates — compounds (incl. adj+noun), ZH densifiers, short tense
 conjugations (live Romance es/fr/pt + nl/el, plus one AI-round-tripped Latin
 future veniam, via ``FINAL_TENSE_LANGS``; going-to
 guard on progressive *going), then sentence minify restricted to ``zh|de``. Aims
 to **reduce** ``estimate_tokens``. Wired by DensityFacadeRoute as the pipeline end after
-A–E (``B-final-zh-de``). Prefer both token+utf8 shrink; token-only wins must be
+A–E (``B-final-token``). Prefer both token+utf8 shrink; token-only wins must be
 dictionary-clear and documented. 複合名詞 etc. are labels for candidate forms, not
 a noun-only policy. Sibling banks ``pt_el_latin_phrases.json`` /
 ``pt_el_latin_tense.json`` add living PT/EL/IT and scholarly Latin shorts without
@@ -1744,7 +1744,7 @@ def final_token_pass(
     (ZH/DE compounds, EN acronyms, plus sibling pt/el/it/living-la via cheapest),
     (2) short conjugations (es_fr_tense + sibling pt/el gaps),
     (3) per-sentence minify restricted to ``FINAL_TOKEN_LANGS`` (zh|de).
-    DensityFacadeRoute runs this last as ``B-final-token`` / ``B-final-zh-de``.
+    DensityFacadeRoute runs this last as ``B-final-token``.
     """
     out = unicodedata.normalize("NFC", text or "")
     if not out.strip():
@@ -1823,7 +1823,7 @@ def main(argv: list[str] | None = None) -> int:
         help="optional comma-separated lang filter for translate-min (default: all bank langs)",
     )
     p.add_argument(
-        "--final-zh-de",
+        "--final-token",
         action="store_true",
         help="final-stage ZH/DE token pass: phrase densifiers + sentence minify allow_langs=zh,de",
     )
@@ -1852,7 +1852,7 @@ def main(argv: list[str] | None = None) -> int:
     allow = {x.strip() for x in args.allow_langs.split(",") if x.strip()} or None
     phrase_bank = args.zh_de_phrase_bank or None
     tense_bank = args.es_fr_tense_bank or None
-    if args.final_zh_de and args.mode in ("tag", "compress"):
+    if args.final_token and args.mode in ("tag", "compress"):
         text = final_token_pass(
             text,
             phrase_bank=phrase_bank,

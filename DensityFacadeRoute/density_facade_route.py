@@ -13,8 +13,7 @@ Density façade: ``--compare`` / ``--budget`` / ``--stats`` surface token-ish
 metrics (budget, ``content_token_loss``, TokenCostHeuristic ``estimate_tokens`` via wiring) and
 bit-ish metrics (E ``density()`` / ``pronoun_bit_cost`` aggregated here).
 TokenCostHeuristic owns ``estimate_tokens``; E owns pronoun inventory bits; C owns the ledger.
-Final pipeline step ``B-final-zh-de`` / ``B-final-token`` (``--final-zh-de`` /
-``--final-token`` / ``--auto`` default end): B ``final_token_pass`` — phrase candidate bank (ZH/DE compounds, EN acronyms
+Final pipeline step ``B-final-token`` (``--final-token`` / ``--auto`` default end): B ``final_token_pass`` — phrase candidate bank (ZH/DE compounds, EN acronyms
 via cheapest) + ES/FR short tense + zh|de sentence minify to **reduce** tokens
 after A–E (複合名詞 etc. are candidate labels, not a noun-only policy).
 
@@ -55,18 +54,10 @@ _LAYER_ALIASES: dict[str, str] = {
     "identity": "identity",
     "skip": "identity",
     # Final token pass (B-owned; not a new layer letter).
-    # Canonical id stays B-final-zh-de for CLI compat; prefer final-token aliases.
-    "b-final-zh-de": "B-final-zh-de",
-    "final-zh-de": "B-final-zh-de",
-    "zhde": "B-final-zh-de",
-    "zh-de": "B-final-zh-de",
-    "b-final-token": "B-final-zh-de",
-    "final-token": "B-final-zh-de",
-    "final_token": "B-final-zh-de",
+    "b-final-token": "B-final-token",
 }
 
-FINAL_ZH_DE_STEP = "B-final-zh-de"
-FINAL_TOKEN_STEP = FINAL_ZH_DE_STEP  # preferred name
+FINAL_TOKEN_STEP = "B-final-token"
 
 
 def resolve_layer(raw: str) -> str:
@@ -76,17 +67,6 @@ def resolve_layer(raw: str) -> str:
     low = key.lower()
     if low in _LAYER_ALIASES:
         return _LAYER_ALIASES[low]
-    # Preserve synthetic final-step id
-    if low in (
-        "b-final-zh-de",
-        "final-zh-de",
-        "zhde",
-        "zh-de",
-        "b-final-token",
-        "final-token",
-        "final_token",
-    ):
-        return FINAL_ZH_DE_STEP
     return key.upper()
 
 
@@ -101,7 +81,7 @@ def parse_pipeline(raw: str) -> list[str]:
             raise SystemExit("D (DensityFacadeRoute) is this router; omit from --pipeline")
         if layer == "identity":
             continue
-        if layer == FINAL_ZH_DE_STEP:
+        if layer == FINAL_TOKEN_STEP:
             continue
         if layer not in ("A", "B", "C", "E"):
             raise SystemExit(f"unknown pipeline layer: {layer}")
@@ -151,8 +131,8 @@ _PROFILE_FLAG_KEYS = (
     "translate_min",
     "translation_bank",
     "translate_engine",
-    "final_zh_de",
-    "no_final_zh_de",
+    "final_token",
+    "no_final_token",
     "zh_de_phrase_bank",
     "es_fr_tense_bank",
     "hex_nums",
@@ -214,8 +194,6 @@ def apply_profile(args: argparse.Namespace, profile: dict[str, Any], *, cli_expl
         "translate-min": "translate_min",
         "translation-bank": "translation_bank",
         "translate-engine": "translate_engine",
-        "final-zh-de": "final_zh_de",
-        "no-final-zh-de": "no_final_zh_de",
         "zh-de-phrase-bank": "zh_de_phrase_bank",
         "es-fr-tense-bank": "es_fr_tense_bank",
         "hex-nums": "hex_nums",
@@ -572,7 +550,7 @@ def _run_e(text: str, args: argparse.Namespace) -> str:
     return out
 
 
-def _run_final_zh_de(text: str, args: argparse.Namespace) -> str:
+def _run_final_token(text: str, args: argparse.Namespace) -> str:
     """B final token pass — compounds/ZH densifiers + ES/FR tense + zh|de minify."""
     from SentenceCalibratedMosaic import sentence_calibrated_mosaic as t
     bank = getattr(args, "translation_bank", None) or None
@@ -624,8 +602,8 @@ def transform_line(
         out = _run_c(text, args)
     elif layer == "E":
         out = _run_e(text, args)
-    elif layer == FINAL_ZH_DE_STEP:
-        out = _run_final_zh_de(text, args)
+    elif layer == FINAL_TOKEN_STEP:
+        out = _run_final_token(text, args)
     else:
         raise SystemExit(f"unhandled layer: {layer}")
     if trace is not None:
@@ -641,18 +619,18 @@ def transform_line(
     return out
 
 
-def with_final_zh_de(layers: list[str], args: argparse.Namespace) -> list[str]:
-    """Append ``B-final-zh-de`` when ``--final-zh-de``/``--final-token`` (or auto) asks for it.
+def with_final_token(layers: list[str], args: argparse.Namespace) -> list[str]:
+    """Append ``B-final-token`` when ``--final-token`` (or auto) asks for it.
 
-    ``--no-final-zh-de`` always suppresses. Explicit pipeline already containing
+    ``--no-final-token`` always suppresses. Explicit pipeline already containing
     the step is left unchanged. ``--auto`` enables via ``choose_auto_layers``.
     """
     out = list(layers)
-    if getattr(args, "no_final_zh_de", False):
-        return [x for x in out if x != FINAL_ZH_DE_STEP]
-    want = bool(getattr(args, "final_zh_de", False)) or bool(getattr(args, "auto", False))
-    if want and FINAL_ZH_DE_STEP not in out:
-        out.append(FINAL_ZH_DE_STEP)
+    if getattr(args, "no_final_token", False):
+        return [x for x in out if x != FINAL_TOKEN_STEP]
+    want = bool(getattr(args, "final_token", False)) or bool(getattr(args, "auto", False))
+    if want and FINAL_TOKEN_STEP not in out:
+        out.append(FINAL_TOKEN_STEP)
     return out
 
 
@@ -795,10 +773,10 @@ def choose_auto_layers(text: str, args: argparse.Namespace) -> list[str]:
 
     if getattr(args, "auto_machine", False) and _resolve_zip_key(args):
         layers = layers + ["A"]
-    # Default end of --auto: ZH/DE token densify (unless --no-final-zh-de)
-    if not getattr(args, "no_final_zh_de", False):
-        if FINAL_ZH_DE_STEP not in layers:
-            layers = layers + [FINAL_ZH_DE_STEP]
+    # Default end of --auto: ZH/DE token densify (unless --no-final-token)
+    if not getattr(args, "no_final_token", False):
+        if FINAL_TOKEN_STEP not in layers:
+            layers = layers + [FINAL_TOKEN_STEP]
     return layers
 
 
@@ -1136,18 +1114,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="SentenceCalibratedMosaic: fixture=bank only (default); argos/deep=opt-in live MT if installed",
     )
     p.add_argument(
-        "--final-zh-de",
         "--final-token",
-        dest="final_zh_de",
         action="store_true",
-        help="append B-final-token / B-final-zh-de (phrase candidates + ES/FR tense + zh|de) as last step; on by default with --auto",
+        help="append B-final-token (phrase candidates + ES/FR tense + zh|de) as last step; on by default with --auto",
     )
     p.add_argument(
-        "--no-final-zh-de",
         "--no-final-token",
-        dest="no_final_zh_de",
         action="store_true",
-        help="suppress the final token pass (overrides --final-zh-de/--final-token / --auto default)",
+        help="suppress the final token pass (overrides --final-token / --auto default)",
     )
     p.add_argument(
         "--zh-de-phrase-bank",
@@ -1217,10 +1191,8 @@ def main(argv: list[str] | None = None) -> int:
         "--translate-min": "translate_min",
         "--translation-bank": "translation_bank",
         "--translate-engine": "translate_engine",
-        "--final-zh-de": "final_zh_de",
-        "--final-token": "final_zh_de",
-        "--no-final-zh-de": "no_final_zh_de",
-        "--no-final-token": "no_final_zh_de",
+        "--final-token": "final_token",
+        "--no-final-token": "no_final_token",
         "--zh-de-phrase-bank": "zh_de_phrase_bank",
         "--es-fr-tense-bank": "es_fr_tense_bank",
         "--hex-nums": "hex_nums",
@@ -1273,8 +1245,8 @@ def main(argv: list[str] | None = None) -> int:
         ("translate_min", False),
         ("translation_bank", ""),
         ("translate_engine", "fixture"),
-        ("final_zh_de", False),
-        ("no_final_zh_de", False),
+        ("final_token", False),
+        ("no_final_token", False),
         ("zh_de_phrase_bank", ""),
         ("es_fr_tense_bank", ""),
         ("min_ratio", None),
@@ -1346,11 +1318,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.budget is not None and not args.jsonl:
         layers: list[str] | None = None
         if args.pipeline:
-            layers = with_final_zh_de(parse_pipeline(args.pipeline), args)
+            layers = with_final_token(parse_pipeline(args.pipeline), args)
         elif args.auto:
             layers = choose_auto_layers(raw, args)
         elif args.layer:
-            layers = with_final_zh_de([resolve_layer(args.layer)], args)
+            layers = with_final_token([resolve_layer(args.layer)], args)
         out = run_budget(raw, args, budget=args.budget, layers=layers, trace=trace)
         if trace is not None:
             print(json.dumps({"trace": trace}, ensure_ascii=False), file=sys.stderr)
@@ -1373,7 +1345,7 @@ def main(argv: list[str] | None = None) -> int:
     default_layers: list[str] | None = None
     default_layer: str | None = None
     if args.pipeline:
-        default_layers = with_final_zh_de(parse_pipeline(args.pipeline), args)
+        default_layers = with_final_token(parse_pipeline(args.pipeline), args)
     elif args.auto:
         default_layers = choose_auto_layers(raw, args)
     elif args.layer:
@@ -1417,8 +1389,8 @@ def main(argv: list[str] | None = None) -> int:
         and default_layer is not None
         and args.mode in ("compress", "encode")
     ):
-        maybe = with_final_zh_de([default_layer], args)
-        if len(maybe) > 1 or (maybe and maybe[-1] == FINAL_ZH_DE_STEP and default_layer != FINAL_ZH_DE_STEP):
+        maybe = with_final_token([default_layer], args)
+        if len(maybe) > 1 or (maybe and maybe[-1] == FINAL_TOKEN_STEP and default_layer != FINAL_TOKEN_STEP):
             default_layers = maybe
             default_layer = None
     if default_layers:
