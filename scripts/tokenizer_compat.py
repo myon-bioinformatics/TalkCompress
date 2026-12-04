@@ -45,10 +45,6 @@ HF_TOKENIZERS = {
 TIKTOKEN = ("o200k_base", "cl100k_base")
 
 
-def _u8(s: str) -> int:
-    return len(s.encode("utf-8"))
-
-
 def _stdlib():
     from importlib import import_module as load
 
@@ -57,15 +53,6 @@ def _stdlib():
 
 def _report_cells() -> list[dict]:
     return json.loads(tm.REPORT_PATH.read_text(encoding="utf-8"))["cells"]
-
-
-def _en_best(src: str, tok) -> str:
-    return min(tm.en_baselines(src), key=lambda f: (tok(f), _u8(f)))
-
-
-def _beats(form: str, src: str, tok) -> bool:
-    en = _en_best(src, tok)
-    return (tok(form), _u8(form)) < (tok(en), _u8(en))
 
 
 def agreement() -> dict:
@@ -83,7 +70,7 @@ def agreement() -> dict:
             continue
         if c.get("parity_verb") is not None and c["status"] == "reject":
             continue
-        a, b = _beats(c["best"], c["src"], o), _beats(c["best"], c["src"], est_sp)
+        a, b = tm.beats_english(c["best"], c["src"], o), tm.beats_english(c["best"], c["src"], est_sp)
         if a != b:
             flips.append(c["src"])
     return {
@@ -137,12 +124,11 @@ def compat() -> dict:
 
     toks, skipped = load_tokenizers()
     names = list(toks)
-    bank = json.loads(tm.BANK_PATH.read_text(encoding="utf-8")) if hasattr(tm, "BANK_PATH") else None
-    entries = bank["entries"] if bank else tm.build()[0]["entries"]
+    entries = json.loads(tm.BANK_PATH.read_text(encoding="utf-8"))["entries"]
     rows, counts, cats = [], Counter(), Counter()
     for e in entries:
         src, to = e["from"][0], e["to"]
-        won = [n for n in names if _beats(to, src, toks[n])]
+        won = [n for n in names if tm.beats_english(to, src, toks[n])]
         counts.update(won)
         cat = "all" if len(won) == len(names) else "none" if not won else (
             "o200k only" if won == ["o200k_base"] else f"{len(won)}/{len(names)}")

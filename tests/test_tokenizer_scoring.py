@@ -30,6 +30,28 @@ def test_en_baselines_include_contractions():
     assert "they're doing" in tm.en_baselines("they are doing")
 
 
+def test_english_ranking_preserves_byte_tie_break_and_strict_win():
+    count = lambda _: 1
+    assert tm.best_english("we have seen", count) == "we've seen"
+    assert tm.beats_english("x", "we have seen", count)
+    assert not tm.beats_english("we've seen", "we have seen", count)
+    assert tm.utf8_size("é") == 2
+
+
+def test_compat_does_not_rebuild_a_missing_bank(monkeypatch, tmp_path):
+    import pytest
+
+    monkeypatch.setattr(tc, "load_tokenizers", lambda: ({}, {}))
+    monkeypatch.setattr(tm, "BANK_PATH", tmp_path / "missing.json")
+
+    def forbidden():
+        pytest.fail("compatibility reporting must not rebuild the canonical bank")
+
+    monkeypatch.setattr(tm, "build", forbidden)
+    with pytest.raises(FileNotFoundError):
+        tc.compat()
+
+
 def test_leading_space_scoring():
     import tiktoken
 
