@@ -313,6 +313,10 @@ print("accepted")
         xp.verify_reference_mutation_receipt(damaged, context=context)
     with pytest.raises(ValueError):
         xp.verify_reference_mutation_receipt(report, context={**context, "seed": 43})
+    with pytest.raises(ValueError):
+        xp.verify_reference_mutation_receipt(report, context={**context, "count": len(rules) + 1})
+    with pytest.raises(ValueError):
+        xp.verify_reference_mutation_receipt({**report, "plan_sha256": "0" * 64}, context=context)
     record_property("noun_case_mutations", json.dumps(report, sort_keys=True))
     assert report["candidate_total"] == report["selected_count"] == len(rules), report
     assert report["baseline"]["accepted"] is True, report
