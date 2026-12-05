@@ -986,23 +986,24 @@ def test_ever_family_staged_before_final_token_keeps_asap():
 
     s = _load("ShorthandSessionEdge.shorthand_session_edge")
     t = _load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
+    from TokenCostHeuristic import token_cost_heuristic as TCH
     d = _load("DensityFacadeRoute.density_facade_route")
 
     src = (
         "No matter how hard it is, I will go to the train station "
         "as soon as possible."
     )
-    before = t.estimate_tokens(src)
+    before = TCH.estimate_tokens(src)
     c_out = s.compress(src)
     assert "however" in c_out.lower()
     assert "no matter how" not in c_out.lower()
     assert "ASAP" in c_out
     assert "尽快" not in c_out
-    mid = t.estimate_tokens(c_out)
+    mid = TCH.estimate_tokens(c_out)
     assert mid < before
 
     final = t.final_token_pass(c_out)
-    after = t.estimate_tokens(final)
+    after = TCH.estimate_tokens(final)
     assert after <= mid
     assert "however" in final.lower()
     assert "ASAP" in final  # not rewritten to 尽快 after C

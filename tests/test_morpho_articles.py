@@ -180,7 +180,7 @@ def test_u2011_survives_densityfacaderoute():
 
 
 def test_u2011_estimate_tokens():
-    from SentenceCalibratedMosaic.sentence_calibrated_mosaic import estimate_tokens
+    from TokenCostHeuristic.token_cost_heuristic import estimate_tokens
 
     assert estimate_tokens("A\u2011Maria come.") >= estimate_tokens("A Maria come.")
 

@@ -1,6 +1,6 @@
 """#147: correction is scoped by block/control, without changing shared tokenization."""
 import pytest
-from SentenceCalibratedMosaic.sentence_calibrated_mosaic import estimate_tokens, _pretokens
+from TokenCostHeuristic.token_cost_heuristic import _pretokens, estimate_tokens
 
 
 @pytest.mark.parametrize('text, expected', [

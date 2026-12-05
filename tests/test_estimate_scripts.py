@@ -6,7 +6,7 @@
 - estimate_uncovered_scripts: estimate_tokens: 未分類スクリプトが 0 トークンにならないこと、NFC 後に残る結合文字の扱い。
 """
 
-from SentenceCalibratedMosaic.sentence_calibrated_mosaic import estimate_tokens
+from TokenCostHeuristic.token_cost_heuristic import estimate_tokens
 
 import pytest
 

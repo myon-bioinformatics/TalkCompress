@@ -169,6 +169,7 @@ def test_parent_judge_table_is_unchanged():
 
 def test_failed_future_candidates_removed_and_labels_match_runtime():
     t = load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
+    TCH = load("TokenCostHeuristic.token_cost_heuristic")
     bank = fixture("es_fr_tense.json")
     for entry in bank["entries"]:
         if entry["id"] not in {"find-fut-1s", "find-fut-goingto-1s", "take-fut-1s", "take-fut-goingto-1s"}:
@@ -178,11 +179,11 @@ def test_failed_future_candidates_removed_and_labels_match_runtime():
         assert not {"βρω", "πάρω"} & {c["form"] for c in entry["candidates"]}
         for source in entry["from"]:
             # Full and going-to variants still convert; I'll take ties and stays EN.
-            expected_surface = source if t.estimate_tokens(source) == t.estimate_tokens(entry["to"]) else entry["to"]
+            expected_surface = source if TCH.estimate_tokens(source) == TCH.estimate_tokens(entry["to"]) else entry["to"]
             assert t.apply_es_fr_tense(source) == expected_surface
         metrics = entry["metrics"]
-        assert metrics["token_before"] == t.estimate_tokens(entry["from"][0])
-        assert metrics["token_after"] == t.estimate_tokens(entry["to"])
+        assert metrics["token_before"] == TCH.estimate_tokens(entry["from"][0])
+        assert metrics["token_after"] == TCH.estimate_tokens(entry["to"])
         assert metrics["utf8_after"] == len(entry["to"].encode("utf-8"))
         assert any(e["id"] == entry["id"] + "-el" and "restored as I" in e["why_dropped"] for e in bank["examples_not_registered"])
 

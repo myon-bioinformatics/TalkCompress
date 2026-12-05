@@ -65,10 +65,11 @@ def _bank_flips(t) -> list[dict[str, str]]:
 
 def measure() -> dict:
     t = load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
+    from TokenCostHeuristic import token_cost_heuristic as TCH
     texts = _texts()
     a = _run(t, texts, drop_el=False)
     b = _run(t, texts, drop_el=True)
-    tok = lambda xs: sum(t.estimate_tokens(x) for x in xs)  # noqa: E731
+    tok = lambda xs: sum(TCH.estimate_tokens(x) for x in xs)  # noqa: E731
     u8 = lambda xs: sum(len(x.encode()) for x in xs)  # noqa: E731
     src = [s for _, s in texts]
     diffs = [

@@ -38,55 +38,10 @@ from __future__ import annotations
 import argparse, functools, json, re, sys, unicodedata
 from collections import Counter; from concurrent.futures import as_completed, ThreadPoolExecutor; from functools import lru_cache; from pathlib import Path; from typing import Any
 
-# Token costs live in TokenCostHeuristic (shared estimator); re-exported for callers.
+# Token costs live in TokenCostHeuristic (shared estimator).
 if __name__ == '__main__' and not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from TokenCostHeuristic.token_cost_heuristic import (  # noqa: E402,F401
-    DEFAULT_EN_WORDLIST,
-    DEFAULT_O200K_CALIB,
-    _BRAHMIC_RATES,
-    _CJK_CHAR,
-    _COMBINING_RE,
-    _COSTLY_WS_COST,
-    _FREE_WS,
-    _FULLWIDTH_COSTS,
-    _HALFWIDTH_COSTS,
-    _HANGUL_JAMO_RUN,
-    _INDIC_CHARS_PER_TOKEN,
-    _LATIN_EXT_A,
-    _LATIN_EXT_ADD,
-    _LATIN_EXT_SPLIT,
-    _LATIN_WORD,
-    _MATH_ALNUM_COSTS,
-    _O200K_MERGED_EXT,
-    _OTHER_WORD,
-    _PRETOKEN,
-    _RANGE_COSTS,
-    _SCRIPT_FACTOR,
-    _SCRIPT_MARKS_RE,
-    _STACKED_MARKS_RE,
-    _THAI_CHAR,
-    _VI_LETTER,
-    _VI_RARE,
-    _VI_SYLLABLE,
-    _VI_WORD,
-    _brahmic_rate,
-    _cjk_cost,
-    _emoji_cost,
-    _fallback_cost,
-    _load_calib,
-    _nfd_extra,
-    _pretokens,
-    _range_cost,
-    _same_block_fragments,
-    _script_factor_cost,
-    _thai_cost,
-    _unpack_emoji,
-    _wclass,
-    _word_cost,
-    estimate_tokens,
-    load_en_wordlist,
-)
+from TokenCostHeuristic.token_cost_heuristic import _CJK_CHAR, estimate_tokens, load_en_wordlist  # noqa: E402
 
 # Split after terminator, keep terminator on the left sentence. LTR + CJK punct.
 _SENT_SPLIT = re.compile(
@@ -942,7 +897,6 @@ def minify_by_translation(
     return "".join(flat)
 
 
-
 # --- final token pass (pipeline end; reduce estimate_tokens) ---
 # ZH densifiers / DE compounds / ES/FR short tense — candidate classes only
 # (複合名詞 etc. are labels for forms, not a noun-only policy).
@@ -1009,8 +963,6 @@ def tense_matrix_pairs(path: str | Path | None = None) -> list[tuple[str, str, s
 def _tense_matrix_pairs_cached(path: str, langs: frozenset[str]) -> tuple[tuple[str, str, str], ...]:
     data = load_tense_matrix_bank(path or None)
     return tuple(_bank_phrase_pairs(data, allow_langs=set(langs)))
-
-
 
 
 _WORD_SPLIT_RE = re.compile(r"[^\w]+")
@@ -1251,11 +1203,6 @@ def _merge_phrase_pair_banks(
         pairs.extend(bank)
     pairs.sort(key=lambda t: (-len(t[0]), t[0].lower(), t[1]))
     return pairs
-
-
-def _phrase_token_wins(src: str, dst: str) -> bool:
-    """True iff replacement strictly reduces estimate_tokens."""
-    return estimate_tokens(dst) < estimate_tokens(src)
 
 
 def _utf8_len(s: str) -> int:

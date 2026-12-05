@@ -83,7 +83,7 @@ def _slice_passage(rng: random.Random, passage: dict) -> tuple[str, dict]:
 
 
 def _estimate_tokens(text: str) -> int:
-    t = load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
+    t = load("TokenCostHeuristic.token_cost_heuristic")
     return int(t.estimate_tokens(text))
 
 

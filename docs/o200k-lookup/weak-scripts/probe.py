@@ -9,7 +9,7 @@ import tiktoken
 D = pathlib.Path(__file__).resolve().parent
 R = D.parents[2]
 sys.path.insert(0, str(R))
-from SentenceCalibratedMosaic.sentence_calibrated_mosaic import estimate_tokens  # noqa: E402
+from TokenCostHeuristic.token_cost_heuristic import estimate_tokens
 
 enc = tiktoken.get_encoding("o200k_base")
 O = lambda s: len(enc.encode(s))

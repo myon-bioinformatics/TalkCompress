@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from SentenceCalibratedMosaic.sentence_calibrated_mosaic import estimate_tokens, _fallback_cost, _wclass
+from TokenCostHeuristic.token_cost_heuristic import _fallback_cost, _wclass, estimate_tokens
 
 # Historical #108 author-reported o200k_base counts (2026-10-31), not
 # independently remeasured by the offline tests below. Raw fitting evidence

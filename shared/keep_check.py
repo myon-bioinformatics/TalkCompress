@@ -50,10 +50,6 @@ SECRET_RES = [
 ]
 
 
-def _find_all(pattern: re.Pattern[str], text: str) -> list[str]:
-    return [m.group(0) for m in pattern.finditer(text)]
-
-
 def extract_exact(text: str) -> dict[str, set[str]]:
     """Return the exact-match items found in ``text``, grouped by kind."""
     patterns = {

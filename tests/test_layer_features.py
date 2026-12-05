@@ -15,6 +15,8 @@ import json
 import os
 import sys
 
+TCH = _load("TokenCostHeuristic.token_cost_heuristic")
+
 
 # ──── features ────────────────────────────────────────────────────
 
@@ -1565,9 +1567,9 @@ def test_b_bank_new_entries_shorten():
     t.load_translation_bank.cache_clear()
     chosen, lang, n = t.pick_shortest_translation("Good night.")
     assert lang != "src"
-    assert n < t.estimate_tokens("Good night.")
+    assert n < TCH.estimate_tokens("Good night.")
     chosen2, _, n2 = t.pick_shortest_translation("What time is it?")
-    assert n2 < t.estimate_tokens("What time is it?")
+    assert n2 < TCH.estimate_tokens("What time is it?")
     assert "ASAP" in t.pick_shortest_translation("as soon as possible")[0]
 
 
@@ -1580,7 +1582,7 @@ def test_b_mosaic_with_translate_min_interaction():
     # mosaic still has tags / pipes
     assert ":" in mini or "|" in mini
     # translate-min should not grow overall mosaic vs plain (token/char lean)
-    assert t.estimate_tokens(t.expand(mini)) <= t.estimate_tokens(t.expand(plain))
+    assert TCH.estimate_tokens(t.expand(mini)) <= TCH.estimate_tokens(t.expand(plain))
     # round-trip expand still yields text
     expanded = t.expand(mini)
     assert expanded

@@ -3,7 +3,7 @@ import unicodedata
 
 import pytest
 
-from SentenceCalibratedMosaic.sentence_calibrated_mosaic import estimate_tokens
+from TokenCostHeuristic.token_cost_heuristic import estimate_tokens
 
 
 @pytest.mark.parametrize("text, expected", [

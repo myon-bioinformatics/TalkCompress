@@ -37,14 +37,15 @@ def _template(entry) -> str:
 
 def test_measurements_match_official_estimator():
     tt = _load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
+    from TokenCostHeuristic import token_cost_heuristic as TCH
     for e in DATA["entries"]:
         tpl = _template(e)
         for c in e["candidates"]:
             f = c["form"]
             sent = tpl.format(form=f)
-            assert c["tokens"] == tt.estimate_tokens(f), f
+            assert c["tokens"] == TCH.estimate_tokens(f), f
             assert c["bytes"] == len(f.encode("utf-8")), f
-            assert c["sentence_tokens"] == tt.estimate_tokens(sent), f
+            assert c["sentence_tokens"] == TCH.estimate_tokens(sent), f
 
 
 def test_measurements_match_tiktoken_o200k_base():

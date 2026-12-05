@@ -7,10 +7,11 @@ import pytest
 from importlib import import_module as load
 
 t = load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
+TCH = load("TokenCostHeuristic.token_cost_heuristic")
 
 
 def test_u_is_cheaper_by_utf8_at_equal_tokens():
-    assert t.estimate_tokens("U") == t.estimate_tokens("you")
+    assert TCH.estimate_tokens("U") == TCH.estimate_tokens("you")
     assert len("U".encode()) < len("you".encode())
     assert not t.en_homograph_tokens("U")
 
@@ -46,12 +47,12 @@ def test_matrix_row_still_beats_u():
     # fr ``vins`` was reversed (docs/fr_roundtrip_20261109.md) and then re-enabled by the
     # 3bot in-context round-trip 7/9, docs/reaudit_a_3bot_roundtrip_20261110.md)
     out = t.apply_es_fr_tense("you came")
-    assert out == "vins" and t.estimate_tokens(out) < t.estimate_tokens("U came")
+    assert out == "vins" and TCH.estimate_tokens(out) < TCH.estimate_tokens("U came")
     out = t.apply_es_fr_tense("you come")
-    assert out != "U come" and t.estimate_tokens(out) < t.estimate_tokens("U come")
+    assert out != "U come" and TCH.estimate_tokens(out) < TCH.estimate_tokens("U come")
     out = t.apply_es_fr_tense("you have thought")
     assert out == "dachtest"
-    assert out != "U have thought" and t.estimate_tokens(out) < t.estimate_tokens("U have thought")
+    assert out != "U have thought" and TCH.estimate_tokens(out) < TCH.estimate_tokens("U have thought")
     # embedded: pro-drop blocked → subject kept as U
     assert t.apply_es_fr_tense("I know you went").endswith("U went")
 

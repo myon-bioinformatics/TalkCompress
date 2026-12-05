@@ -63,7 +63,8 @@ def mid_n(pytestconfig) -> int:
 
 def _estimate_tokens(text: str) -> int:
     t = load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
-    return int(t.estimate_tokens(text))
+    from TokenCostHeuristic import token_cost_heuristic as TCH
+    return int(TCH.estimate_tokens(text))
 
 
 def _soft_ok(src: str, out: object, *, meta: dict) -> str:

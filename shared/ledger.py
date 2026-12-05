@@ -180,7 +180,6 @@ def infer_breakdown(convention: dict[str, Any]) -> str:
     return "連"
 
 
-
 def ensure_lex_breakdown(convention: dict[str, Any]) -> dict[str, Any]:
     """Copy convention with compact ``breakdown`` (fill or rewrite long labels)."""
     out = dict(convention)
@@ -192,7 +191,6 @@ def ensure_lex_breakdown(convention: dict[str, Any]) -> dict[str, Any]:
     else:
         out["breakdown"] = compact_breakdown(raw)
     return out
-
 
 
 def _estimator() -> Any:
@@ -442,7 +440,6 @@ def ensure_lex_metrics(convention: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-
 def sync_abbrev_contraction_lex(
     path: str | Path | None = None,
     *,
@@ -538,7 +535,6 @@ def sync_abbrev_contraction_lex(
         )
         load_ledger.cache_clear() if hasattr(load_ledger, "cache_clear") else None
     return data
-
 
 
 def sync_emoji_lex(
@@ -637,7 +633,6 @@ def sync_emoji_lex(
         )
         load_ledger.cache_clear() if hasattr(load_ledger, "cache_clear") else None
     return data
-
 
 
 def sync_symbol_lex(
@@ -971,23 +966,6 @@ def apply_ledger_lex(
     out = _apply_items(out, items)
     out = _apply_items(out, emoji_pivot)
     return out
-
-
-@lru_cache(maxsize=8)
-def _cached_lex_items(path_str: str, apply_layer: str) -> tuple[tuple[str, str, str], ...]:
-    """Cache (src, dst, convention_id) — gates still need live convention lookup."""
-    items: list[tuple[str, str, str]] = []
-    for c in list_conventions(path_str, kind="lex", apply_layer=apply_layer):
-        to = str(c.get("to", ""))
-        cid = str(c.get("id", ""))
-        if not to:
-            continue
-        for src in c.get("from") or []:
-            s = str(src)
-            if s:
-                items.append((s, to, cid))
-    items.sort(key=lambda t: len(t[0]), reverse=True)
-    return tuple(items)
 
 
 def apply_ledger_lex_cached(

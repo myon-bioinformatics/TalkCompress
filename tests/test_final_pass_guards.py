@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 from SentenceCalibratedMosaic import sentence_calibrated_mosaic as t
+from TokenCostHeuristic import token_cost_heuristic as TCH
 from SentenceCalibratedMosaic.sentence_calibrated_mosaic import _contraction_type
 from SentenceCalibratedMosaic.sentence_calibrated_mosaic import _subject_aux_variants
 from SentenceCalibratedMosaic.sentence_calibrated_mosaic import apply_es_fr_tense
@@ -38,7 +39,7 @@ def test_had_plus_participle_never_left_half_converted(src):
     assert out == src or " " not in out or not out.lower().endswith(src.split()[-1].lower()), out
     for short in POSSESSIVE_SHORTS:
         assert not out.startswith(short + " "), (src, out)
-    assert t.estimate_tokens(out) <= t.estimate_tokens(src)
+    assert TCH.estimate_tokens(out) <= TCH.estimate_tokens(src)
 
 
 def test_i_had_gone_stays_english():

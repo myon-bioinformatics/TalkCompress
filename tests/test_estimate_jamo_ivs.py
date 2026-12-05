@@ -1,8 +1,8 @@
 """古いハングル字母と異体字セレクタ(IVS)は o200k で結合されないので UTF-8 バイト数で数える。"""
 import pytest
 
-from SentenceCalibratedMosaic import sentence_calibrated_mosaic as T
-from SentenceCalibratedMosaic.sentence_calibrated_mosaic import estimate_tokens
+from TokenCostHeuristic.token_cost_heuristic import estimate_tokens
+from TokenCostHeuristic import token_cost_heuristic as TCH
 
 
 @pytest.mark.parametrize("text, expected", [
@@ -21,4 +21,4 @@ def test_modern_hangul_unchanged():
 
 
 def test_jamo_group():
-    assert [m.lastgroup for m in T._PRETOKEN.finditer("\u1112\u119e\u11ab")] == ["j"]
+    assert [m.lastgroup for m in TCH._PRETOKEN.finditer("\u1112\u119e\u11ab")] == ["j"]

@@ -13,6 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from SentenceCalibratedMosaic import sentence_calibrated_mosaic as current
+from TokenCostHeuristic import token_cost_heuristic as TCH
 import tiktoken
 
 BASE = 'adf9fcf49e2f7ee8695819e00929f9bd0673c6ae'
@@ -68,7 +69,7 @@ def run():
         return n - sum(old.estimate_tokens(m.group(2)) for m in BRIDGE.finditer(s))
 
     methods = {'main': old.estimate_tokens, 'include_all': include,
-               'correct_all': correction, 'selected': current.estimate_tokens}
+               'correct_all': correction, 'selected': TCH.estimate_tokens}
     def row(s, sid=None):
         return {'id': sid, 'actual': len(enc.encode(s, disallowed_special=())),
                 **{name: fn(s) for name, fn in methods.items()}}
