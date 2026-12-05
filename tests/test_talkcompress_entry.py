@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_snapshot_public_api_is_canonical():
     assert talkcompress.make_update is snapshot_delta.make_update
     assert talkcompress.apply_update is snapshot_delta.apply_update
+    assert talkcompress.replay_updates is snapshot_delta.replay_updates
     base = "日本語🧬\r\n" * 200
     target = base.replace("日本語", "日本語・英語", 1)
     assert talkcompress.apply_update(base, talkcompress.make_update(base, target)) == target

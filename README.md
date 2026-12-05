@@ -221,6 +221,13 @@ Pythonからは `import talkcompress` で、`make_update` / `apply_update`、
 `measure_snapshot_session` / `measure_snapshot_matrix`、
 `estimate_tokens` / `load_counter` を明示的に呼べる。
 `estimate_tokens` は推定専用であり実測に置き換えない。
+
+複数世代の正確な復元は同じ snapshot 実装の `replay_updates(packets, expected_sha256, base=None)` を使う。
+呼出側が独立に信頼できる順序付き SHA-256 一覧を渡す（最大128件、各原文256 KiB）。
+全パケットを既存 `apply_update` で検証し、欠落・余剰・異なる内容・誤った基準を拒否して最終状態だけ返す。
+途中に完全版があっても先行パケットを黙って飛ばさない。基準・チェックポイントの選択、実行ID・来歴・保存は呼出側の責務。
+同一内容の履歴の並び替えや真正性は SHA 一覧だけでは判定できない。
+新しい履歴専用コーデックや台帳は設けない。
 `snapshot` の既定UTF-8モードのみ、同じ固定SHAの `talkcompress.py` と
 `RulePeerCodec/snapshot_delta.py` の2ファイルで実行可能。
 他の機能は担当モジュール・辞書・任意の実tokenizer等も必要。

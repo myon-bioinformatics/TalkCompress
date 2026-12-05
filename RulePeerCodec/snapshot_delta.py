@@ -15,6 +15,7 @@ import json
 MAX_SNAPSHOT_BYTES = 256 * 1024
 MAX_EDITS = 256
 MAX_LINES = 4096
+MAX_REPLAY_PACKETS = 128
 MAX_PACKET_BYTES = 6 * MAX_SNAPSHOT_BYTES + 65536
 
 
@@ -160,6 +161,41 @@ def apply_update(base, wire):
         raise ValueError("unknown snapshot packet fields or kind")
     if _digest(restored) != packet["sha256"]:
         raise ValueError("snapshot target hash mismatch")
+    return restored
+
+
+
+def replay_updates(packets, expected_sha256, *, base=None):
+    """Restore a bounded ordered history against caller-trusted target digests.
+
+    Reuse apply_update for every packet, even before a later full checkpoint.
+    Expected digests are independent of the packet stream. The caller owns
+    run identity, ordering manifest, checkpoint selection and persistence.
+    Return only the verified last snapshot; never return a partial result.
+    """
+    if (not isinstance(expected_sha256, (tuple, list))
+            or not 1 <= len(expected_sha256) <= MAX_REPLAY_PACKETS):
+        raise ValueError("expected 1..128 history digests")
+    expected = tuple(expected_sha256)
+    if any(type(value) is not str or len(value) != 64
+           or any(c not in "0123456789abcdef" for c in value)
+           for value in expected):
+        raise ValueError("invalid expected history digest")
+    if isinstance(packets, (str, bytes)):
+        raise TypeError("history packets must be an iterable of packet texts")
+    stream = iter(packets)
+    restored = base
+    for index, digest in enumerate(expected):
+        try:
+            wire = next(stream)
+        except StopIteration as exc:
+            raise ValueError(f"missing history packet at index {index}") from exc
+        restored = apply_update(restored, wire)
+        if _digest(restored) != digest:
+            raise ValueError(f"history target hash mismatch at index {index}")
+    sentinel = object()
+    if next(stream, sentinel) is not sentinel:
+        raise ValueError("unexpected extra history packet")
     return restored
 
 
