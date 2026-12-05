@@ -22,6 +22,67 @@ def test_updates_preserve_exact_bytes_and_detect_wrong_base():
     assert apply_update("unrelated", full) == target
 
 
+
+def test_replay_uses_existing_codec_and_verifies_all_generations():
+    from RulePeerCodec.snapshot_delta import replay_updates
+
+    first = '{"label":"東京🧬","result":"failed"}\r\n' * 100
+    second = first.replace("failed", "passed", 1)
+    third = second + "追記\n"
+    snapshots = [first, second, third]
+    digests = [hashlib.sha256(text.encode()).hexdigest() for text in snapshots]
+    # The final full checkpoint cannot conceal a missing/corrupted earlier packet.
+    packets = [make_update(None, first), make_update(first, second), make_update(None, third)]
+    assert json.loads(packets[1])["kind"] == "delta"
+    assert replay_updates(iter(packets), digests).encode() == third.encode()
+    assert replay_updates(iter(packets[1:]), digests[1:], base=first) == third
+    # Repeated unchanged states are valid and still count as distinct positions.
+    unchanged = make_update(third, third)
+    assert replay_updates([packets[2], unchanged], [digests[2], digests[2]]) == third
+
+    # Use the existing xprobe expectation runner; valid individual packets
+    # must not pass when a trusted ordered manifest says otherwise.
+    from shared import load_vendored
+
+    probe = load_vendored("talkcompress_xprobe", "vendor/xprobe.py")
+    wrong_full = make_update(None, first)
+    cases = [
+        {"name": "missing-middle", "value": [packets[0], packets[2]], "raises": ValueError},
+        {"name": "missing-tail", "value": packets[:2], "raises": ValueError},
+        {"name": "extra", "value": packets + [packets[2]], "raises": ValueError},
+        {"name": "reordered", "value": [packets[1], packets[0], packets[2]], "raises": ValueError},
+        {"name": "valid-wrong-full", "value": [packets[0], wrong_full, packets[2]], "raises": ValueError},
+        {"name": "corrupt-middle", "value": [packets[0], "{}", packets[2]], "raises": ValueError},
+        {"name": "normal", "value": packets, "expected": third},
+    ]
+    report = probe.run_cases(lambda wires: replay_updates(iter(wires), digests), cases)
+    assert report["passed"], report
+
+
+def test_replay_bounds_and_expected_digest_contract():
+    from RulePeerCodec.snapshot_delta import MAX_REPLAY_PACKETS, replay_updates
+
+    digest = hashlib.sha256(b"x").hexdigest()
+    packet = make_update(None, "x")
+    for expected in ([], [digest.upper()], [True], [digest] * (MAX_REPLAY_PACKETS + 1)):
+        with pytest.raises(ValueError):
+            replay_updates([packet], expected)
+
+    def unexpected_reads():
+        yield packet
+        yield packet
+        raise AssertionError("must stop at the first extra packet")
+
+    with pytest.raises(ValueError, match="extra"):
+        replay_updates(unexpected_reads(), [digest])
+    with pytest.raises(ValueError, match="missing"):
+        replay_updates([], [digest])
+    with pytest.raises(ValueError, match="base hash"):
+        replay_updates([make_update("x" * 1000, "x" * 1000 + "y")],
+                       [hashlib.sha256(("x" * 1000 + "y").encode()).hexdigest()],
+                       base="wrong")
+
+
 def test_line_candidates_for_separated_changes_and_full_tie():
     base = "\n".join(f"行{i}: " + "a" * 40 for i in range(200))
     target = base.replace("行10:", "修正10:").replace("行190:", "修正190:")

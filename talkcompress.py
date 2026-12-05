@@ -14,16 +14,18 @@ import sys
 
 from RulePeerCodec.snapshot_delta import (
     MAX_PACKET_BYTES,
+    MAX_REPLAY_PACKETS,
     MAX_SNAPSHOT_BYTES,
     apply_update,
     make_update,
+    replay_updates,
     snapshot_bytes,
     update_candidates,
 )
 
 __all__ = [
-    "MAX_PACKET_BYTES", "MAX_SNAPSHOT_BYTES", "snapshot_bytes",
-    "make_update", "apply_update", "update_candidates",
+    "MAX_PACKET_BYTES", "MAX_REPLAY_PACKETS", "MAX_SNAPSHOT_BYTES", "snapshot_bytes",
+    "make_update", "apply_update", "update_candidates", "replay_updates",
     "encode_grammar", "decode_grammar", "json_dictionary_candidates",
     "measure_snapshot_session", "measure_snapshot_matrix",
     "estimate_tokens", "load_counter", "pack_json", "unpack_json",
