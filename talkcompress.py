@@ -34,13 +34,13 @@ __all__ = [
 
 def encode_grammar(data, grammar, *, codec=None, packer=None):
     """Byte-exact grammar encoding; explicit CCCC/SSIS backends when needed."""
-    from scripts.compare_spell_alphabets import encode
+    from talklib.compare_spell_alphabets import encode
     return encode(data, grammar, codec=codec, packer=packer)
 
 
 def decode_grammar(text, grammar, *, codec=None, packer=None):
     """Restore the exact original bytes with the same grammar."""
-    from scripts.compare_spell_alphabets import decode
+    from talklib.compare_spell_alphabets import decode
     return decode(text, grammar, codec=codec, packer=packer)
 
 
@@ -48,7 +48,7 @@ def json_dictionary_candidates(training, *, max_bytes=None):
     """Discover frozen JSON lexeme dictionaries from explicit training bytes."""
     from RulePeerCodec.json_lexicon import session_candidates
     if max_bytes is None:
-        from scripts.compare_spell_alphabets import MAX_BYTES
+        from talklib.compare_spell_alphabets import MAX_BYTES
         max_bytes = MAX_BYTES
     return session_candidates(training, max_bytes=max_bytes)
 
@@ -56,14 +56,14 @@ def json_dictionary_candidates(training, *, max_bytes=None):
 def measure_snapshot_session(snapshots, *, tokenizer=None, tokenizer_name=None,
                              lexicon=False, training=None):
     """Existing session evaluation; no inference or implicit tokenizer."""
-    from scripts.snapshot_session import evaluate
+    from talklib.snapshot_session import evaluate
     return evaluate(snapshots, tokenizer=tokenizer, tokenizer_name=tokenizer_name,
                     lexicon=lexicon, training=training)
 
 
 def measure_snapshot_matrix(snapshots, *, lexicon=False, training=None):
     """Existing o200k_base, cl100k_base and Qwen3 measurement matrix."""
-    from scripts.snapshot_session import evaluate_matrix
+    from talklib.snapshot_session import evaluate_matrix
     return evaluate_matrix(snapshots, lexicon=lexicon, training=training)
 
 
@@ -130,7 +130,7 @@ def main(argv=None):
     if command == "text":
         from DensityFacadeRoute.density_facade_route import main as text_main
         return text_main(args[1:])
-    from scripts.compare_spell_alphabets import main as experiment_main
+    from talklib.compare_spell_alphabets import main as experiment_main
     return experiment_main(args)
 
 

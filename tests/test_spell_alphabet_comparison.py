@@ -1,4 +1,4 @@
-"""📜 scripts/compare_spell_alphabets.py: compare (base64url · DEFLATE · CCCC spell · SSIS SQS1), grammar (allowlisted reversible
+"""📜 talklib/compare_spell_alphabets.py: compare (base64url · DEFLATE · CCCC spell · SSIS SQS1), grammar (allowlisted reversible
 steps) and experiment (real tokens and the grammar's sharing cost)."""
 from __future__ import annotations
 
@@ -13,13 +13,13 @@ import zlib
 import pytest
 
 from RulePeerCodec.session_cost import measure_transformed_session
-from scripts.compare_spell_alphabets import (ALPHABETS, _break_even, _load_codec, _load_packer, _map_grammar, cases,
+from talklib.compare_spell_alphabets import (ALPHABETS, _break_even, _load_codec, _load_packer, _map_grammar, cases,
                                              compare_bytes, compare_sequence, decode, encode, experiment,
                                              samples, validate)
 from talklib.tokenizer import load_counter
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "scripts" / "compare_spell_alphabets.py"
+SCRIPT = ROOT / "talkcompress.py"
 
 
 class DummyCodec:
@@ -570,7 +570,7 @@ def test_measured_matrix_with_real_checkouts(name):
 
 
 def test_inline_json_and_grammar_cli_preserve_wire(capsys, monkeypatch):
-    from scripts import compare_spell_alphabets as bench
+    from talklib import compare_spell_alphabets as bench
 
     monkeypatch.setattr(bench, "_load_codec", lambda _: (None, ExistingStyleFakeCodec))
     source = ' "日本" '
@@ -597,7 +597,7 @@ def test_inline_invalid_inputs(options):
 
 
 def test_selection_requires_strict_saving_and_exact_roundtrip():
-    from scripts.compare_spell_alphabets import _select_session
+    from talklib.compare_spell_alphabets import _select_session
 
     def row(method, total, exact=True):
         return {"method": method, "charset": "mixed", "grammar_sha256": method,
@@ -614,7 +614,7 @@ def test_selection_requires_strict_saving_and_exact_roundtrip():
 
 
 def test_compact_json_value_and_original_bytes_are_distinct():
-    from scripts.compare_spell_alphabets import compact_json_baseline
+    from talklib.compare_spell_alphabets import compact_json_baseline
 
     original = ' { "日本語": "🧬", "n": 1.25 } '
     compact = compact_json_baseline(original, count=len)
@@ -672,7 +672,7 @@ def test_exact_wire_counter_uses_no_added_leading_space(monkeypatch):
 
 
 def test_cli_framed_text_and_exclusive_input(capsys, monkeypatch):
-    from scripts import compare_spell_alphabets as bench
+    from talklib import compare_spell_alphabets as bench
 
     monkeypatch.setattr(bench, "_load_codec", lambda _: (None, ExistingStyleFakeCodec))
     args = ["experiment", "--cccc-root", ".", "--input-text", "東京とABC🧬",
@@ -703,7 +703,7 @@ def test_structured_json_experiment_uses_existing_measured_selection_and_framing
 
 
 def test_structured_file_cli_preserves_crlf_and_trailing_newline(tmp_path, capsys, monkeypatch):
-    from scripts import compare_spell_alphabets as bench
+    from talklib import compare_spell_alphabets as bench
 
     monkeypatch.setattr(bench, "_load_codec", lambda _: (None, ExistingStyleFakeCodec))
     path = tmp_path / "input.json"
@@ -784,7 +784,7 @@ def test_reuse_curve_missing_tokenizer_and_raw_fallback():
 
 
 def test_reuse_curve_cli_uses_existing_entry(capsys, monkeypatch):
-    from scripts import compare_spell_alphabets as bench
+    from talklib import compare_spell_alphabets as bench
 
     monkeypatch.setattr(bench, "_load_codec", lambda _: (None, ExistingStyleFakeCodec))
     assert bench.main(["experiment", "--cccc-root", ".", "--input-json", _reuse_curve_fixture(),

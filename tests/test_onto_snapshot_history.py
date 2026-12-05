@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts.snapshot_session import evaluate_matrix
+from talklib.snapshot_session import evaluate_matrix
 
 REPO = "myon-bioinformatics/OnTautoLogy"
 SOURCE = "examples/detail-propositions.json"

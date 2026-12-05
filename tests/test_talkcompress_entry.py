@@ -95,6 +95,43 @@ def test_root_snapshot_cli_two_file_sparse_checkout(record_property):
     assert report["status"] == "pass", report
 
 
+
+def test_grammar_and_session_without_experiment_scripts(record_property):
+    """Only declared library modules are present; no scripts checkout or alias."""
+    files = (
+        "talkcompress.py", "talklib/compare_spell_alphabets.py",
+        "talklib/snapshot_session.py", "talklib/tokenizer.py",
+        "RulePeerCodec/snapshot_delta.py", "RulePeerCodec/json_lexicon.py",
+        "RulePeerCodec/session_cost.py", "RulePeerCodec/rulebook.py",
+    )
+
+    def observe(cwd, run):
+        source, target, wire, restored = (cwd / name for name in
+                                           ("source.json", "target.json", "wire.txt", "restored.json"))
+        raw = b'[{"predicate":"long repeated value"},{"predicate":"long repeated value"}]'
+        source.write_bytes(raw)
+        target.write_bytes(raw.replace(b"long repeated value", b"another repeated value", 1))
+        spec = cwd / "grammar.json"
+        spec.write_text(json.dumps({"version": 1, "steps": [
+            {"op": "json.lexicon", "entries": ['"predicate"', '"long repeated value"']}
+        ]}), encoding="utf-8")
+        run("grammar", "--mode", "encode", "--grammar", spec, "--input", source, "--output", wire)
+        run("grammar", "--mode", "decode", "--grammar", spec, "--input", wire, "--output", restored)
+        assert restored.read_bytes() == raw
+        result = run("session", "--input", source, "--input", target,
+                     "--json-lexicon", "--tokenizer", "none")
+        report = json.loads(result.stdout)
+        assert report["results"][0]["session_utf8"]["exact_roundtrip"]
+        assert report["tokenizer"] is None
+        return wire.read_bytes() + b"\\0" + result.stdout.encode("utf-8")
+
+    report = sparse_relocation(files, observe)
+    record_property("grammar_session_relocation", json.dumps(report))
+    assert report["status"] == "pass", report
+    assert not (ROOT / "scripts/compare_spell_alphabets.py").exists()
+    assert not (ROOT / "scripts/snapshot_session.py").exists()
+
+
 def test_relocation_detects_missing_declared_import_without_legacy_alias(record_property):
     files = ("talkcompress.py", "RulePeerCodec/snapshot_delta.py")
     observed = []
@@ -128,7 +165,7 @@ def test_root_delegates_subcommand_help(command):
 
 def test_root_dispatch_does_not_reimplement_text_or_session(monkeypatch):
     from DensityFacadeRoute import density_facade_route
-    from scripts import compare_spell_alphabets
+    from talklib import compare_spell_alphabets
     calls = []
     def text_main(argv):
         calls.append(("text", argv))
