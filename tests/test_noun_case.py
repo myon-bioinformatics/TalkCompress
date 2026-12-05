@@ -303,6 +303,16 @@ print("accepted")
 
     report = xp.probe_reference_mutations(
         original, replacements=rules, check=check, seed=42, count=len(rules))
+    context = {"source": original, "replacements": rules, "seed": 42, "count": len(rules)}
+    xp.verify_reference_mutation_receipt(report, context=context)
+    # A well-formed receipt must still match the independent source and plan.
+    from copy import deepcopy
+    damaged = deepcopy(report)
+    damaged["mutations"][0]["mutant_sha256"] = "0" * 64
+    with pytest.raises(ValueError):
+        xp.verify_reference_mutation_receipt(damaged, context=context)
+    with pytest.raises(ValueError):
+        xp.verify_reference_mutation_receipt(report, context={**context, "seed": 43})
     record_property("noun_case_mutations", json.dumps(report, sort_keys=True))
     assert report["candidate_total"] == report["selected_count"] == len(rules), report
     assert report["baseline"]["accepted"] is True, report
