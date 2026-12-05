@@ -1,6 +1,6 @@
 # 📜 じゅもんを測る（compare · grammar · experiment · session · snapshot）
 
-公開入口 `talkcompress.py` の可逆変換・評価系5サブコマンド（`snapshot` は RulePeerCodec、他は `scripts/compare_spell_alphabets.py` へ委譲）。じゅもんは CCCC の `spell` / `unspell`、配列の詰め込みは SSIS の SQS1 を使い、どちらも**明示したチェックアウトのパス**から読む（clone・vendor・写し・ネットワークなし）。JSON語彙辞書は RulePeerCodec が担当する。
+公開入口 `talkcompress.py` の可逆変換・評価系5サブコマンド（`snapshot` は RulePeerCodec、他は `talklib/compare_spell_alphabets.py` へ委譲）。じゅもんは CCCC の `spell` / `unspell`、配列の詰め込みは SSIS の SQS1 を使い、どちらも**明示したチェックアウトのパス**から読む（clone・vendor・写し・ネットワークなし）。JSON語彙辞書は RulePeerCodec が担当する。
 
 | | サブコマンド | 何をする |
 | --- | --- | --- |
@@ -542,3 +542,5 @@ SHA-256・封筒を含むUTF-8とzlibの実測を使う。選択条件と復元�
 通常の `pack-json` は従来の探索範囲を維持し、共通CI側で試験的に選択できる。
 トークン費用の実測は別途 `experiment --reuse-curve` で実施する。
 実測の候補サイズ比較はログに出すが、入力本文は出力しない。
+
+The grammar/session library modules live in `talklib/`; invoke the sole public CLI `python -S talkcompress.py`. The previous experiment scripts and the duplicate snapshot subcommand in the grammar dispatcher have been removed. Snapshot packet CLI remains in RulePeerCodec. Fixed historical evidence is not rewritten.

@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from RulePeerCodec.json_lexicon import candidates, decode_lexemes, encode_lexemes
-from scripts.compare_spell_alphabets import decode, encode, validate
+from talklib.compare_spell_alphabets import decode, encode, validate
 
 LIMIT = 8192
 

@@ -5,7 +5,7 @@ import pytest
 
 from RulePeerCodec.snapshot_delta import apply_update, make_update, update_candidates, MAX_SNAPSHOT_BYTES
 from RulePeerCodec.json_lexicon import session_candidates
-from scripts.snapshot_session import evaluate
+from talklib.snapshot_session import evaluate
 
 
 def test_updates_preserve_exact_bytes_and_detect_wrong_base():
@@ -121,7 +121,7 @@ def test_large_delta_remains_available_without_lexicon():
 
 
 def test_session_cli_binary_file_input_and_no_cccc(tmp_path, capsys):
-    from scripts.compare_spell_alphabets import main
+    from talklib.compare_spell_alphabets import main
 
     a = tmp_path / "a.json"
     b = tmp_path / "b.json"
@@ -162,9 +162,9 @@ def test_pinned_onto_fixture_session_with_explicit_checkout(name):
 
 
 def test_matrix_preserves_missing_measurement_and_same_inputs(monkeypatch):
-    from scripts import compare_spell_alphabets as bench
+    from talklib import compare_spell_alphabets as bench
     from talklib import tokenizer
-    from scripts.snapshot_session import evaluate_matrix
+    from talklib.snapshot_session import evaluate_matrix
 
     calls = []
     def load(name, *, exact_wire=False):
@@ -185,7 +185,7 @@ def test_matrix_preserves_missing_measurement_and_same_inputs(monkeypatch):
 
 
 def test_snapshot_cli_roundtrip_and_corrupted_base_do_not_overwrite(tmp_path, capsys):
-    from scripts.compare_spell_alphabets import main
+    from talkcompress import main
 
     base = tmp_path / "base.json"
     source = tmp_path / "source.json"
@@ -216,7 +216,7 @@ def test_snapshot_cli_roundtrip_and_corrupted_base_do_not_overwrite(tmp_path, ca
 
 
 def test_snapshot_cli_full_recovery_and_requested_tokenizer_unavailable(tmp_path, monkeypatch, capsys):
-    from scripts import compare_spell_alphabets as bench
+    import talkcompress as bench
     from talklib import tokenizer
 
     target = tmp_path / "target"
@@ -237,7 +237,7 @@ def test_snapshot_cli_full_recovery_and_requested_tokenizer_unavailable(tmp_path
 
 
 def test_session_cli_all_tokenizers(tmp_path, monkeypatch, capsys):
-    from scripts import compare_spell_alphabets as bench
+    from talklib import compare_spell_alphabets as bench
     from talklib import tokenizer
 
     a = tmp_path / "a"
@@ -254,7 +254,7 @@ def test_session_cli_all_tokenizers(tmp_path, monkeypatch, capsys):
 
 
 def test_snapshot_cli_records_exact_counter_provenance(tmp_path, capsys, monkeypatch):
-    from scripts import compare_spell_alphabets as bench
+    import talkcompress as bench
     from talklib import tokenizer
 
     source, wire = tmp_path / "source", tmp_path / "wire"

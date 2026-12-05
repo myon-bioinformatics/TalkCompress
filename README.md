@@ -32,7 +32,7 @@ TalkCompress は、**誰が、どの共有知識・規則を持てば理解で�
 
 ## 📜 じゅもんを測る（実験）
 
-`scripts/compare_spell_alphabets.py` が、CCCC の `spell` / `unspell`（ふっかつのじゅもん）と SSIS の SQS1 をそのまま呼んで測る。符号化は複製しない。
+`talklib/compare_spell_alphabets.py` が、CCCC の `spell` / `unspell`（ふっかつのじゅもん）と SSIS の SQS1 をそのまま呼んで測る。符号化は複製しない。
 
 | | サブコマンド | 何をする |
 | --- | --- | --- |
@@ -49,7 +49,7 @@ TalkCompress は、**誰が、どの共有知識・規則を持てば理解で�
 - [TalkCompress](https://github.com/myon-bioinformatics/TalkCompress): 共有文法・変換手順・文字数/UTF-8/実トークン費用の比較
 - [SciSeqInfSuites](https://github.com/myon-bioinformatics/SciSeqInfSuites): DNA/RNA/タンパク質の配列ビット詰め SQS1
 
-- scripts/compare_spell_alphabets.py は compare（方式比較）・grammar（実行単位の可逆JSON文法）・experiment（文法共有費用と実トークン比較）に集約済み。CCCCとSSISは明示したチェックアウトから読み、コピーや新しいランタイム依存は増やさない。
+- talklib/compare_spell_alphabets.py は compare（方式比較）・grammar（実行単位の可逆JSON文法）・experiment（文法共有費用と実トークン比較）に集約済み。CCCCとSSISは明示したチェックアウトから読み、コピーや新しいランタイム依存は増やさない。
 - grammar は deflate / ssis.pack / cccc.spell / text.map の1〜8手順、原本最大8192バイト、中間最大65536。文法は自動同梱されず受信側にも同じJSONと互換な実装が必要。大容量tarや染色体の一時保管はQueRyuを使う。この実験APIの上限は維持する。
 - 固定270行の測定（4入力×5文字集合×方式、3 tokenizer）あり。64回利用で共有費用込みの削減条件は UTF-8 35/90、o200k_base 40/90、cl100k_base 35/90、Qwen3 42/90。合成試料であり実ゲノムへの一般化はしない。利用できない tokenizer の結果は null（推定値に置き換えない）。
 - 自然言語の意味保持・略語化と、バイト単位の完全復元を保証する可逆文法は別の機能。文字数・UTF-8容量・トークン数は別々に計測する。

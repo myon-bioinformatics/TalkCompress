@@ -36,7 +36,7 @@ def _delta_pair(count):
 
 
 def evaluate(snapshots, *, tokenizer=None, tokenizer_name=None, lexicon=False, training=None):
-    from scripts.compare_spell_alphabets import MAX_BYTES, _message_codec, _select_session
+    from talklib.compare_spell_alphabets import MAX_BYTES, _message_codec, _select_session
 
     if not 2 <= len(snapshots) <= MAX_SNAPSHOTS:
         raise ValueError("session needs 2..16 snapshots")

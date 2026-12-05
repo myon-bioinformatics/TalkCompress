@@ -4,9 +4,9 @@
 CCCC's spell/unspell and SSIS's SQS1 packer are loaded from explicit checkouts: no clone, vendoring or copy.
 The optional JSON lexeme dictionary belongs to RulePeerCodec. No token estimates (a real tokenizer only when asked).
 
-    python -S scripts/compare_spell_alphabets.py compare --cccc-root ../CaChereCyCle [--kinds 4096 | --alphabet …]
-    python -S scripts/compare_spell_alphabets.py grammar --mode encode --grammar g.json --input in --output out [--cccc-root …]
-    python scripts/compare_spell_alphabets.py experiment --cccc-root ../CaChereCyCle --ssis-root ../SciSeqInfSuites \\
+    python -S talkcompress.py compare --cccc-root ../CaChereCyCle [--kinds 4096 | --alphabet …]
+    python -S talkcompress.py grammar --mode encode --grammar g.json --input in --output out [--cccc-root …]
+    python talkcompress.py experiment --cccc-root ../CaChereCyCle --ssis-root ../SciSeqInfSuites \\
         --tokenizer o200k_base --repeats 64 --output grammar-token-report.json
 """
 from __future__ import annotations
@@ -20,13 +20,8 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 import random
-import sys
 import unicodedata
 import zlib
-
-ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
 
 from talklib import tokenizer
 
@@ -751,7 +746,7 @@ def _experiment(args, parser):
 
 def _snapshot_session(args, parser):
     from RulePeerCodec.snapshot_delta import MAX_SNAPSHOT_BYTES, read_utf8
-    from scripts.snapshot_session import MAX_SNAPSHOTS, evaluate, evaluate_matrix
+    from talklib.snapshot_session import MAX_SNAPSHOTS, evaluate, evaluate_matrix
 
     def read(paths):
         if len(paths) > MAX_SNAPSHOTS:
@@ -783,7 +778,7 @@ def _snapshot_session(args, parser):
 
 
 def main(argv=None):
-    """⌨️ compare · grammar · experiment · session · snapshot (see documentation)."""
+    """⌨️ compare · grammar · experiment · session (through talkcompress.py)."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("compare", help="📏 one input as base64url, DEFLATE and CCCC spells (+ SSIS SQS1)")
@@ -823,10 +818,6 @@ def main(argv=None):
     p.add_argument("--repeats", type=int, default=64)
     p.add_argument("--output", type=Path)
     p.set_defaults(run=_experiment)
-    from RulePeerCodec.snapshot_delta import add_cli_arguments, run_cli
-    p = sub.add_parser("snapshot", help="encode or decode a verified snapshot packet")
-    add_cli_arguments(p, tokenizers=("none", *tokenizer.TIKTOKEN, *tokenizer.HF_TOKENIZERS))
-    p.set_defaults(run=run_cli)
     p = sub.add_parser("session", help="compare ordered UTF-8 snapshots and shared JSON dictionaries")
     p.add_argument("--input", action="append", type=Path, required=True,
                    help="snapshot file, repeat in chronological order (2..16)")
@@ -840,6 +831,3 @@ def main(argv=None):
     args = parser.parse_args(argv)
     return args.run(args, sub.choices[args.command])
 
-
-if __name__ == "__main__":
-    raise SystemExit(main())
