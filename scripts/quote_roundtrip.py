@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse, json, re
 from MorphoGrammarMinimal import morpho_grammar_minimal as morpho
+from talklib import corpus as text_corpus
 from pathlib import Path; from typing import Callable
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -88,7 +89,7 @@ def main(argv: list[str] | None = None) -> int:
     import tiktoken
 
     enc = tiktoken.get_encoding("o200k_base")
-    texts = {p.name: p.read_text(encoding="utf-8") for p in sorted(CORPUS.rglob("*.txt"))}
+    texts = text_corpus.load_text_corpus(CORPUS)
     res = check(texts, morpho, lambda t: len(enc.encode(t)))
     if args.json:
         print(json.dumps(res, indent=1))

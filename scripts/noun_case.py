@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse, json, re, unicodedata
 from MorphoGrammarMinimal import morpho_grammar_minimal as morpho
+from talklib import corpus as text_corpus
 from pathlib import Path; from types import ModuleType; from typing import Callable
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -251,10 +252,6 @@ def rank_short_forms(sf: dict[str, dict[str, int]], top: int) -> list[tuple[str,
     return sorted(sf.items(), key=lambda r: (-(r[1]["C"] - r[1]["A"]) * r[1]["n"], r[0]))[:top]
 
 
-def load_corpus(root: Path = CORPUS) -> dict[str, str]:
-    return {p.name: p.read_text(encoding="utf-8") for p in sorted(root.rglob("*.txt"))}
-
-
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--top", type=int, default=15)
@@ -265,7 +262,7 @@ def main(argv: list[str] | None = None) -> int:
     enc = tiktoken.get_encoding("o200k_base")
     mz = morpho
     res = measure(
-        load_corpus(), mz.compress, lambda t: len(enc.encode(t)), noun_lexicon(mz), closed_surfaces(mz)
+        text_corpus.load_text_corpus(CORPUS), mz.compress, lambda t: len(enc.encode(t)), noun_lexicon(mz), closed_surfaces(mz)
     )
     if args.json:
         print(json.dumps(res, indent=1))

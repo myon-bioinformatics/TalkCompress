@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from scripts import noun_case as nc
+from talklib import corpus as text_corpus
 from MorphoGrammarMinimal import morpho_grammar_minimal as morpho
 from pathlib import Path
 
@@ -110,8 +111,8 @@ def test_load_corpus_reads_nested(tmp_path):
     (tmp_path / "a.txt").write_text("é", encoding="utf-8")
     (tmp_path / "sub/b.txt").write_text("x", encoding="utf-8")
     (tmp_path / "c.md").write_text("no", encoding="utf-8")
-    assert nc.load_corpus(tmp_path) == {"a.txt": "é", "b.txt": "x"}
-    assert len(nc.load_corpus()) >= 40
+    assert text_corpus.load_text_corpus(tmp_path) == {"a.txt": "é", "b.txt": "x"}
+    assert len(text_corpus.load_text_corpus(nc.CORPUS)) >= 40
 
 
 def test_default_compress_unchanged_by_experiment():
@@ -126,7 +127,7 @@ def test_real_o200k_ordering_on_corpus():
     tiktoken = pytest.importorskip("tiktoken")
     enc = tiktoken.get_encoding("o200k_base")
     mz = morpho
-    texts = dict(list(nc.load_corpus().items())[:5])
+    texts = dict(list(text_corpus.load_text_corpus(nc.CORPUS).items())[:5])
     res = nc.measure(texts, mz.compress, lambda t: len(enc.encode(t)), nc.noun_lexicon(mz), nc.closed_surfaces(mz))
     t = res["totals"]
     assert t["A"]["bytes"] == t["B"]["bytes"] == t["C"]["bytes"]
@@ -135,7 +136,7 @@ def test_real_o200k_ordering_on_corpus():
 
 def test_cli_text_and_json(capsys, monkeypatch):
     pytest.importorskip("tiktoken")
-    monkeypatch.setattr(nc, "load_corpus", lambda: {"x.txt": "I lost my handkerchief and the cats left, though my waistcoat stayed."})
+    monkeypatch.setattr(text_corpus, "load_text_corpus", lambda root: {"x.txt": "I lost my handkerchief and the cats left, though my waistcoat stayed."})
     assert nc.main(["--top", "2"]) == 0
     out = capsys.readouterr().out
     assert re.search(r"^noun occurrences: \d+  distinct: \d+$", out, re.M)
@@ -232,6 +233,7 @@ def test_noun_case_mutations_in_declared_snapshot(tmp_path, record_property):
     test_file = "tests/test_noun_case.py"
     files = (
         source, test_file, "MorphoGrammarMinimal/morpho_grammar_minimal.py",
+        "talklib/corpus.py",
         "shared/__init__.py", "shared/romance_gate.py",
         "shared/unicode_boundary.py", "shared/lex_policy.py",
     )

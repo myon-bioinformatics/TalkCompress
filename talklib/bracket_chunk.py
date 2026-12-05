@@ -23,6 +23,8 @@ from __future__ import annotations
 import argparse, json, re, unicodedata
 from pathlib import Path; from typing import Callable
 
+from . import corpus as text_corpus
+
 BRACKETS = ("()", "[]", "{}", "「」", '""')
 MAX_WORDS = 3
 PREPOSITIONS = frozenset(
@@ -133,17 +135,6 @@ def merges(pair: str, count: Callable[[str], int], sample: tuple[str, ...] = ("t
     return {"extra_tokens": extra, "samples": len(sample)}
 
 
-def load_corpus(root: Path) -> dict[str, str]:
-    """Read an explicitly supplied corpus; an absent/empty corpus is not a measurement."""
-    root = Path(root)
-    if not root.is_dir():
-        raise FileNotFoundError(root)
-    texts = {p.name: p.read_text(encoding="utf-8") for p in sorted(root.rglob("*.txt"))}
-    if not texts:
-        raise ValueError("empty corpus")
-    return texts
-
-
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--corpus", type=Path, required=True)
@@ -153,7 +144,7 @@ def main(argv: list[str] | None = None) -> int:
 
     from MorphoGrammarMinimal import morpho_grammar_minimal as mz
     enc = tiktoken.get_encoding("o200k_base")
-    res = measure(load_corpus(args.corpus), mz.compress, lambda t: len(enc.encode(t)))
+    res = measure(text_corpus.load_text_corpus(args.corpus), mz.compress, lambda t: len(enc.encode(t)))
     if args.json:
         print(json.dumps(res, indent=1, ensure_ascii=False))
         return 0

@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 
 from talklib import bracket_chunk as bc, bracket_roles as br
+from talklib import corpus as text_corpus
 
 import pytest
 
@@ -74,7 +75,7 @@ def test_measure_and_corpus():
     assert rows["raw:keep「」"]["bytes"] == len("go to「store」.".encode())
     assert res["chunks_comp"] == 1 and res["chunks_raw"] == 1
     assert res["merge"]["()"] == {"extra_tokens": 3, "samples": 3}
-    corpus = bc.load_corpus(CORPUS)
+    corpus = text_corpus.load_text_corpus(CORPUS)
     assert len(corpus) >= 40
 
 
@@ -166,6 +167,8 @@ def test_noun_and_quote_experiments_share_canonical_morpho():
     from scripts import noun_case, quote_roundtrip
 
     assert noun_case.morpho is quote_roundtrip.morpho is morpho
+    assert bc.text_corpus is br.text_corpus is noun_case.text_corpus is quote_roundtrip.text_corpus is text_corpus
+    assert not hasattr(bc, "load_corpus") and not hasattr(noun_case, "load_corpus")
     subprocess.run(
         [sys.executable, "-S", "-c",
          "import sys; from scripts import noun_case, quote_roundtrip; "
@@ -181,13 +184,26 @@ def test_explicit_corpus_outside_checkout(tmp_path, monkeypatch):
     corpus.mkdir()
     monkeypatch.chdir(tmp_path)
     with pytest.raises(ValueError, match="empty corpus"):
-        bc.load_corpus(corpus)
+        text_corpus.load_text_corpus(corpus)
     with pytest.raises(FileNotFoundError):
-        bc.load_corpus(tmp_path / "missing")
+        text_corpus.load_text_corpus(tmp_path / "missing")
     (corpus / "sample.txt").write_text("go to the store.", encoding="utf-8")
-    assert bc.load_corpus(corpus) == {"sample.txt": "go to the store."}
+    assert text_corpus.load_text_corpus(corpus) == {"sample.txt": "go to the store."}
     assert bc.wrap("go to the store.", "()") == "go to(the store)."
     assert br.apply("in good fortune", "P1") == "in(good fortune)"
+
+
+def test_corpus_rejects_duplicate_basenames_and_invalid_utf8(tmp_path):
+    (tmp_path / "sample.txt").write_text("東京 café", encoding="utf-8")
+    nested = tmp_path / "nested"
+    nested.mkdir()
+    (nested / "sample.txt").write_text("別の文", encoding="utf-8")
+    with pytest.raises(ValueError, match="duplicate corpus basename"):
+        text_corpus.load_text_corpus(tmp_path)
+    (nested / "sample.txt").unlink()
+    (nested / "invalid.txt").write_bytes(b"\xff")
+    with pytest.raises(UnicodeDecodeError):
+        text_corpus.load_text_corpus(tmp_path)
 
 
 def test_old_bracket_entry_files_are_removed():
@@ -225,8 +241,9 @@ def test_relocation_bracket_dependency(factors, record_property):
     cli = load_vendored("talkcompress_cli_args", "vendor/cli_args.py")
     provider = "talklib/bracket_chunk.py"
     consumer = "talklib/bracket_roles.py"
+    corpus_provider = "talklib/corpus.py"
     asset = "tests/fixtures/pd_corpus/nasa-apollo-11-transcript.txt"
-    files = {provider: provider, consumer: consumer, asset: asset}
+    files = {provider: provider, consumer: consumer, corpus_provider: corpus_provider, asset: asset}
     options = {}
     if "package" in factors:
         files = {name: name.replace("talklib/", "probe_pkg/") for name in files}
@@ -249,12 +266,14 @@ def test_relocation_bracket_dependency(factors, record_property):
     # The relative import inside bracket_roles is exercised without patching it.
     code = """
 import importlib, json, pathlib, sys
-root, entry, provider, asset = map(pathlib.Path, sys.argv[1:])
+root, entry, provider, corpus_provider, asset = map(pathlib.Path, sys.argv[1:])
 sys.path.insert(0, str(root))
 module = ".".join(entry.relative_to(root).with_suffix("").parts)
 roles = importlib.import_module(module)
 assert pathlib.Path(roles.__file__).resolve() == entry.resolve()
 assert pathlib.Path(roles.bc.__file__).resolve() == provider.resolve()
+assert pathlib.Path(roles.text_corpus.__file__).resolve() == corpus_provider.resolve()
+assert roles.bc.text_corpus is roles.text_corpus
 sample = "in possession of good fortune, for Paris, must"
 try:
     observed = roles.apply(sample, "P2")
@@ -267,7 +286,7 @@ except AttributeError as exc:
     raise SystemExit(3)
 assert observed == "in(possession) of({good fortune}), for(Paris), must"
 assert roles.apply("in Zu\\u0308rich for Paris, now", "P1") == "in Zürich for(Paris), now"
-corpus = roles.bc.load_corpus(asset.parent)
+corpus = roles.text_corpus.load_text_corpus(asset.parent)
 assert corpus == {asset.name: asset.read_text(encoding="utf-8")}
 rows = roles.measure(corpus, lambda s: s, len)
 print(json.dumps({"rows": rows, "corpus": corpus}, sort_keys=True, ensure_ascii=True))
@@ -281,7 +300,7 @@ print(json.dumps({"rows": rows, "corpus": corpus}, sort_keys=True, ensure_ascii=
         result = cli.run_command_bytes(
             cli.Command((sys.executable, "-I", "-S", "-B", "-c", code,
                          str(workspace), str(placements[consumer]), str(placements[provider]),
-                         str(placements[asset]))),
+                         str(placements[corpus_provider]), str(placements[asset]))),
             cwd=cwd, env=cli.build_env(env, inherit=False), stdin=b"",
             timeout=15, max_output_bytes=64 * 1024, allowed_codes=(0, 3),
         )
@@ -293,9 +312,9 @@ print(json.dumps({"rows": rows, "corpus": corpus}, sort_keys=True, ensure_ascii=
     report = xp.relocation_probe(ROOT, files, observe=observe, **options)
     record_property("relocation_report", json.dumps(report, sort_keys=True))
     record_property("relocation_factors", json.dumps(list(factors)))
-    # A package move already changes both paths. Scoped local renames and
+    # A package move changes the three module paths. Scoped local renames and
     # the deliberately uncoordinated fault remain isolated from global renames.
-    paths = (2 if "package" in factors else int("module" in factors)) + int("asset" in factors)
+    paths = (3 if "package" in factors else int("module" in factors)) + int("asset" in factors)
     contents = (2 if "function" in factors else
                 int(any(name in factors for name in ("module", "local", "stale-reference"))))
     assert report["baseline_sha256"], report

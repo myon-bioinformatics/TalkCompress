@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Callable
 
 from . import bracket_chunk as bc
+from . import corpus as text_corpus
 
 
 _QUOTE_RE = re.compile(r"[\"“]([^\"“”\n]*)[\"”]")
@@ -82,7 +83,7 @@ def main(argv: list[str] | None = None) -> int:
 
     from MorphoGrammarMinimal import morpho_grammar_minimal as mz
     enc = tiktoken.get_encoding("o200k_base")
-    rows = measure(bc.load_corpus(args.corpus), mz.compress, lambda t: len(enc.encode(t)))
+    rows = measure(text_corpus.load_text_corpus(args.corpus), mz.compress, lambda t: len(enc.encode(t)))
     if args.json:
         print(json.dumps(rows, indent=1, ensure_ascii=False))
         return 0
