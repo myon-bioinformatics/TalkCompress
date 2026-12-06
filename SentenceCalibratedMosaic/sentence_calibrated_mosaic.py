@@ -15,8 +15,8 @@ per sentence, pick a shorter bank candidate when ``estimate_tokens`` drops.
 EN+ZH+JA was the *starting* mix, not a hard ceiling — Romance (es/fr/pt/it),
 Germanic (de/nl/en), Greek (el), and ja/zh are in-scope. Default bank filter
 accepts any language present in the fixtures. Live MT is opt-in via
-``--translate-engine`` (fixtures stay the pytest-deterministic default): deep/argos
-fan out to target langs **in parallel**, then rank by shortness + low 揺らぎ
+``--translate-engine`` (fixtures stay the pytest-deterministic default): argos
+fans out to target langs **in parallel**, then rank by shortness + low 揺らぎ
 (ambiguity). Unlike ShorthandSessionEdge (C), B does **not** apply the agreed ledger.
 
 Final token pass (``final_token_pass`` / ``--final-token``): last-stage
@@ -451,7 +451,7 @@ DEFAULT_ES_FR_TENSE_BANK = _FIXTURES_DIR / "es_fr_tense.json"
 DEFAULT_PT_EL_LATIN_PHRASE_BANK = _FIXTURES_DIR / "pt_el_latin_phrases.json"
 DEFAULT_PT_EL_LATIN_TENSE_BANK = _FIXTURES_DIR / "pt_el_latin_tense.json"
 DEFAULT_TENSE_MATRIX_BANK = Path(__file__).resolve().parent / "fixtures" / "tense_matrix.json"
-TRANSLATE_ENGINES = ("fixture", "argos", "deep")
+TRANSLATE_ENGINES = ("fixture", "argos")
 
 # zh stative verbs: 在 + V is the progressive marker, but statives (have / know /
 # want / be / like / need …) cannot take it (``我在有`` is ill-formed).
@@ -713,27 +713,6 @@ def pick_shortest_translation(
     return winner[0], winner[1], winner[2]
 
 
-def _google_target_code(lang: str) -> str:
-    if lang == "zh":
-        return "zh-CN"
-    return lang
-
-
-def _translate_one_deep(src: str, lang: str) -> tuple[str, str] | None:
-    try:
-        from deep_translator import GoogleTranslator  # type: ignore
-    except Exception:
-        return None
-    google_code = _google_target_code(lang)
-    try:
-        translated = GoogleTranslator(source="auto", target=google_code).translate(src)
-    except Exception:
-        return None
-    if translated and translated.strip() and translated.strip() != src:
-        return (lang, translated.strip())
-    return None
-
-
 def _translate_one_argos(src: str, lang: str) -> tuple[str, str] | None:
     try:
         import argostranslate.translate  # type: ignore
@@ -764,7 +743,6 @@ def live_translation_candidates(
     ``engine``:
       - ``fixture``: empty (bank-only path)
       - ``argos``: ``argostranslate`` if installed (offline packs; heavy optional)
-      - ``deep``: ``deep_translator`` if installed (network at call time)
 
     Target langs are translated **concurrently** (ThreadPoolExecutor). Pass
     ``translate_fn(src, lang) -> str | None`` to inject a fake engine for tests
@@ -793,13 +771,11 @@ def live_translation_candidates(
             if not text or text == src:
                 return None
             return (lang, text)
-        if eng == "deep":
-            return _translate_one_deep(src, lang)
         if eng == "argos":
             return _translate_one_argos(src, lang)
         return None
 
-    if eng not in ("", "fixture", "bank", "none", "deep", "argos") and translate_fn is None:
+    if eng not in ("", "fixture", "bank", "none", "argos") and translate_fn is None:
         raise ValueError(f"unknown translate engine: {engine!r}; choose from {TRANSLATE_ENGINES}")
 
     out: list[tuple[str, str]] = []
@@ -835,7 +811,7 @@ def minify_by_translation(
 
     Segmentation matches ``tag_sentences``. Empty / paragraph markers unchanged.
     ``translate_engine='fixture'`` (default) uses only ``translations.json`` so
-    pytest stays offline-deterministic. ``argos`` / ``deep`` fan out to target
+    pytest stays offline-deterministic. ``argos`` fans out to target
     langs in parallel, then pick by shortness + low 揺らぎ. ``translate_fn`` injects
     a fake engine for offline tests.
     """
@@ -849,13 +825,13 @@ def minify_by_translation(
             out_parts.append("¶")
             continue
         # Live engines: parallel multi-lang. Fixture: bank only (deterministic).
-        use_live = eng in ("deep", "argos") or translate_fn is not None
+        use_live = eng == "argos" or translate_fn is not None
         idx_pairs = translation_index(bank_path).get(_norm_lookup_key(sent), [])
         live: list[tuple[str, str]] = []
         if use_live:
             live = live_translation_candidates(
                 sent,
-                engine=eng if eng in ("deep", "argos") else "deep",
+                engine="argos" if eng == "argos" else "fixture",
                 target_langs=allow_langs if allow_langs is not None else set(SCOPE_LANGS),
                 translate_fn=translate_fn,
             )
@@ -1762,7 +1738,7 @@ def main(argv: list[str] | None = None) -> int:
         "--translate-engine",
         default="fixture",
         choices=TRANSLATE_ENGINES,
-        help="fixture=bank only (default, CI-safe); argos/deep=parallel multi-lang MT then length+揺らぎ pick",
+        help="fixture=bank only (default, CI-safe); argos=parallel multi-lang MT then length+揺らぎ pick",
     )
     p.add_argument(
         "--allow-langs",

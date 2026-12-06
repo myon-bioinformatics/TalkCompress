@@ -393,7 +393,8 @@ def test_translate_engine_fixture_is_default_and_offline():
     t = _mosaic()
     assert t.live_translation_candidates("Hello world.", engine="fixture") == []
     # Missing optional deps → empty, no raise
-    assert t.live_translation_candidates("Hello world.", engine="deep") == []
+    with pytest.raises(ValueError):
+        t.live_translation_candidates("Hello world.", engine="deep")
     assert t.live_translation_candidates("Hello world.", engine="argos") == []
     src = "Good morning."
     a = t.minify_by_translation(src, translate_engine="fixture")
@@ -476,7 +477,7 @@ def test_parallel_mock_engine_shortest_clear_wins():
 
     pairs = t.live_translation_candidates(
         src,
-        engine="deep",
+        engine="argos",
         target_langs={"es", "fr", "de", "it", "en", "ja", "zh", "nl", "pt", "el"},
         translate_fn=fake,
     )
@@ -506,7 +507,7 @@ def test_minify_with_fake_engine_uses_parallel_and_yuragi():
 
     out = t.minify_by_translation(
         src,
-        translate_engine="deep",
+        translate_engine="argos",
         translate_fn=fake,
         allow_langs={"en", "es", "fr"},
         # skip bank for this sentence path: bank may also have entries; that's ok

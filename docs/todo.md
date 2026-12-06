@@ -4,7 +4,7 @@
 
 - **D pytest ≈ 0:** DensityFacadeRoute 専用スイートは持たない。層単体は `tests/test_*.py`（A–E）、またぎは `tests/integration/`（結合・総合）。同一ケースの二重断言は層単体 1 箇所＋integration に揃える。`DensityFacadeRoute/tests/` は README のみ。
 
-- **B live MT:** `--translate-engine=deep` needs `uv sync --group translate` (`deep-translator`). `argos` is documented but not in the default lock (heavy packs).
+- **B live MT:** `--translate-engine=argos` needs `argostranslate` installed by hand (heavy packs; not in the lock).
 
 - **A RulePeerCodec 実験方針（2026-10-27）:** 軽量ローカルモデル（**llama.cpp または同等の軽量 GGUF** スタック；同クラス。既定では重いフル精度サーバは使わない）で継続会話を回し、間隔をおいてエージェントが独自の共有表現・スラング（RuleBook 成長）を発明するかを観察する。二者だけの脆い構成より、**複数エージェントを並列のグループ**として回す方を優先。最小の制御実験ランナーは `RulePeerCodec/dialogue_lab.py`。LLM提案→peer批評/承認→20未見タスクの3対照を実装。自由な言語創発や純トークン削減の成功は未確認。
 
