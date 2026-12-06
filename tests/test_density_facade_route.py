@@ -30,7 +30,7 @@ Command = _cli_args.Command
 run_command = _cli_args.run_command
 
 
-SAMPLE = ROOT / "examples" / "window_chat.jsonl"
+SAMPLE = ROOT / "tests/fixtures" / "window_chat.jsonl"
 
 
 def _run(*extra: str) -> list[dict]:

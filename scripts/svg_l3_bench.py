@@ -22,7 +22,7 @@ from pathlib import Path
 
 CATALOG = Path("shared/l3_models.json")
 DEFAULT_MODEL = "qwen-0.5b"
-FIGURES = Path("examples/figures")
+FIGURES = Path("tests/fixtures/svg_l3")
 
 
 def catalog() -> dict:

@@ -4,7 +4,7 @@ PR #119's `measure_session` is unchanged. `RulePeerCodec.session_tokens` injects
 llama.cpp's `/tokenize` counter and compares the **same** frozen dictionary,
 32 messages, message order, and retry policy in both units.
 
-`examples/session-cost.json` deliberately reproduces the original synthetic
+`tests/fixtures/session-cost.json` deliberately reproduces the original synthetic
 phrase-reuse experiment. Token counts obtained from a real model tokenizer are
 real tokenizer measurements **on synthetic messages**, not natural-conversation
 or model-quality measurements.

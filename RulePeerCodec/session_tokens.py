@@ -55,7 +55,7 @@ def comparison(book: RuleBook, messages: list[str], count) -> dict:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--fixture", type=Path, default=Path("examples/session-cost.json"))
+    parser.add_argument("--fixture", type=Path, default=Path("tests/fixtures/session-cost.json"))
     parser.add_argument("--model", default="qwen-0.5b")
     parser.add_argument("--model-path", type=Path, required=True)
     parser.add_argument("--runtime-id", required=True, help="pinned llama.cpp commit or image digest")

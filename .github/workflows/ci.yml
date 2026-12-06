@@ -48,7 +48,7 @@ jobs:
       suite_paths: >-
         {
           "ci": ["README.md", "tests/test_ci_python_matrix.py", "tests/test_fleet.py"],
-          "svg": ["shared/svg_render.py", "examples/figures/", "tests/test_svg_render.py", "tests/test_svg_figure.py"]
+          "svg": ["shared/svg_render.py", "tests/fixtures/svg_l3/", "tests/test_svg_render.py", "tests/test_svg_figure.py"]
         }
 
   test:

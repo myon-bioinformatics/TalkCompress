@@ -17,7 +17,7 @@ on:
       - shared/qa_fidelity.py
       - shared/l3_models.json
       - shared/l3_templates/**
-      - examples/figures/*.svg
+      - tests/fixtures/svg_l3/*.svg
 
 permissions:
   contents: read

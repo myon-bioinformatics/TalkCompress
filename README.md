@@ -235,7 +235,7 @@ Pythonからは `import talkcompress` で、`make_update` / `apply_update`、
 ルートファイル単体をコピーして全機能が動くとはみなさない。
 
 
-自然言語層の内部ファサードは `DensityFacadeRoute`（公開CLIの `text` が委譲する）。 Zip 系は **RulePeerCodec (A)** / **DensityFacadeRoute (D)** / **MorphoGrammarMinimal (E)** をフルネームで区別。 各層の詳細はサブディレクトリの README を参照。サンプルは [examples/](examples/)。
+自然言語層の内部ファサードは `DensityFacadeRoute`（公開CLIの `text` が委譲する）。 Zip 系は **RulePeerCodec (A)** / **DensityFacadeRoute (D)** / **MorphoGrammarMinimal (E)** をフルネームで区別。 各層の詳細はサブディレクトリの README を参照。固定入力は [tests/fixtures/](tests/fixtures/) に集約し、検証は既存 CI で実行する。
 
 ```bash
 uv sync
@@ -257,7 +257,7 @@ uv run python talkcompress.py text --auto --text "Hello. こんにちは。Thank
 
 # 役割別層（JSONL）。identity/skip は無変更。マルチ段は user=C+E
 uv run python talkcompress.py text --jsonl --role-layers 'user=C,assistant=E,system=identity' \
-  --file examples/sample_chat.jsonl
+  --file tests/fixtures/sample_chat.jsonl
 
 # 変換トレース（stderr JSON）
 uv run python talkcompress.py text --pipeline C,E --trace --text "um thank you"
@@ -301,7 +301,7 @@ uv run pytest -q
 # スライディング窓（JSONL）: 圧縮後に末尾 N 件。--keep-system で system は落とさない
 # --window と --budget 併用時: 先に行ごと圧縮 → window → さらに古い行から budget まで削除
 uv run python talkcompress.py text --pipeline C,E --jsonl --window 3 --keep-system \
-  --file examples/window_chat.jsonl
+  --file tests/fixtures/window_chat.jsonl
 
 # 名前付きプロファイル（CLI が上書き）。profiles/mcp-short.json など
 uv run python talkcompress.py text --profile mcp-short --text "um thank you for your information"

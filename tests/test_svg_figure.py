@@ -7,7 +7,10 @@ import pytest
 
 from shared.svg_dsl import analyze, canonicalize
 
-EXAMPLES = Path(__file__).resolve().parents[1] / "examples/figures"
+from scripts.svg_l3_bench import FIGURES
+
+ROOT = Path(__file__).resolve().parents[1]
+FIXTURES = ROOT / FIGURES
 # Exact Git blob identities from the pre-retirement tree, not newly generated
 # expected output. The JSON specs and SVG inputs are both research evidence.
 FROZEN = {
@@ -32,10 +35,10 @@ def git_blob_id(data):
                         usedforsecurity=False).hexdigest()
 
 
-def test_frozen_example_pairs_are_byte_identical():
-    assert {p.name for p in EXAMPLES.iterdir() if p.is_file()} == set(FROZEN)
+def test_frozen_svg_pairs_are_byte_identical():
+    assert {p.name for p in FIXTURES.iterdir() if p.is_file()} == set(FROZEN)
     for name, expected in FROZEN.items():
-        data = (EXAMPLES / name).read_bytes()
+        data = (FIXTURES / name).read_bytes()
         assert git_blob_id(data) == expected, name
         if name.endswith(".json"):
             assert isinstance(json.loads(data)["items"], list)
@@ -43,14 +46,31 @@ def test_frozen_example_pairs_are_byte_identical():
 
 
 @pytest.mark.parametrize("name", SVG_NAMES)
-def test_example_figure_is_valid_dsl_and_idempotent(name):
-    svg = (EXAMPLES / name).read_text(encoding="utf-8")
+def test_fixture_figure_is_valid_dsl_and_idempotent(name):
+    svg = (FIXTURES / name).read_text(encoding="utf-8")
     result = analyze(svg)
     assert result.ok, result.errors
     assert canonicalize(result.canonical) == result.canonical
 
 
-def test_l2_renders_example_figure_when_chromium_present(renderer):
+def test_l2_renders_fixture_figure_when_chromium_present(renderer):
     from shared.svg_render import l2_check
-    report = l2_check((EXAMPLES / SVG_NAMES[0]).read_text(encoding="utf-8"), renderer)
+    report = l2_check((FIXTURES / SVG_NAMES[0]).read_text(encoding="utf-8"), renderer)
     assert report["ok"]
+
+
+def test_retired_examples_inputs_remain_byte_identical():
+    assert not (ROOT / "examples").exists()
+    frozen = {
+        "tests/fixtures/g1_bullets/s1_en_notes.txt": "72df5eab711701df672c593470aa20e38e8ee8ef",
+        "tests/fixtures/g1_bullets/s2_readme_intro.txt": "0220499a351acd89ef49f3b76f0e692a37042db6",
+        "tests/fixtures/g1_bullets/s3_layer_e_principle.txt": "b02e9225862f39fb82a9bb84d295f62a46ac39a3",
+        "tests/fixtures/g1_bullets/s4_issue40_ja_goal.txt": "30dbc3bc4c655b185214de2ba2f7c6c334e4f178",
+        "tests/fixtures/g1_bullets/s5_todo_rule_peer_codec.txt": "a7dd1c57ba9f8bc16590db37c064a9a392f2283e",
+        "tests/fixtures/g1_bullets/s6_en_chat.txt": "b5a3e36761ab9fbf7e4abafd95f073686a59bddd",
+        "tests/fixtures/sample_chat.jsonl": "704a6b60c7adcccc15a191837f10848a5b853da8",
+        "tests/fixtures/session-cost.json": "0d9a0fe4e02d3dc030eabf8c088ca49bc0dbea1c",
+        "tests/fixtures/window_chat.jsonl": "cde3129953907fbf58e1d3498e20027e2ddc1800",
+    }
+    for name, expected in frozen.items():
+        assert git_blob_id((ROOT / name).read_bytes()) == expected, name

@@ -55,3 +55,7 @@ answer leakage through questions, language labels and zero-probe behavior.
 Independent review found additional numeric/case/URL boundary issues, which were
 fixed; re-review ran 28 relevant tests successfully and found no blocking issue.
 Full pytest and GitHub Actions results are recorded on the PR for the final head.
+
+The original six fixed G1 inputs are retained byte-for-byte under
+[`tests/fixtures/g1_bullets/`](../tests/fixtures/g1_bullets/); the historical
+replay and its provenance are unchanged.

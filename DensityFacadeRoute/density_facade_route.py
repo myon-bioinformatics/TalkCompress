@@ -893,7 +893,7 @@ def build_parser() -> argparse.ArgumentParser:
   uv run python DensityFacadeRoute/density_facade_route.py --auto --text "Hello. こんにちは。Thanks a lot."
   uv run python DensityFacadeRoute/density_facade_route.py --compare --text "I have 3 animals and 2 people"
   uv run python DensityFacadeRoute/density_facade_route.py --profile mcp-short --text "um thank you"
-  uv run python DensityFacadeRoute/density_facade_route.py --pipeline C,E --jsonl --window 3 --keep-system --file examples/window_chat.jsonl
+  uv run python DensityFacadeRoute/density_facade_route.py --pipeline C,E --jsonl --window 3 --keep-system --file tests/fixtures/window_chat.jsonl
 """,
     )
     g = p.add_mutually_exclusive_group(required=False)

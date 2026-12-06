@@ -17,7 +17,7 @@ server, use ``shared/llama_cmd.py`` with ``LLAMA_URL`` and ``LLAMA_MAX_TOKENS``.
 
 CLI::
 
-    python shared/svg_l3.py examples/figures/*.svg --cmd "python shared/llama_cmd.py" \\
+    python shared/svg_l3.py tests/fixtures/svg_l3/*.svg --cmd "python shared/llama_cmd.py" \\
         --model "LFM3-1.7B Q4_K_M" -o l3-report.json
 
 See docs/l3-run.md for the full procedure.

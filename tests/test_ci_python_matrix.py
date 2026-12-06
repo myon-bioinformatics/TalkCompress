@@ -96,7 +96,13 @@ def test_ci_uses_checked_cli_args_for_compilation_and_observed_svg_status(monkey
     assert calls[0][0][:3] == (sys.executable, "-m", "py_compile")
     assert calls[0][1]["check"] is True
     assert calls[0][1]["capture"] is False
+    from scripts.svg_l3_bench import FIGURES
+
+    source = tmp_path / FIGURES / "fixture.svg"
+    source.parent.mkdir(parents=True)
+    source.write_text("<svg/>", encoding="utf-8")
     assert checks.cmd_svg_l3_measure(model="fixture") == 0
+    assert str(FIGURES / "fixture.svg") in calls[-1][0]
     assert calls[-1][1]["check"] is False
     assert (tmp_path / "out/svg_l3_exit_status.txt").read_text() == "svg_l3_exit_status=1\n"
 

@@ -348,7 +348,7 @@ def test_source_control_runs_even_when_roundtrip_is_unfinished(tmp_path, monkeyp
 ROOT = Path(__file__).resolve().parents[1]
 
 
-SOURCE = (ROOT / 'examples/figures/flow_basic.svg').read_text(encoding='utf-8')
+SOURCE = (ROOT / 'tests/fixtures/svg_l3/flow_basic.svg').read_text(encoding='utf-8')
 
 
 def test_exit_two_is_typed_transport_failure(monkeypatch):
@@ -419,7 +419,7 @@ def test_malformed_json_is_not_quality_exit(monkeypatch):
 """CLI bookkeeping for SVG L3: failures are recorded per figure, never turned into a verdict."""
 
 
-FIGURE = Path(__file__).parents[1] / "examples/figures/flow_basic.svg"
+FIGURE = Path(__file__).parents[1] / "tests/fixtures/svg_l3/flow_basic.svg"
 
 
 def test_cut_off_answer_is_recorded_by_run_as_incomplete(monkeypatch, tmp_path):
@@ -485,7 +485,7 @@ finish_reason handling, JSON report), not any model's quality.
 """
 
 
-FIGURE_svg_l3_plumbing = ROOT / "examples/figures/flow_basic.svg"
+FIGURE_svg_l3_plumbing = ROOT / "tests/fixtures/svg_l3/flow_basic.svg"
 
 
 class Stub(BaseHTTPRequestHandler):

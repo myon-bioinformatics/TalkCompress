@@ -55,7 +55,7 @@ Check that it answers:
 
     LLAMA_URL=http://127.0.0.1:8080/v1/chat/completions \
     LLAMA_MAX_TOKENS=1024 \
-    python shared/svg_l3.py examples/figures/*.svg \
+    python shared/svg_l3.py tests/fixtures/svg_l3/*.svg \
       --cmd "python shared/llama_cmd.py" \
       --model "Qwen2.5-0.5B-Instruct Q4_K_M" \
       -o l3-report.json
@@ -209,7 +209,7 @@ The control adds model calls and therefore increases runtime.
 
 ## Frozen L3 input provenance
 
-The six original JSON/SVG pairs under `examples/figures/` are frozen
+The six original JSON/SVG pairs under `tests/fixtures/svg_l3/` are frozen
 research inputs. `tests/test_svg_figure.py` verifies their exact Git blob
 identities, DSL validation/idempotence and the existing L2 pixel check.
 No original input, report or result has been regenerated.
@@ -222,8 +222,8 @@ revision, not an altered version of today's renderer:
 ```sh
 git worktree add --detach ../talkcompress-svg-baseline 7fabad65dbb48125515a92a2984b948e518c4245
 cd ../talkcompress-svg-baseline
-python -S shared/svg_figure.py examples/figures/chart_auto.json > /tmp/chart_auto.svg
-cmp /tmp/chart_auto.svg examples/figures/chart_auto.svg
+python -S shared/svg_figure.py tests/fixtures/svg_l3/chart_auto.json > /tmp/chart_auto.svg
+cmp /tmp/chart_auto.svg tests/fixtures/svg_l3/chart_auto.svg
 ```
 
 New drawings should be constructed from the canonical ascii_artist or

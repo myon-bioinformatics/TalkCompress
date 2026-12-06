@@ -203,7 +203,9 @@ def cmd_svg_l3_start(*, model: str, llama_image: str, llama_context: str) -> int
 
 
 def cmd_svg_l3_measure(*, model: str) -> int:
-    figures = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "examples" / "figures").glob("*.svg"))
+    from scripts.svg_l3_bench import FIGURES
+
+    figures = sorted(str(p.relative_to(ROOT)) for p in (ROOT / FIGURES).glob("*.svg"))
     result = run_command(Command([
         sys.executable, "shared/svg_l3.py", *figures,
         "--cmd", "python shared/llama_cmd.py", "--model", model,
