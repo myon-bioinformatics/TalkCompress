@@ -335,3 +335,26 @@ print(json.dumps({"rows": rows, "corpus": corpus}, sort_keys=True, ensure_ascii=
         assert report["status"] == "pass", report
         assert report["baseline_sha256"] == report["relocated_sha256"], report
     assert before == {name: (ROOT / name).read_bytes() for name in files}
+
+
+def test_relocation_rejects_compiler_invalid_real_bracket_local_before_observation():
+    """A malformed plan is not a coupling result, even for actual provider code."""
+    from shared import load_vendored
+
+    xp = load_vendored("talkcompress_xprobe", "vendor/xprobe.py")
+    source = "talklib/bracket_roles.py"
+    before = (ROOT / source).read_bytes()
+    observations = []
+
+    def observe(workspace, placements):
+        observations.append(workspace)
+        return placements[source].read_bytes()
+
+    with pytest.raises(ValueError, match="rename candidate does not compile"):
+        xp.relocation_probe(
+            ROOT, {source: source}, observe=observe,
+            python_renames={source: {"multi": "__debug__"}},
+            python_rename_scopes={source: "_fmt"},
+        )
+    assert not observations
+    assert (ROOT / source).read_bytes() == before
