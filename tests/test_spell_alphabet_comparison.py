@@ -287,7 +287,7 @@ def test_real_cli_map_only_roundtrip_and_metrics(tmp_path):
 
 def test_cli_real_loaders_are_called_only_when_explicit(tmp_path):
     cccc = tmp_path / "cccc"
-    ssis = tmp_path / "ssis" / "seqlib"
+    ssis = tmp_path / "ssis" / "ssislib"
     cccc.mkdir()
     ssis.mkdir(parents=True)
     (cccc / "cacherecycle.py").write_text(
