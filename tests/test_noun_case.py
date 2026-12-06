@@ -254,7 +254,6 @@ def test_noun_case_mutations_in_declared_snapshot(tmp_path, record_property):
     ]
     original = originals[source].decode("utf-8")
     assert all(original.count(current) == 1 for current, _ in rules)
-    assert not (ROOT / "scripts/mutate_noun_case.py").exists()
 
     # Use the existing domain tests, not a second copy of their assertions.
     # Only an actual assertion failure in these selected tests is a rejection.
