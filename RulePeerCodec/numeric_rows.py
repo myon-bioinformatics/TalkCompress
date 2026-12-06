@@ -3,6 +3,7 @@
 Numerical representation only. The caller owns IDs, units, missingness and
 semantic schema; CCCC owns verified compression/persistence. No quantization.
 """
+from itertools import islice
 import math
 import struct
 
@@ -48,8 +49,7 @@ def pack_numeric_rows(rows, *, columns):
     return HEADER.pack(MAGIC, count, columns) + body
 
 
-def unpack_numeric_rows(packet):
-    """Restore row lists, including the explicitly stored column count."""
+def _numeric_row_shape(packet):
     if type(packet) is not bytes or len(packet) < HEADER.size:
         raise ValueError('invalid numeric row packet')
     magic, rows, columns = HEADER.unpack_from(packet)
@@ -58,6 +58,12 @@ def unpack_numeric_rows(packet):
     _shape(rows, columns)
     if len(packet) != HEADER.size + 8 * rows * columns:
         raise ValueError('numeric row length mismatch')
+    return rows, columns
+
+
+def unpack_numeric_rows(packet):
+    """Restore row lists, including the explicitly stored column count."""
+    _, columns = _numeric_row_shape(packet)
     result = []
     for row in struct.iter_unpack('>' + 'd' * columns, memoryview(packet)[HEADER.size:]):
         if not all(math.isfinite(value) for value in row):
@@ -92,8 +98,8 @@ def _pack_bits(values, bits, signed):
     return out
 
 
-def _unpack_bit_rows(packet):
-    if len(packet) < _BIT_HEADER.size:
+def _bit_row_shape(packet):
+    if type(packet) is not bytes or len(packet) < _BIT_HEADER.size:
         raise ValueError('truncated bit row header')
     magic, rows, columns, bits, signed = _BIT_HEADER.unpack_from(packet)
     if magic != b'TNB1' or not 1 <= bits <= 64 or signed not in (0, 1):
@@ -106,22 +112,31 @@ def _unpack_bit_rows(packet):
     pad = (-count * bits) % 8
     if pad and packet[-1] & ((1 << pad) - 1):
         raise ValueError('nonzero bit row padding')
+    return rows, columns, bits, signed
+
+
+def _iter_bit_values(packet, count, bits, signed):
     acc = used = 0
     mask = (1 << bits) - 1
-    values = []
     for byte in memoryview(packet)[_BIT_HEADER.size:]:
         acc = (acc << 8) | byte
         used += 8
-        while used >= bits and len(values) < count:
+        while used >= bits and count:
             used -= bits
             value = (acc >> used) & mask
             acc &= (1 << used) - 1
             if signed and value & (1 << (bits-1)):
                 value -= 1 << bits
-            values.append(value)
-    if len(values) != count:
+            count -= 1
+            yield value
+    if count:
         raise ValueError('bit row count mismatch')
-    return columns, [values[i:i+columns] for i in range(0, count, columns)]
+
+
+def _unpack_bit_rows(packet):
+    rows, columns, bits, signed = _bit_row_shape(packet)
+    values = _iter_bit_values(packet, rows * columns, bits, signed)
+    return columns, [list(islice(values, columns)) for _ in range(rows)]
 
 
 def pack_integer_rows(rows, *, columns, bits=None, signed=True):
@@ -188,13 +203,18 @@ def pack_numeric_dictionary_rows(rows, *, columns):
     Callers must measure both packets and any binding/persistence overhead.
     """
     packet = pack_numeric_rows(rows, columns=columns)
-    keys = [key for (key,) in struct.iter_unpack('>8s', memoryview(packet)[HEADER.size:])]
-    symbols = sorted(set(keys))
+    count, _ = _numeric_row_shape(packet)
+    body = memoryview(packet)[HEADER.size:]
+    symbols = sorted({key for (key,) in struct.iter_unpack('>8s', body)})
+    bits = max(1, (len(symbols)-1).bit_length())
+    dictionary = bytearray(HEADER.pack(MAGIC, len(symbols), 1))
+    for key in symbols:
+        dictionary.extend(key)
+    dictionary = bytes(dictionary)
     lookup = {key: i for i, key in enumerate(symbols)}
-    dictionary = pack_numeric_rows((struct.unpack('>d', key) for key in symbols), columns=1)
-    indices = pack_integer_rows(
-        ([lookup[key] for key in keys[i:i+columns]] for i in range(0, len(keys), columns)),
-        columns=columns, bits=max(1, (len(symbols)-1).bit_length()), signed=False)
+    del symbols
+    indices = _BIT_HEADER.pack(b'TNB1', count, columns, bits, 0) + _pack_bits(
+        (lookup[key] for (key,) in struct.iter_unpack('>8s', body)), bits, False)
     return dictionary, indices
 
 
@@ -204,23 +224,35 @@ def unpack_numeric_dictionary_rows(dictionary, indices):
     Persistence must bind both packets to independently trusted evidence;
     this validates structure, not the authenticity of a different valid pair.
     """
-    width, values = unpack_numeric_rows(dictionary)
+    size, width = _numeric_row_shape(dictionary)
     if width != 1:
         raise ValueError('dictionary must have one column')
-    keys = [struct.pack('>d', row[0]) for row in values]
-    if keys != sorted(set(keys)):
-        raise ValueError('dictionary symbols must be unique and sorted by bits')
-    columns, rows = unpack_integer_rows(indices)
-    bits = max(1, (len(keys)-1).bit_length())
-    if indices[:4] != b'TNB1' or _BIT_HEADER.unpack_from(indices)[3:] != (bits, 0):
+    rows, columns, bits, signed = _bit_row_shape(indices)
+    if signed or bits != max(1, (size-1).bit_length()):
         raise ValueError('dictionary indices must use canonical unsigned bit width')
-    used = set()
+    if size > rows * columns:
+        raise ValueError('unused dictionary symbol')
+    values = []
+    previous = None
+    for (key,) in struct.iter_unpack('>8s', memoryview(dictionary)[HEADER.size:]):
+        if previous is not None and key <= previous:
+            raise ValueError('dictionary symbols must be unique and sorted by bits')
+        value, = struct.unpack('>d', key)
+        if not math.isfinite(value):
+            raise ValueError('nonfinite numeric packet value')
+        values.append(value)
+        previous = key
+    used = bytearray(size)
     result = []
-    for row in rows:
-        if any(not 0 <= index < len(values) for index in row):
-            raise ValueError('dictionary index out of range')
-        used.update(row)
-        result.append([values[index][0] for index in row])
-    if len(used) != len(values):
+    stream = _iter_bit_values(indices, rows * columns, bits, signed)
+    for _ in range(rows):
+        row = []
+        for index in islice(stream, columns):
+            if index >= size:
+                raise ValueError('dictionary index out of range')
+            used[index] = 1
+            row.append(values[index])
+        result.append(row)
+    if 0 in used:
         raise ValueError('unused dictionary symbol')
     return columns, result
