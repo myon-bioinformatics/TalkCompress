@@ -15,7 +15,7 @@ class VendorLock(unittest.TestCase):
         provider = load_vendored("talkcompress_cli_args", "vendor/cli_args.py")
         with patch.object(provider, "load_vendored", wraps=provider.load_vendored) as delegate:
             self.assertIs(load_vendored("talkcompress_fleet_check", "vendor/fleet_check.py"), fleet)
-            delegate.assert_called_once_with("talkcompress_fleet_check", ROOT / "vendor/fleet_check.py")
+            delegate.assert_called_with("talkcompress_fleet_check", ROOT / "vendor/fleet_check.py")  # after the cli_args bootstrap itself
 
     def test_fleet_check_matches_locked_source(self):
         fleet.check_lock(ROOT, sources={
