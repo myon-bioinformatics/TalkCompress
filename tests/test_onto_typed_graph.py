@@ -93,7 +93,7 @@ def test_pinned_onto_graph_runs_alone_on_the_standard_library(tmp_path):
     out = subprocess.run([sys.executable, "-I", "-S", "-c", code], cwd=tmp_path, capture_output=True, text=True)
     assert out.returncode == 0 and out.stdout.strip() == "ok", out.stderr
 
-def test_onto_is_the_pinned_owner_of_typed_graph():
+def test_onto_is_the_owner_of_typed_graph():
     from pathlib import Path
     import hashlib
     import json
@@ -106,7 +106,7 @@ def test_onto_is_the_pinned_owner_of_typed_graph():
     assert len(rows) == 1
     row = rows[0]
     assert row["repository"] == "myon-bioinformatics/ONTO"
-    assert row["commit"] == "fa746786a76b33f732e3476c021c530d4c2c65c6"
-    assert row["source"] == "typed_graph.py"
+    assert row["ref"] == "main"  # 🔁 own sources follow main
+    assert row["source"] == "ontolib/typed_graph.py"
     raw = (root / row["destination"]).read_bytes()
     assert hashlib.sha256(raw).hexdigest() == row["sha256"]

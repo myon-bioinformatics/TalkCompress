@@ -30,17 +30,17 @@
     },
     {
       "repository": "myon-bioinformatics/ONTO",
-      "ref": "fa746786a76b33f732e3476c021c530d4c2c65c6",
-      "commit": "fa746786a76b33f732e3476c021c530d4c2c65c6",
-      "source": "typed_graph.py",
+      "ref": "main",
+      "commit": "f3d54f0bbb241d96d53abe4dd47876e85efe52e8",
+      "source": "ontolib/typed_graph.py",
       "destination": "vendor/onto_typed_graph.py",
-      "blob_sha": "93bf32e7251f3ed430d2243bc7c0a17fd0ae4192",
-      "sha256": "573e20e3b12f9ec40cb65bc0495457b4c9ebf139baa40ded2de5c1e3692c5af7"
+      "blob_sha": "aa97228b8dab64e5187ae3b5ff3b5ecbd3afa5ae",
+      "sha256": "86b217adec7730aa289617411c27cbad8c3bede8f0975566d6beacc174706174"
     },
     {
       "repository": "myon-bioinformatics/ONTO",
       "ref": "main",
-      "commit": "fa746786a76b33f732e3476c021c530d4c2c65c6",
+      "commit": "f3d54f0bbb241d96d53abe4dd47876e85efe52e8",
       "source": "LICENSE",
       "destination": "vendor/onto-typed-graph-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
