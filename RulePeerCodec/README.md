@@ -232,3 +232,31 @@ python -m RulePeerCodec.dialogue_lab --base-url http://127.0.0.1:8080 \
 
 `--model-label` は証跡用の名称であり、サーバーのモデルを変更しません。
 実際のモデルは起動設定と重みのハッシュで確認します。
+
+
+### Repeated binary64 values: optional dictionary candidate
+
+`talkcompress.pack_numeric_dictionary_rows(rows, columns=...)` returns two
+existing packets: a sorted unique one-column TNR1 dictionary (identity is the
+binary64 bits, including signed zero) and an unsigned TNB1 index matrix at the
+minimum positive bit width. `unpack_numeric_dictionary_rows(dictionary, indices)`
+restores the original shape and exact bits. Both packets are bounded by the
+existing numeric codec limits; malformed, noncanonical or unused symbols fail.
+This is a composition API, not a new wire envelope. Callers bind both packets
+and their order to trusted digests, measure complete persisted sizes including
+receipts, and retain plain TNR1 if the dictionary does not save enough. A
+different valid pair cannot be authenticated by shape alone. No automatic
+selection or compression dependency is introduced.
+
+The archived SSIS 3KMD manifest (run 47324484656, artifact 15834983015)
+contains 7587 error values and 1706 unique binary64 bit strings. A local
+research comparison restored the exact JSON bytes, with 13660 B TNR1
+dictionary and 10447 B TNB1 indices (11-bit references). zlib output plus
+existing CCZ framing for these two packets was 15066 B, versus 19830 B
+for the plain error TNR1 CCZ. Including metadata, coordinate CCZ and
+binding receipt, the candidate total was 73863 B versus 78520 B for
+the prior split candidate. This comparison is a local CCZ size calculation
+validated against existing CCZ files, not a new provider-written archive
+or a browser/GPU result. Twenty local codec-only trials showed slower
+dictionary encoding/decoding. Random unique values and ascending values
+also expanded after compression, so do not force this representation.
