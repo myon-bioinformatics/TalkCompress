@@ -96,3 +96,46 @@ class NumericRowsTests(unittest.TestCase):
             pack_integer_rows([[1]], columns=1, signed=False)
         self.assertEqual(pack_integer_rows([[1]], columns=1)[:4], b'TNI1')
 
+    def test_numeric_dictionary_bit_exact_and_deterministic(self):
+        from talkcompress import pack_numeric_dictionary_rows, unpack_numeric_dictionary_rows
+        for rows, columns in (([], 3), ([[-0., 0.], [-0., math.nextafter(0., 1.)]], 2),
+                              ([[1.]]*7, 1), ([[float(j)] for j in range(257)], 1)):
+            with self.subTest(rows=len(rows), columns=columns):
+                dictionary, indices = pack_numeric_dictionary_rows(iter(rows), columns=columns)
+                self.assertEqual(dictionary[:4], b'TNR1')
+                self.assertEqual(indices[:4], b'TNB1')
+                width, restored = unpack_numeric_dictionary_rows(dictionary, indices)
+                self.assertEqual(width, columns)
+                self.assertEqual(pack_numeric_rows(restored, columns=width),
+                                 pack_numeric_rows(rows, columns=columns))
+                self.assertEqual(pack_numeric_dictionary_rows(restored, columns=width),
+                                 (dictionary, indices))
+        for bad in ([[True]], [[float('nan')]], [[float('inf')]], [[2**53+1]], [[1, 2]]):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                pack_numeric_dictionary_rows(bad, columns=1)
+
+    def test_numeric_dictionary_rejects_structural_mutations(self):
+        from talkcompress import (pack_numeric_dictionary_rows, unpack_numeric_dictionary_rows,
+                                  pack_integer_rows)
+        from shared import load_vendored
+        probe = load_vendored('talkcompress_xprobe', 'vendor/xprobe.py')
+        p, q = pack_numeric_dictionary_rows([[1., 2., 3.]], columns=3)
+        def index(rows, bits=2, signed=False):
+            return pack_integer_rows(rows, columns=3, bits=bits, signed=signed)
+        invalid = [
+            ('truncated-dictionary', p[:-1], q),
+            ('truncated-indices', p, q[:-1]),
+            ('trailing-indices', p, q+b'\0'),
+            ('out-of-range', p, index([[0, 1, 3]])),
+            ('unused-symbol', p, index([[0, 1, 1]])),
+            ('duplicate-symbol', pack_numeric_rows([[1.], [1.], [3.]], columns=1), q),
+            ('wrong-order', pack_numeric_rows([[2.], [1.], [3.]], columns=1), q),
+            ('signed-indices', p, index([[0, 1, 2]], 3, True)),
+            ('nonminimal-width', p, index([[0, 1, 2]], 3)),
+            ('wrong-dictionary-width', pack_numeric_rows([[1., 2., 3.]], columns=3), q),
+            ('padding', p, q[:-1]+bytes([q[-1] | 1])),
+        ]
+        cases = [dict(name=name, value=(a, b), raises=ValueError) for name, a, b in invalid]
+        cases.append(dict(name='valid', value=(p, q), expected=(3, [[1., 2., 3.]])))
+        report = probe.run_cases(lambda pair: unpack_numeric_dictionary_rows(*pair), cases)
+        self.assertTrue(report['passed'], report)

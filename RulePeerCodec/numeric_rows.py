@@ -178,3 +178,49 @@ def unpack_integer_rows(packet):
         raise ValueError('integer row length mismatch')
     return columns, [list(row) for row in struct.iter_unpack(
         '>' + _INTEGER_FORMATS[width]*columns, memoryview(packet)[_INTEGER_HEADER.size:])]
+
+
+def pack_numeric_dictionary_rows(rows, *, columns):
+    """Return existing TNR1 dictionary and unsigned TNB1 index packets.
+
+    Sort unique binary64 bit strings, preserving signed zero. No new wire
+    envelope, quantization, compression policy or implicit shared dictionary.
+    Callers must measure both packets and any binding/persistence overhead.
+    """
+    packet = pack_numeric_rows(rows, columns=columns)
+    keys = [key for (key,) in struct.iter_unpack('>8s', memoryview(packet)[HEADER.size:])]
+    symbols = sorted(set(keys))
+    lookup = {key: i for i, key in enumerate(symbols)}
+    dictionary = pack_numeric_rows((struct.unpack('>d', key) for key in symbols), columns=1)
+    indices = pack_integer_rows(
+        ([lookup[key] for key in keys[i:i+columns]] for i in range(0, len(keys), columns)),
+        columns=columns, bits=max(1, (len(symbols)-1).bit_length()), signed=False)
+    return dictionary, indices
+
+
+def unpack_numeric_dictionary_rows(dictionary, indices):
+    """Restore ordered binary64 rows from the canonical two-packet candidate.
+
+    Persistence must bind both packets to independently trusted evidence;
+    this validates structure, not the authenticity of a different valid pair.
+    """
+    width, values = unpack_numeric_rows(dictionary)
+    if width != 1:
+        raise ValueError('dictionary must have one column')
+    keys = [struct.pack('>d', row[0]) for row in values]
+    if keys != sorted(set(keys)):
+        raise ValueError('dictionary symbols must be unique and sorted by bits')
+    columns, rows = unpack_integer_rows(indices)
+    bits = max(1, (len(keys)-1).bit_length())
+    if indices[:4] != b'TNB1' or _BIT_HEADER.unpack_from(indices)[3:] != (bits, 0):
+        raise ValueError('dictionary indices must use canonical unsigned bit width')
+    used = set()
+    result = []
+    for row in rows:
+        if any(not 0 <= index < len(values) for index in row):
+            raise ValueError('dictionary index out of range')
+        used.update(row)
+        result.append([values[index][0] for index in row])
+    if len(used) != len(values):
+        raise ValueError('unused dictionary symbol')
+    return columns, result

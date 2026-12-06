@@ -30,7 +30,8 @@ __all__ = [
     "measure_snapshot_session", "measure_snapshot_matrix",
     "estimate_tokens", "load_counter", "pack_json", "unpack_json",
     "pack_numeric_rows", "unpack_numeric_rows",
-    "pack_integer_rows", "unpack_integer_rows", "main",
+    "pack_integer_rows", "unpack_integer_rows",
+    "pack_numeric_dictionary_rows", "unpack_numeric_dictionary_rows", "main",
 ]
 
 
@@ -101,6 +102,16 @@ def pack_integer_rows(rows, *, columns, bits=None, signed=True):
 def unpack_integer_rows(packet):
     from RulePeerCodec.numeric_rows import unpack_integer_rows as unpack
     return unpack(packet)
+
+
+def pack_numeric_dictionary_rows(rows, *, columns):
+    from RulePeerCodec.numeric_rows import pack_numeric_dictionary_rows as pack
+    return pack(rows, columns=columns)
+
+
+def unpack_numeric_dictionary_rows(dictionary, indices):
+    from RulePeerCodec.numeric_rows import unpack_numeric_dictionary_rows as unpack
+    return unpack(dictionary, indices)
 
 
 def estimate_tokens(text):
