@@ -57,7 +57,9 @@ def load_counter(name: str, *, exact_wire: bool = False):
     try:
         loader = hf_counter if name in HF_TOKENIZERS else tiktoken_counter
         counter = loader(name, leading_space=False) if exact_wire else loader(name)
-        counter("warmup")  # detect broken/missing tokenizer before reporting success
+        warmup = counter("warmup")
+        if type(warmup) is not int or warmup < 0:
+            raise ValueError("tokenizer returned invalid token count")
     except Exception as exc:  # optional backend initialization, including native tokenizer errors
         return None, f"{type(exc).__name__}: {exc}"
 

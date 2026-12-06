@@ -33,18 +33,12 @@ SAMPLE_PATH = ROOT / "SentenceCalibratedMosaic/fixtures/token_agreement_sample.j
 COMPAT_JSON = ROOT / "docs/tokenizer-compat.json"
 COMPAT_MD = ROOT / "docs/tokenizer-compat.md"
 
-def _stdlib():
-    from importlib import import_module as load
-
-    return load("TokenCostHeuristic.token_cost_heuristic").estimate_tokens
-
-
 def _report_cells() -> list[dict]:
     return json.loads(tm.REPORT_PATH.read_text(encoding="utf-8"))["cells"]
 
 
 def agreement() -> dict:
-    est = _stdlib()
+    from TokenCostHeuristic.token_cost_heuristic import estimate_tokens as est
     o = tm.o200k_tokens
     est_sp = lambda s: est(" " + s)  # noqa: E731  same mid-sentence framing
     sample = json.loads(SAMPLE_PATH.read_text(encoding="utf-8"))["sample"]
@@ -73,20 +67,22 @@ def load_tokenizers() -> tuple[dict, dict]:
     """name -> counter; name -> skip reason. HF loads in parallel; failures skip."""
     toks, skipped = {}, {}
     for n in tokenizer.TIKTOKEN:
-        toks[n] = tokenizer.tiktoken_counter(n)
+        count, reason = tokenizer.load_counter(n)
+        if count is None:
+            raise RuntimeError(f"required tokenizer {n} unavailable: {reason}")
+        toks[n] = count
     with ThreadPoolExecutor(max_workers=len(tokenizer.HF_TOKENIZERS)) as ex:
-        futs = {n: ex.submit(tokenizer.hf_counter, n) for n in tokenizer.HF_TOKENIZERS}
+        futs = {n: ex.submit(tokenizer.load_counter, n) for n in tokenizer.HF_TOKENIZERS}
         for n, f in futs.items():
-            try:
-                toks[n] = f.result()
-            except Exception as e:  # offline / HTTP error → optional, skip cleanly
-                skipped[n] = f"{type(e).__name__}: {e}"[:120]
+            count, reason = f.result()
+            if count is None:
+                skipped[n] = reason
+            else:
+                toks[n] = count
     return toks, skipped
 
 
 def compat() -> dict:
-    import tiktoken
-
     toks, skipped = load_tokenizers()
     names = list(toks)
     entries = json.loads(tm.BANK_PATH.read_text(encoding="utf-8"))["entries"]
@@ -99,8 +95,13 @@ def compat() -> dict:
             "o200k only" if won == ["o200k_base"] else f"{len(won)}/{len(names)}")
         cats[cat] += 1
         rows.append({"id": e["id"], "src": src, "to": to, "lang": e["lang"], "beats_en_on": won, "category": cat})
-    pins = {n: {"kind": "tiktoken", "version": tiktoken.__version__} for n in tokenizer.TIKTOKEN}
-    pins.update({n: {"kind": "hf", "repo": r, "revision": v} for n, (r, v) in tokenizer.HF_TOKENIZERS.items() if n in toks})
+    pins = {}
+    for n in names:
+        source = tokenizer.tokenizer_provenance(n)
+        if n in tokenizer.TIKTOKEN:
+            pins[n] = {"kind": "tiktoken", "version": source["tiktoken"]}
+        else:
+            pins[n] = {"kind": "hf", "repo": source["repo"], "revision": source["revision"]}
     return {"tokenizers": pins, "skipped": skipped, "adopted": len(rows),
             "beats_en_count": {n: counts[n] for n in names}, "categories": dict(cats.most_common()), "cells": rows}
 

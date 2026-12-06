@@ -57,6 +57,7 @@ SEEDS = (1, 2, 3)
 if __name__ == "__main__" and not __package__:
     sys.path.insert(0, str(ROOT))
 from scripts.roundtrip import norm  # noqa: E402  (same normaliser as the sentence round-trips)
+from talklib import tokenizer
 
 # ---------------------------------------------------------------------------------------------
 # Official paragraph restore prompt (approved by the owner 2026-11-13, t1203). Changing the text
@@ -121,16 +122,8 @@ def compress(method: str, text: str) -> str:
     return dz.run_pipeline(list(layers), text, dz.build_parser().parse_args([]))
 
 
-_ENC = None
-
-
 def o200k(s: str) -> int:
-    global _ENC
-    if _ENC is None:
-        import tiktoken  # dev group only
-
-        _ENC = tiktoken.get_encoding("o200k_base")
-    return len(_ENC.encode(s))
+    return tokenizer.tiktoken_counter("o200k_base", leading_space=False)(s)
 
 
 def pct(new: int, old: int) -> float:

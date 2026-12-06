@@ -7,12 +7,11 @@
 import argparse, importlib.util, subprocess, sys, tempfile
 from pathlib import Path
 
-import tiktoken
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 SAMPLE = ROOT / "tests/fixtures/ja_colloquial_324.txt"
-ENC = tiktoken.get_encoding("o200k_base")
+from talklib import tokenizer
 
 
 def load(path: Path, name: str):
@@ -23,7 +22,8 @@ def load(path: Path, name: str):
 
 
 def stat(s: str) -> str:
-    return f"{len(ENC.encode(s))} / {len(s.encode())}"
+    count = tokenizer.tiktoken_counter("o200k_base", leading_space=False)
+    return f"{count(s)} / {len(s.encode())}"
 
 
 def main(argv=None) -> None:

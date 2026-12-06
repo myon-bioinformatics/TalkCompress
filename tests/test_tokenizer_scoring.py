@@ -119,3 +119,43 @@ def test_provider_preserves_two_framing_policies_and_invalid_measurements(monkey
     for count in (mid, wire):
         with pytest.raises(ValueError, match="invalid token count"):
             count("invalid")
+
+
+
+def test_required_and_optional_tokenizers_share_checked_loader(monkeypatch):
+    import pytest
+
+    def load(name, *, exact_wire=False):
+        assert not exact_wire
+        if name in tokenizer.TIKTOKEN:
+            return len, None
+        return None, "offline"
+
+    monkeypatch.setattr(tokenizer, "load_counter", load)
+    counters, skipped = tc.load_tokenizers()
+    assert set(counters) == set(tokenizer.TIKTOKEN)
+    assert skipped == dict.fromkeys(tokenizer.HF_TOKENIZERS, "offline")
+
+    monkeypatch.setattr(tokenizer, "load_counter", lambda name: (None, "missing"))
+    with pytest.raises(RuntimeError, match="required tokenizer o200k_base unavailable"):
+        tc.load_tokenizers()
+
+
+def test_invalid_warmup_is_unmeasured(monkeypatch):
+    monkeypatch.setattr(tokenizer, "tiktoken_counter", lambda name: lambda text: True)
+    count, reason = tokenizer.load_counter("o200k_base")
+    assert count is None and "invalid token count" in reason
+
+
+def test_literal_wire_counts_match_reference_on_mixed_strings():
+    import tiktoken
+
+    texts = ("", "東京ABC🧬 café", "e\u0301\r\n", "<|endoftext|>", '{"日本語":"ABC🧬"}')
+    for name in tokenizer.TIKTOKEN:
+        reference = tiktoken.get_encoding(name)
+        count = tokenizer.tiktoken_counter(name, leading_space=False)
+        assert [count(text) for text in texts] == [len(reference.encode_ordinary(text)) for text in texts]
+    from scripts import paragraph_roundtrip
+    assert [paragraph_roundtrip.o200k(text) for text in texts] == [
+        len(tiktoken.get_encoding("o200k_base").encode_ordinary(text)) for text in texts
+    ]

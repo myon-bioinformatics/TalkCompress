@@ -257,12 +257,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--top", type=int, default=15)
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
-    import tiktoken
+    from talklib import tokenizer
 
-    enc = tiktoken.get_encoding("o200k_base")
+    count = tokenizer.tiktoken_counter("o200k_base", leading_space=False)
     mz = morpho
     res = measure(
-        text_corpus.load_text_corpus(CORPUS), mz.compress, lambda t: len(enc.encode(t)), noun_lexicon(mz), closed_surfaces(mz)
+        text_corpus.load_text_corpus(CORPUS), mz.compress, count, noun_lexicon(mz), closed_surfaces(mz)
     )
     if args.json:
         print(json.dumps(res, indent=1))

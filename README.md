@@ -179,7 +179,7 @@ uvx --from git+https://github.com/myon-bioinformatics/BrowserTestKit evidence-gi
 ## 開発・CI
 
 - Python は `uv` 管理（`uv.lock` をコミット）。`uv sync` のあと `uv run pytest`。
-- 🐍 Python 3.11.5 以降。CI の pytest は Python 3.15 で実行し、3.11〜3.14 は代表的な圧縮 CLI の出力を同じコミットの 3.15 の結果と SHA-256 で比較します。
+- 🐍 Python 3.11.5 以降。CI の pytest は Python 3.15 で実行し、Python 3.12 は代表的な圧縮 CLI の出力を同じコミットの 3.15 の結果と SHA-256 で比較します。
 - 変更パスを確認できる PR では、CI 設定の検証テストや SVG テストを対象に絞ります。main への push、未登録のパス、差分を確認できなかった場合は全体を実行します。
 - CI は Aoi 寄り: `setup-uv`（Python もここで用意。`actions/setup-python` は使わない）、pytest の JUnit を `build/test-results/`、親リポの reusable junit-identity。
 - A–E の親は本リポ。真親 myon-bioinformatics への child 登録はしない。[docs/subprojects.md](docs/subprojects.md)
@@ -412,7 +412,7 @@ to an incompatible path must fail, rather than be masked by a legacy alias.
 The manifest is test-specific; this does not certify all research scripts,
 data or production vendor layouts, and does not rename any source file in the CLI packet tests.
 
-The bracket provider/consumer regression additionally stages the two actual
+The bracket provider/consumer regression additionally stages the actual
 Python modules and one existing corpus document. It covers all 15 nonempty
 combinations of package, module, coordinated function name and corpus-directory
 relocation (seed 42), plus root-only and scoped local rename trials. The corpus

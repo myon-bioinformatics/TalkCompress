@@ -614,14 +614,8 @@ def experiment(*, codec, packer=None, tokenizer=None, tokenizer_name="none", rep
 def _compare(args, parser):
     try:
         cccc, codec = _load_codec(args.cccc_root)
-        count, token_error = None, None
-        if args.tokenizer:
-            try:
-                count = tokenizer.tiktoken_counter(args.tokenizer)
-                count("warmup")
-            except (ImportError, OSError, RuntimeError, ValueError, KeyError) as exc:
-                token_error = f"{type(exc).__name__}: {exc}"
-                count = None
+        count, token_error = (tokenizer.load_counter(args.tokenizer)
+                              if args.tokenizer else (None, None))
         alphabet = args.alphabet if args.alphabet is not None else cccc.spell_alphabet(args.kinds)
         # Let CCCC validate the exact same alphabet contract it uses in spell().
         cccc.spell(b"", alphabet, wrap=False)

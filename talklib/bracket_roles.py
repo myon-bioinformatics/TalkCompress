@@ -79,11 +79,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--corpus", type=Path, required=True)
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
-    import tiktoken
+    from talklib import tokenizer
 
     from MorphoGrammarMinimal import morpho_grammar_minimal as mz
-    enc = tiktoken.get_encoding("o200k_base")
-    rows = measure(text_corpus.load_text_corpus(args.corpus), mz.compress, lambda t: len(enc.encode(t)))
+    count = tokenizer.tiktoken_counter("o200k_base", leading_space=False)
+    rows = measure(text_corpus.load_text_corpus(args.corpus), mz.compress, count)
     if args.json:
         print(json.dumps(rows, indent=1, ensure_ascii=False))
         return 0

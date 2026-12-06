@@ -86,11 +86,11 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
-    import tiktoken
+    from talklib import tokenizer
 
-    enc = tiktoken.get_encoding("o200k_base")
+    count = tokenizer.tiktoken_counter("o200k_base", leading_space=False)
     texts = text_corpus.load_text_corpus(CORPUS)
-    res = check(texts, morpho, lambda t: len(enc.encode(t)))
+    res = check(texts, morpho, count)
     if args.json:
         print(json.dumps(res, indent=1))
         return 0

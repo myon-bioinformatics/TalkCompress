@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import tiktoken
+from talklib import tokenizer
 from shared import asr_normalize as a
 
 J = "日本語のテキストです。ありがとうございます。café — “hi” ok"
@@ -22,8 +22,7 @@ WORDS = ["talk compress", "mini match", "depend a bot", "iron mate", "play wrigh
 
 def measure(cases=CASES, words=WORDS):
     """Rows of (name, input, output, in_tokens, in_bytes, out_tokens, out_bytes) plus word and U+FFFD counts."""
-    enc = tiktoken.get_encoding("o200k_base")
-    t = lambda s: len(enc.encode(s))
+    t = tokenizer.tiktoken_counter("o200k_base", leading_space=False)
     b = lambda s: len(s.encode())
     rows = []
     for name, s in cases:
