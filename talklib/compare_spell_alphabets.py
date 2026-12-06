@@ -113,9 +113,9 @@ def compare_sequence(raw, *, kind, alphabet, codec, packer, count=None):
 
 
 def _load_packer(root):
-    path = Path(root).resolve(strict=True) / "seqlib" / "sequence_bitpack.py"
+    path = Path(root).resolve(strict=True) / "ssislib" / "sequence_bitpack.py"
     if not path.is_file():
-        raise ValueError("--ssis-root must contain seqlib/sequence_bitpack.py")
+        raise ValueError("--ssis-root must contain ssislib/sequence_bitpack.py")
     spec = importlib.util.spec_from_file_location("compare_ssis_sequence", path)
     if spec is None or spec.loader is None:
         raise ValueError("cannot load SSIS sequence packer")
