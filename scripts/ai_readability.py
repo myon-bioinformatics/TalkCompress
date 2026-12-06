@@ -37,7 +37,7 @@ identical answers). Digits/symbols differences are not errors (``notation_tolera
 """
 from __future__ import annotations
 
-import argparse, glob, hashlib, json, math, os, platform, re, shutil, subprocess, sys, time, urllib.error, urllib.request
+import argparse, glob, json, math, os, platform, re, shutil, subprocess, sys, time, urllib.error, urllib.request
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -46,6 +46,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if __package__ in (None, ""):
     sys.path.insert(0, str(ROOT))
 from scripts import paragraph_roundtrip as pr  # noqa: E402  (pack, prompt, rule scoring: shared, not copied)
+from scripts import fetch_l3_model as model_files
 
 CATALOG = ROOT / "shared/l3_models.json"
 DEFAULTS = {
@@ -128,10 +129,6 @@ def write(path: Path, obj) -> None:
     path.write_text(json.dumps(obj, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 
-def file_sha(p: Path) -> str:
-    return hashlib.sha256(p.read_bytes()).hexdigest()
-
-
 def expand(patterns: list[str]) -> list[Path]:
     return sorted({Path(f) for pat in patterns for f in (glob.glob(pat) or [pat])})
 
@@ -210,19 +207,12 @@ def fetch(key: str, dest: Path) -> dict:
     # not depend on the HF CDN; "url" stays the HF source of the same bytes (provenance, same SHA-256).
     base = entry.get("release_url") or entry["url"].rsplit(entry["filename"], 1)[0]
     files = [{"filename": entry["filename"], "bytes": entry["bytes"], "sha256": entry["sha256"]}, *entry.get("files", [])]
+    (dest / "provenance.json").unlink(missing_ok=True)
     for f in files:
         name = local_name(entry, f["filename"])
         target = dest / ("model.gguf" if gguf and f is files[0] else name)
-        if not target.is_file():
-            target.parent.mkdir(parents=True, exist_ok=True)
-            part = target.with_name(target.name + ".part")
-            with urllib.request.urlopen(base + name, timeout=120) as r, part.open("wb") as fh:
-                while chunk := r.read(1 << 20):
-                    fh.write(chunk)
-            part.replace(target)
-        if target.stat().st_size != f["bytes"] or file_sha(target) != f["sha256"]:
-            target.unlink()  # never leave unverified bytes where the cache step or a retry would pick them up
-            raise SystemExit(f"{key}: {f['filename']} size or SHA-256 mismatch (including cached bytes)")
+        model_files.ensure_model_file(base + name, target, size=f["bytes"],
+                                      sha256=f["sha256"], label=f"{key}: {f['filename']}")
     receipt = {"model": key, "repository": entry["repository"], "revision": entry["revision"], "files": files,
                "source": base, "sha256_verified": True}
     write(dest / "provenance.json", receipt)
@@ -252,7 +242,7 @@ def build_llama(dest: Path, commit: str = DEFAULTS["llama_commit"]) -> dict:
             shutil.copy2(f, dest / f.name)
         shutil.rmtree(src)
     receipt = {"llama": "build", "llama_commit": commit, "binary": str(dest / "llama-server"),
-               "binary_sha256": file_sha(dest / "llama-server")}
+               "binary_sha256": model_files.file_sha(dest / "llama-server")}
     write(dest / "provenance.json", receipt)
     return receipt
 
@@ -369,7 +359,7 @@ def head_sha() -> str | None:
 
 def provenance(model: str, llama: dict) -> dict:
     entry = catalog()[model]
-    inputs = {p.name: file_sha(p) for p in (pr.SOURCES, pr.path("items"), pr.path("pack", DEFAULTS["seed"]))}
+    inputs = {p.name: model_files.file_sha(p) for p in (pr.SOURCES, pr.path("items"), pr.path("pack", DEFAULTS["seed"]))}
     return {"model": model, **{k: entry[k] for k in ("repository", "revision", "filename", "bytes", "sha256")},
             **{k: llama[k] for k in llama if k.startswith(("llama", "binary"))},
             **{k: DEFAULTS[k] for k in ("temperature", "llama_seed", "context")},
@@ -474,7 +464,7 @@ def merge(files: list[Path]) -> dict:
                                   "o200k_delta_pct": pr.pct(z["o200k"], z["o200k_control"]),
                                   "bytes_delta_pct": pr.pct(z["bytes"], z["bytes_control"])}
     return {"run": pr.RUN, "prompt_version": pr.PROMPT_VERSION, "restore_prompt_version": RESTORE_PROMPT_VERSION,
-            "restore": shards[0]["restore"], "shard_files": {f.name: file_sha(f) for f in files}, "per_lang": shards[0]["per_lang"],
+            "restore": shards[0]["restore"], "shard_files": {f.name: model_files.file_sha(f) for f in files}, "per_lang": shards[0]["per_lang"],
             "shards": len(shards), "shard_elapsed_seconds": [s["elapsed_seconds"] for s in shards],
             "items_expected": len(expected), "items_answered": sum(1 for i in expected if i in answers),
             "summary": out_summary, "pairs": pairs, "failures": failures, "items": per_item}
@@ -612,7 +602,7 @@ def report(merged: dict, judge_files: list[Path], threshold: float | None = None
         files = [f for f in judge_files if pr.load_json(f)["judge"]["model"] == key]
         judges[key] = {"pins": {k: v for k, v in parts[0]["judge"].items() if k not in ("runner", "cpus", "prompt")},
                        "threshold": thr, "shards": len(parts), "shard_elapsed_seconds": [j["elapsed_seconds"] for j in parts],
-                       "judge_files": {f.name: file_sha(f) for f in files}, "summary": summ}
+                       "judge_files": {f.name: model_files.file_sha(f) for f in files}, "summary": summ}
     return {"run": merged["run"], "prompt_version": merged["prompt_version"],
             "restore_prompt_version": merged.get("restore_prompt_version"), "ai_readability": {"status": "measured", "restorer": merged["restore"]["model"],
                                "judges": ["rule", *judges]},

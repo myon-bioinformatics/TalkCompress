@@ -164,3 +164,72 @@ def test_missing_figure_requests_fail_cli_and_preserve_summary(tmp_path):
     assert summary["measurement_complete"] is False
     assert summary["figures"][1]["tokens"]["requests"] == 0
     assert "b.svg: no model requests were recorded" in (out / "summary.md").read_text()
+
+
+
+@pytest.mark.parametrize("data", [b"TOO-LONG", b"x", b"BAD!"])
+def test_model_fetch_rejects_invalid_download_before_publish(tmp_path, monkeypatch, data):
+    import hashlib
+    import io
+    from scripts import fetch_l3_model as provider
+
+    expected = b"GOOD"
+    target = tmp_path / "model.gguf"
+
+    class ObservedResponse(io.BytesIO):
+        def read(self, n=-1):
+            assert n == 1 << 20
+            assert not target.exists()
+            return super().read(n)
+
+    monkeypatch.setattr(provider.urllib.request, "urlopen",
+                        lambda url, timeout: ObservedResponse(data))
+    monkeypatch.setattr(provider, "load", lambda: {"test": {
+        "url": "https://example.invalid/model", "bytes": len(expected),
+        "sha256": hashlib.sha256(expected).hexdigest(), "template": None,
+    }})
+    with pytest.raises(SystemExit, match="SHA-256 mismatch"):
+        provider.prepare("test", target)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_model_fetch_verified_cache_uses_streaming_hash_and_rejects_corruption(tmp_path, monkeypatch):
+    import hashlib
+    from scripts import fetch_l3_model as provider
+
+    source = tmp_path / "source.gguf"
+    source.write_bytes(b"GOOD")
+    target = tmp_path / "model.gguf"
+    monkeypatch.setattr(provider, "load", lambda: {"test": {
+        "url": source.as_uri(), "bytes": 4,
+        "sha256": hashlib.sha256(b"GOOD").hexdigest(), "template": None,
+    }})
+    def forbid_read_bytes(path):
+        raise AssertionError("whole-file allocation is unnecessary")
+    monkeypatch.setattr(Path, "read_bytes", forbid_read_bytes)
+    receipt = provider.prepare("test", target)
+    assert receipt["sha256_verified"]
+    source.unlink()
+    assert provider.prepare("test", target) == receipt
+    target.write_bytes(b"BAD!")
+    with pytest.raises(SystemExit, match="SHA-256 mismatch"):
+        provider.prepare("test", target)
+    assert not target.exists()
+    assert not target.with_name("model.gguf.provenance.json").exists()
+
+
+def test_model_fetch_transport_failure_cleans_temporary_file(tmp_path, monkeypatch):
+    import hashlib
+    import io
+    from scripts import fetch_l3_model as provider
+
+    class Interrupted(io.BytesIO):
+        def read(self, n=-1):
+            raise OSError("interrupted")
+
+    monkeypatch.setattr(provider.urllib.request, "urlopen",
+                        lambda url, timeout: Interrupted())
+    with pytest.raises(OSError, match="interrupted"):
+        provider.ensure_model_file("https://example.invalid/model", tmp_path / "model.gguf",
+                                   size=4, sha256=hashlib.sha256(b"GOOD").hexdigest(), label="test")
+    assert list(tmp_path.iterdir()) == []

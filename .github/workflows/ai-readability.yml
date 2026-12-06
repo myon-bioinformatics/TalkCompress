@@ -11,6 +11,7 @@ on:
     paths:
       - .github/workflows/ai-readability.yml
       - scripts/ai_readability.py
+      - scripts/fetch_l3_model.py
       - scripts/route_benchmark.py
       - scripts/paragraph_roundtrip.py
       - shared/llama_cmd.py
@@ -22,6 +23,7 @@ on:
     paths:
       - .github/workflows/ai-readability.yml
       - scripts/ai_readability.py
+      - scripts/fetch_l3_model.py
       - scripts/route_benchmark.py
       - scripts/paragraph_roundtrip.py
       - shared/llama_cmd.py

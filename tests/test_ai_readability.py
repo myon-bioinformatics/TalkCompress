@@ -355,6 +355,8 @@ def test_fetch_fails_and_removes_bytes_on_sha256_mismatch(tmp_path, monkeypatch)
     with pytest.raises(SystemExit, match="SHA-256 mismatch"):
         ar.fetch("j", tmp_path / "models/j")
     assert not (tmp_path / "models/j/model.onnx").exists()  # nothing unverified is left for actions/cache
+    assert not list((tmp_path / "models/j").glob("*.part"))
+    assert not (tmp_path / "models/j/provenance.json").exists()
 
 
 def test_fetch_rechecks_cached_files(tmp_path, monkeypatch):
@@ -363,3 +365,5 @@ def test_fetch_rechecks_cached_files(tmp_path, monkeypatch):
     (tmp_path / "models/j/tokenizer.json").write_bytes(b"[]")  # a corrupted cache hit
     with pytest.raises(SystemExit, match="tokenizer.json"):
         ar.fetch("j", tmp_path / "models/j")
+    assert not (tmp_path / "models/j/tokenizer.json").exists()
+    assert not (tmp_path / "models/j/provenance.json").exists()
