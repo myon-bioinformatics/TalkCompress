@@ -1070,8 +1070,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--translate-engine",
         default="fixture",
-        choices=("fixture", "argos", "deep"),
-        help="SentenceCalibratedMosaic: fixture=bank only (default); argos/deep=opt-in live MT if installed",
+        choices=("fixture", "argos"),
+        help="SentenceCalibratedMosaic: fixture=bank only (default); argos=opt-in live MT if installed",
     )
     p.add_argument(
         "--final-token",

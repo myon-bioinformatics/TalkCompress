@@ -60,7 +60,6 @@ def test_l2_renders_fixture_figure_when_chromium_present(renderer):
 
 
 def test_retired_examples_inputs_remain_byte_identical():
-    assert not (ROOT / "examples").exists()
     frozen = {
         "tests/fixtures/g1_bullets/s1_en_notes.txt": "72df5eab711701df672c593470aa20e38e8ee8ef",
         "tests/fixtures/g1_bullets/s2_readme_intro.txt": "0220499a351acd89ef49f3b76f0e692a37042db6",

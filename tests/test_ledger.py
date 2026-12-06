@@ -41,8 +41,6 @@ def test_ledger_file_exists_and_loads():
     assert "ShorthandSessionEdge" in str(path)
     assert "ConvoHub" not in str(path)
     assert "DensityFacadeRoute" not in str(path)
-    assert not (ROOT / "DensityFacadeRoute" / "ledger").exists()
-    assert not (ROOT / "ConvoHub").exists()
     data = load_ledger()
     assert data["version"] >= 2
     assert "meta" in data

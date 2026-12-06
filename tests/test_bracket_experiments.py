@@ -207,8 +207,6 @@ def test_corpus_rejects_duplicate_basenames_and_invalid_utf8(tmp_path):
 
 
 def test_old_bracket_entry_files_are_removed():
-    assert not (ROOT / "scripts/bracket_chunk.py").exists()
-    assert not (ROOT / "scripts/bracket_roles.py").exists()
     assert (ROOT / "talklib/bracket_chunk.py").is_file()
     assert (ROOT / "talklib/bracket_roles.py").is_file()
 

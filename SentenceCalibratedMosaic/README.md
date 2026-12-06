@@ -30,7 +30,6 @@
   | engine | 依存 | 備考 |
   | --- | --- | --- |
   | `fixture`（既定） | なし | バンクのみ。CI / pytest 用（決定的・オフライン） |
-  | `deep` | `uv sync --group translate`（`deep-translator`） | 並列・ネットワーク |
   | `argos` | 別途 `argostranslate` + 言語パック | 並列・オフライン可だが重い。default sync には入れない |
 
   未インストール時は静かにバンク／原文へフォールバック（例外にしない）。
@@ -43,8 +42,8 @@ uv run python SentenceCalibratedMosaic/sentence_calibrated_mosaic.py expand --te
 uv run python SentenceCalibratedMosaic/sentence_calibrated_mosaic.py compress --stats --text 'Hello. こんにちは。'
 uv run python SentenceCalibratedMosaic/sentence_calibrated_mosaic.py compress --translate-min --text 'Good morning. Please reply as soon as possible.'
 uv run python SentenceCalibratedMosaic/sentence_calibrated_mosaic.py compress --translate-min --allow-langs es,fr,de,el --text 'I would be grateful if you could assist me with this issue.'
-# optional live (needs --group translate):
-# uv run python SentenceCalibratedMosaic/sentence_calibrated_mosaic.py compress --translate-min --translate-engine deep --text 'Hello friends.'
+# optional live (needs argostranslate installed by hand):
+# uv run python SentenceCalibratedMosaic/sentence_calibrated_mosaic.py compress --translate-min --translate-engine argos --text 'Hello friends.'
 ```
 
 ## prefer-ltr / script_mix
