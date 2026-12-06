@@ -139,3 +139,63 @@ class NumericRowsTests(unittest.TestCase):
         cases.append(dict(name='valid', value=(p, q), expected=(3, [[1., 2., 3.]])))
         report = probe.run_cases(lambda pair: unpack_numeric_dictionary_rows(*pair), cases)
         self.assertTrue(report['passed'], report)
+
+
+class IntegerResourcesTests(unittest.TestCase):
+    def test_integer_single_pass_wire_contract(self):
+        from talkcompress import pack_integer_rows, unpack_integer_rows
+        for bits, signed, rows in (
+                (None, True, [[-128, 127], [-129, 32767]]),
+                (None, True, [[-(1 << 63), (1 << 63)-1]]),
+                (64, False, [[0, (1 << 64)-1]]),
+                (64, True, [[-(1 << 63), (1 << 63)-1]]),
+                (3, False, [[0, 7], [3, 5]]),
+                (None, True, []), (1, False, [])):
+            with self.subTest(bits=bits, signed=signed, rows=rows):
+                source = (tuple(row) for row in rows)
+                packet = pack_integer_rows(source, columns=2, bits=bits, signed=signed)
+                self.assertEqual(list(source), [])
+                self.assertEqual(unpack_integer_rows(packet), (2, rows))
+                flat = [value for row in rows for value in row]
+                if bits is None:
+                    width, fmt = next((w, f) for w, f in ((1, 'b'), (2, 'h'), (4, 'i'), (8, 'q'))
+                                      if all(-(1 << (8*w-1)) <= x < (1 << (8*w-1)) for x in flat))
+                    expected = (struct.pack('>4sIIB', b'TNI1', len(rows), 2, width) +
+                                struct.pack('>' + fmt*len(flat), *flat))
+                else:
+                    stream = ''.join(f'{x & ((1 << bits)-1):0{bits}b}' for x in flat)
+                    stream += '0' * (-len(stream) % 8)
+                    expected = (struct.pack('>4sIIBB', b'TNB1', len(rows), 2, bits, signed) +
+                                bytes(int(stream[i:i+8], 2) for i in range(0, len(stream), 8)))
+                self.assertEqual(packet, expected)
+        for bad in (([0, 1], [2]), ([0, 1], [True, 0]), ([0, 1], [2, 1 << 64])):
+            for bits in (None, 64):
+                with self.subTest(bad=bad, bits=bits), self.assertRaises(ValueError):
+                    pack_integer_rows(iter(bad), columns=2, bits=bits)
+
+    def test_integer_generator_resource_budget(self):
+        from talkcompress import pack_integer_rows
+        from shared import load_vendored
+        probe = load_vendored('talkcompress_xprobe', 'vendor/xprobe.py')
+        columns, count = 8, 12_500
+        total = columns * count
+        # Independently derive expected bytes; row and scalar objects are
+        # generated inside the observed function, not retained by the caller.
+        def rows():
+            return (tuple(range(i, i+columns)) for i in range(1000, 1000+total, columns))
+        explicit = 17
+        flat = range(1000, 1000+total)
+        stream = ''.join(f'{value:017b}' for value in flat)
+        expected_bits = (struct.pack('>4sIIBB', b'TNB1', count, columns, explicit, 0) +
+                         int(stream, 2).to_bytes(len(stream)//8, 'big'))
+        expected_auto = (struct.pack('>4sIIB', b'TNI1', count, columns, 4) +
+                         struct.pack('>' + 'i'*total, *flat))
+        for bits, signed, expected, budget in ((explicit, False, expected_bits, 1_000_000),
+                                               (None, True, expected_auto, 2_500_000)):
+            with self.subTest(bits=bits):
+                pack_integer_rows([(1000,)*columns], columns=columns, bits=bits, signed=signed)
+                receipt = probe.resource_probe(
+                    lambda: pack_integer_rows(rows(), columns=columns, bits=bits, signed=signed),
+                    check=lambda result: result == expected,
+                    input_bytes=total*8, max_peak_bytes=budget)
+                self.assertTrue(receipt['passed'], receipt)

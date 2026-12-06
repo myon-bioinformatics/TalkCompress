@@ -3,6 +3,7 @@
 Numerical representation only. The caller owns IDs, units, missingness and
 semantic schema; CCCC owns verified compression/persistence. No quantization.
 """
+from array import array
 from itertools import islice
 import math
 import struct
@@ -151,23 +152,29 @@ def pack_integer_rows(rows, *, columns, bits=None, signed=True):
         raise ValueError('unsigned integers require an explicit bit width')
     if bits is not None and (type(bits) is not int or not 1 <= bits <= 64):
         raise ValueError('bits must be 1..64')
-    values = []
     count = 0
-    low = high = 0
-    for row in rows:
-        if not isinstance(row, (tuple, list)) or len(row) != columns:
-            raise ValueError('integer row width mismatch')
-        count += 1
-        _shape(count, columns)
-        for value in row:
-            if type(value) is not int or not -(1 << 63) <= value < (1 << 64):
-                raise ValueError('expected bounded integer')
-            if bits is None and value >= 1 << 63:
-                raise ValueError('expected signed 64-bit integer')
-            low, high = min(low, value), max(high, value)
-            values.append(value)
+
+    def iter_values():
+        nonlocal count
+        for row in rows:
+            if not isinstance(row, (tuple, list)) or len(row) != columns:
+                raise ValueError('integer row width mismatch')
+            count += 1
+            _shape(count, columns)
+            for value in row:
+                if type(value) is not int or not -(1 << 63) <= value < (1 << 64):
+                    raise ValueError('expected bounded integer')
+                if bits is None and value >= 1 << 63:
+                    raise ValueError('expected signed 64-bit integer')
+                yield value
+
     if bits is not None:
-        return _BIT_HEADER.pack(b'TNB1', count, columns, bits, signed) + _pack_bits(values, bits, signed)
+        payload = _pack_bits(iter_values(), bits, signed)
+        return _BIT_HEADER.pack(b'TNB1', count, columns, bits, signed) + payload
+    # Width is not known until the one-shot input is exhausted. Retain compact
+    # signed scalars, not references to every Python integer object.
+    values = array('q', iter_values())
+    low, high = min(values, default=0), max(values, default=0)
     width = next(w for w in _INTEGER_FORMATS
                  if -(1 << (8*w-1)) <= low and high < (1 << (8*w-1)))
     scalar = struct.Struct('>' + _INTEGER_FORMATS[width])
@@ -205,16 +212,19 @@ def pack_numeric_dictionary_rows(rows, *, columns):
     packet = pack_numeric_rows(rows, columns=columns)
     count, _ = _numeric_row_shape(packet)
     body = memoryview(packet)[HEADER.size:]
-    symbols = sorted({key for (key,) in struct.iter_unpack('>8s', body)})
-    bits = max(1, (len(symbols)-1).bit_length())
-    dictionary = bytearray(HEADER.pack(MAGIC, len(symbols), 1))
-    for key in symbols:
-        dictionary.extend(key)
+    # One table serves both deduplication and index assignment. Unsigned
+    # big-endian integers sort identically to their eight-byte bit strings.
+    lookup = dict.fromkeys(key for (key,) in struct.iter_unpack('>Q', body))
+    bits = max(1, (len(lookup)-1).bit_length())
+    dictionary = bytearray(HEADER.size + 8 * len(lookup))
+    HEADER.pack_into(dictionary, 0, MAGIC, len(lookup), 1)
+    scalar = struct.Struct('>Q')
+    for i, key in enumerate(sorted(lookup)):
+        scalar.pack_into(dictionary, HEADER.size + 8*i, key)
+        lookup[key] = i
     dictionary = bytes(dictionary)
-    lookup = {key: i for i, key in enumerate(symbols)}
-    del symbols
     indices = _BIT_HEADER.pack(b'TNB1', count, columns, bits, 0) + _pack_bits(
-        (lookup[key] for (key,) in struct.iter_unpack('>8s', body)), bits, False)
+        (lookup[key] for (key,) in struct.iter_unpack('>Q', body)), bits, False)
     return dictionary, indices
 
 
