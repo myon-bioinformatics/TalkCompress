@@ -1,4 +1,4 @@
-"""#135 で追加した口語・文字化け・混在文コーパスの中身の検査（形式・数値の整合は corpus_manifest.check）。"""
+"""#135 で追加した口語・文字化け・混在文コーパスの中身の検査（形式・数値の整合は talklib.corpus.check）。"""
 from __future__ import annotations
 
 import json, pathlib

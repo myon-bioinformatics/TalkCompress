@@ -15,7 +15,7 @@
 | **不可** | NC（非営利）・ND（改変禁止）・独自規約・ライセンス不明 | — |
 
 ND を外すのは、圧縮変換そのものが「改変」にあたるため。許可リストは
-`scripts/corpus_manifest.py` の `ALLOWED_LICENSES` が正で、ここに無い値は検証で落ちる。
+`talklib/corpus.py` の `ALLOWED_LICENSES` が正で、ここに無い値は検証で落ちる。
 追加したいときはこの表とコードを同じ PR で直す。
 
 ## 2. 出典ごとの判定
@@ -49,7 +49,7 @@ OPUS は**サブセットごとに必ず個別確認**し、manifest には元�
 ```
 tests/fixtures/corpus/
   manifest.json              # 全エントリ（同梱サンプル・外部取得の両方）
-  manifest.schema.json       # 参照用 JSON Schema（正は scripts/corpus_manifest.py）
+  manifest.schema.json       # 参照用 JSON Schema（正は talklib/corpus.py）
   <category>/<lang>.jsonl    # 小さいサンプルのみ
 ```
 
@@ -66,7 +66,7 @@ tests/fixtures/corpus/
   同梱サンプルは 1 ファイル 256 KB（262144 バイト）以下・`tests/fixtures/corpus/` 全体 5 MB（5242880 バイト）以下。`check` が強制する。
   上限は corpus/ 配下の全ファイルが対象で、jsonl だけでなく manifest.json と manifest.schema.json も数える。
   それ以上（FLORES-200 全体、Common Voice 全文、Wikipedia 抜粋の大量分など）は manifest に
-  `fetch_url` と `sha256` を書き、`scripts/corpus_fetch.py` で `.cache/corpus/`（git 管理外）に取る。
+  `fetch_url` と `sha256` を書き、`talklib/corpus.py` で `.cache/corpus/`（git 管理外）に取る。
   sha256 が合わなければ保存しない。CI はネットワークを使わず同梱分だけで回す。
 - 1 言語 × 1 tier あたり数百件を目標。同梱に収まらない分は外部取得側に回す。
 
@@ -93,16 +93,16 @@ tier が short/medium/long、行の `lang`・`license` が manifest エントリ
 path は `<category>/<lang>.jsonl` で一意なので、この範囲は 1 ファイル内と同じになる。
 言語やカテゴリをまたぐ同一 text（固有名詞・数字・記号だけの行、対訳で表記が同じ文など）は正当にありうるので検査しない。
 
-**依存の例外：** 共有 Python ツールは単一ファイル・stdlib のみが原則だが、`scripts/corpus_manifest.py` は
+**依存の例外：** 共有 Python ツールは単一ファイル・stdlib のみが原則だが、`talklib/corpus.py` は
 o200k トークン数を数えるためだけに `tiktoken`（dev 依存）を使う明示的な例外とする（遅延 import）。
-`scripts/corpus_fetch.py` は stdlib のみ（urlopen タイムアウト 60 秒、id は `[A-Za-z0-9][A-Za-z0-9._:-]*` で検証し、
+`talklib/corpus.py` は stdlib のみ（urlopen タイムアウト 60 秒、id は `[A-Za-z0-9][A-Za-z0-9._:-]*` で検証し、
 保存先が `.cache/corpus/` の外に出ないことを確認）。
 
 ```
-uv run python scripts/corpus_manifest.py measure tests/fixtures/corpus/tatoeba/ja.jsonl
-uv run python scripts/corpus_manifest.py update   # 同梱ファイルの数値を再計算して書き戻す
-uv run python scripts/corpus_manifest.py check    # 検証
-uv run python scripts/corpus_fetch.py [--id X]    # 外部取得 + sha256 照合
+uv run python -m talklib.corpus measure tests/fixtures/corpus/tatoeba/ja.jsonl
+uv run python -m talklib.corpus update   # 同梱ファイルの数値を再計算して書き戻す
+uv run python -m talklib.corpus check    # 検証
+uv run python -m talklib.corpus fetch [--id X]    # 外部取得 + sha256 照合
 ```
 
 数値は必ず `update` で実測したものを入れる。手書きの数値は `check` で落ちる。
@@ -116,13 +116,13 @@ uv run python scripts/corpus_fetch.py [--id X]    # 外部取得 + sha256 照合
 2. **manifest.json の衝突は手で直し、両側のエントリを残す。**
    `<<<<<<<` / `=======` / `>>>>>>>` を消し、main 側と自分の側の `entries` を両方入れた正しい JSON にする。
    数値（count / bytes / o200k_tokens / sha256）はどちらの値でもよい。次の `update` で再計算される。
-3. **`uv run python scripts/corpus_manifest.py update` を実行する。**
+3. **`uv run python -m talklib.corpus update` を実行する。**
    `update` は**新しいエントリを追加しない**。manifest に既にある `path` 付きエントリについて、
    `count`・`bytes`・`o200k_tokens`・`sha256` を実ファイルから再計算して書き戻すだけ（`fetch_url` のエントリは触らない）。
    したがって手順 2 でエントリを消してしまうと復活しない。消えたエントリの jsonl は `check` で「manifest に無い jsonl（孤児）」になる。
    衝突マーカーが残っていると JSON として読めずに失敗する。レコードが不正な場合は `measure` が ValueError を出して止まる。
    `update` は書き戻したあとに `check` も実行し、問題があれば終了コード 1 を返す。
-4. **`uv run python scripts/corpus_manifest.py check` を実行して、`OK` を確認する。**
+4. **`uv run python -m talklib.corpus check` を実行して、`OK` を確認する。**
    id・path・(category, lang, source) の重複、ファイル間のレコード id 重複、サイズ上限もここで検出される。
 5. 解決をコミットして push する（force-push はしない）。
 
@@ -143,9 +143,9 @@ CONFLICT (content): Merge conflict in tests/fixtures/corpus/manifest.json
 ```
 
 ```
-$ uv run python scripts/corpus_manifest.py update   # 数値を実測で書き戻し、check も走る
+$ uv run python -m talklib.corpus update   # 数値を実測で書き戻し、check も走る
 OK
-$ uv run python scripts/corpus_manifest.py check
+$ uv run python -m talklib.corpus check
 OK
 $ git add tests/fixtures/corpus/manifest.json && git commit --no-edit && git push
 ```
@@ -158,7 +158,7 @@ $ git add tests/fixtures/corpus/manifest.json && git commit --no-edit && git pus
 2. **重複を除く。** 同じ `id` が両側にあれば片方を消すか、後から入る側の id を振り直す（`check` はファイル内・ファイル間の id 重複、(category, lang) 内の text 重複を検出する）。
 3. **`source` 表記をそろえる。** 同じファイルの全レコードが同じ `source` 文字列になるようにする（例：複数経路の Tatoeba は `Tatoeba`）。取得経路を偽ってそろえてはいけない。`acquisition_source` に API / OPUS / 公式配布を残し、各行の author / url を保持する。`license` も1つにそろうこと（違うなら同じファイルにまとめない）。
 4. **manifest のエントリは1つにまとめる。** 同じ `path` のエントリが2つあると `check` が path 重複で落とす。`id`・`source`・`license`・`attribution` を1つに統一し、attribution には両側の出典 URL を残す。
-5. `uv run python scripts/corpus_manifest.py update` → `check` で `OK` を確認し、コミットして push する（rebase / force-push しない）。
+5. `uv run python -m talklib.corpus update` → `check` で `OK` を確認し、コミットして push する（rebase / force-push しない）。
 
 ## 7. シード（このPR）
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from scripts import corpus_manifest as cm
+from talklib import corpus as cm
 from scripts import fetch_multilingual_corpus as corpus
 import hashlib
 import io

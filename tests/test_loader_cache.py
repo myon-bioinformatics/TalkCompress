@@ -14,7 +14,7 @@ from talklib import paragraph_roundtrip
 
 @pytest.mark.parametrize("script", (
     "shared/lex_policy.py", "shared/qa_fidelity.py", "shared/svg_l3.py", "shared/svg_render.py",
-    "scripts/corpus_fetch.py", "talklib/ai_readability.py",
+    "talklib/corpus.py", "talklib/ai_readability.py",
 ))
 def test_direct_clis_resolve_package_dependencies_from_other_cwd(script, tmp_path):
     root = Path(__file__).resolve().parents[1]
@@ -37,12 +37,14 @@ from DensityFacadeRoute import density_facade_route as density
 from MorphoGrammarMinimal import morpho_grammar_minimal as morpho
 from SentenceCalibratedMosaic import sentence_calibrated_mosaic
 from RulePeerCodec import rulebook, rule_peer_codec
-from scripts import build_corpus, corpus_fetch, corpus_manifest
-from talklib import ai_readability, route_benchmark
+from scripts import build_corpus
+from talklib import ai_readability, corpus, route_benchmark
 from shared import ledger, llama_cmd, qa_fidelity, svg_dsl, svg_l3, svg_render
 assert ledger._morpho() is morpho
-assert build_corpus.cm is corpus_manifest
-assert corpus_fetch.validate_manifest is corpus_manifest.validate_manifest
+assert build_corpus.cm is corpus
+assert sys.modules['talklib.corpus'] is corpus
+assert not (corpus.ROOT / 'scripts/corpus_manifest.py').exists()
+assert not (corpus.ROOT / 'scripts/corpus_fetch.py').exists()
 assert llama_cmd.final_answer is qa_fidelity.final_answer
 assert svg_l3.Probe is qa_fidelity.Probe
 assert svg_l3.canonicalize is svg_render.canonicalize is svg_dsl.canonicalize
@@ -51,7 +53,7 @@ assert all(name not in sys.modules for name in (
     "morpho_grammar_minimal", "sentence_calibrated_mosaic", "token_cost_heuristic",
     "rule_peer_codec_rulebook", "rule_peer_codec", "density_facade_route",
     "corpus_manifest", "corpus_fetch", "llama_cmd", "qa_fidelity", "keep_check", "svg_dsl"))
-assert all(str(corpus_manifest.ROOT / directory) not in sys.path for directory in (
+assert all(str(corpus.ROOT / directory) not in sys.path for directory in (
     "scripts", "shared", "TokenCostHeuristic", "RulePeerCodec", "SentenceCalibratedMosaic",
     "ShorthandSessionEdge", "DensityFacadeRoute", "MorphoGrammarMinimal"))
 """

@@ -2,7 +2,7 @@
 
 `scripts/build_corpus.py` で取得・生成（seed 固定、`uv run --with ftfy python scripts/build_corpus.py`）。
 ファイルごとの出典・ライセンス・件数・sha256・o200k/バイト合計は `manifest.json`。
-形式は docs/corpus.md（#134）に従い、数値は `scripts/corpus_manifest.py update` で計算、`check` で検証する。
+形式は docs/corpus.md（#134）に従い、数値は `python -m talklib.corpus update` で計算、`check` で検証する。
 
 | カテゴリ | 内容 | 出典 / ライセンス |
 |---|---|---|
