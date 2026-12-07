@@ -61,7 +61,7 @@ DEFAULTS = {
     "seed": 1,                          # pack file that supplies the prompts (content is identical across seeds)
     "temperature": 0, "llama_seed": 42, "max_tokens": 1024, "context": 4096,
     "timeout": 600, "port": 8080, "name": "ai-readability",
-    # llama.cpp, two pinned ways: official image b12004 by OCI digest (same as svg-l3-matrix / mcp-toolcall-lab),
+    # llama.cpp, two pinned ways: official image b12004 by OCI digest (same as svg-l3-matrix / MAKIMONO),
     # or a build from a pinned commit (b12381, the build 2bot's restorer bench used for Qwen3) for newer models.
     "llama_image": "ghcr.io/ggml-org/llama.cpp@sha256:b32890309c1a33a534a01b0b461e953dc2c5a6bac20213abcf48e22847a19c85",
     "llama_image_commit": "3c809f44383bcebc318b8cddd8c6d11aaa861e9b",
