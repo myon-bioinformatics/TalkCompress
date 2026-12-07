@@ -68,15 +68,11 @@ def test_shared_failure_handoff_includes_change_detection():
 
 
 
-def test_onto_history_ci_pins_and_artifact_match_test_contract():
-    from test_onto_snapshot_history import PINS, SOURCE
-
+def test_onto_history_ci_follows_main_and_artifact_matches_test_contract():
     text = WORKFLOW.read_text()
     job = text.split("\n  test:\n", 1)[1].split("\n  browser:", 1)[0]
-    for label, commit, _ in PINS:
-        assert f"ref: {commit}" in job
-        assert f"path: build/onto-history/{label}" in job
-    assert job.count(f"sparse-checkout: {SOURCE}") == 2
+    assert ("repository: myon-bioinformatics/OnTautoLogy\n          ref: main\n"
+            "          fetch-depth: 0\n          path: build/onto-history\n") in job
     assert "TALKCOMPRESS_ONTO_HISTORY_ROOT:" in job
     assert "name: onto-snapshot-history" in job
     assert "path: build/measurements/onto-snapshot-history.json" in job

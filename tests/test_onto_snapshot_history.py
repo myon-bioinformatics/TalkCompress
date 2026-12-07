@@ -1,6 +1,6 @@
-"""Pinned real ONTO revisions, not synthetic mutations or copied fixtures.
+"""The two latest real revisions of an OnTautoLogy file on main, not synthetic mutations.
 
-The normal full CI checks out just the two source files. Missing tokenizers
+The normal full CI checks out OnTautoLogy main with history. Missing tokenizers
 are recorded explicitly, never replaced by character counts. Byte recovery is
 mandatory. CI publishes the machine-readable matrix separately from JUnit.
 """
@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import subprocess
 
 import pytest
 
@@ -15,36 +16,39 @@ from talklib.snapshot_session import evaluate_matrix
 
 REPO = "myon-bioinformatics/OnTautoLogy"
 SOURCE = "examples/detail-propositions.json"
-PINS = (
-    ("before", "f597e0c41054b1e1c6bff0dd9d06e77651f30325",
-     "2794f7430a7770339185117bcd1cd14e1d2cbc86"),
-    ("after", "8748a49329b3fdde0ca398fa439d911c046e8f5f",
-     "319938df540bffcb8f840b678c5d6541fea9cafa"),
-)
+
+
+def git(root, *args):
+    return subprocess.run(["git", "-C", str(root), *args], capture_output=True,
+                          check=True).stdout
 
 
 def git_blob_sha(raw):
     return hashlib.sha1(b"blob " + str(len(raw)).encode("ascii") + b"\0" + raw).hexdigest()
 
 
+def revisions(root):
+    """(label, commit) of the file's previous and latest revision on the checkout."""
+    commits = git(root, "log", "-2", "--format=%H", "--", SOURCE).decode().split()
+    assert len(commits) == 2, "OnTautoLogy main history with two revisions of the source required"
+    return (("before", commits[1]), ("after", commits[0]))
+
+
 def test_real_onto_snapshot_history(record_property):
     root = os.getenv("TALKCOMPRESS_ONTO_HISTORY_ROOT")
     if not root:
-        pytest.skip("set TALKCOMPRESS_ONTO_HISTORY_ROOT to the two pinned checkouts")
+        pytest.skip("set TALKCOMPRESS_ONTO_HISTORY_ROOT to an OnTautoLogy checkout with history")
     root = Path(root)
     snapshots, sources = [], []
-    for label, commit, blob in PINS:
-        path = root / label / SOURCE
-        raw = path.read_bytes()
-        assert git_blob_sha(raw) == blob, f"wrong ONTO revision for {label}"
+    for label, commit in revisions(root):
+        raw = git(root, "show", f"{commit}:{SOURCE}")
+        blob = git(root, "rev-parse", f"{commit}:{SOURCE}").decode().strip()
+        assert git_blob_sha(raw) == blob, f"wrong OnTautoLogy bytes for {label}"
         snapshots.append(raw.decode("utf-8"))
         sources.append({"repository": REPO, "commit": commit, "path": SOURCE,
                         "git_blob_sha": blob, "sha256": hashlib.sha256(raw).hexdigest(),
                         "utf8_bytes": len(raw)})
     assert snapshots[0] != snapshots[1]
-    # Assert the real observed new top-level subject without altering the input.
-    before, after = map(json.loads, snapshots)
-    assert set(after) - set(before) == {"ピカチュウが働きかける対象と手段"}
     matrix = evaluate_matrix(snapshots, lexicon=True)
     matrix["dataset"] = "onto-detail-propositions-actual-history"
     matrix["sources"] = sources

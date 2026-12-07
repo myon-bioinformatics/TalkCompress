@@ -85,25 +85,14 @@ jobs:
           DensityFacadeRoute/density_facade_route.py
           MorphoGrammarMinimal/morpho_grammar_minimal.py
           TokenCostHeuristic/token_cost_heuristic.py
-      - name: Checkout ONTO before revision (benchmark fixture only)
+      - name: Checkout OnTautoLogy main with history (benchmark fixture only)
         if: ${{ needs.changes.outputs.run_all != 'false' }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/OnTautoLogy
-          ref: f597e0c41054b1e1c6bff0dd9d06e77651f30325  # 📌 "before" revision fixture (tests/test_onto_snapshot_history.py)
-          path: build/onto-history/before
-          sparse-checkout: examples/detail-propositions.json
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - name: Checkout ONTO after revision (benchmark fixture only)
-        if: ${{ needs.changes.outputs.run_all != 'false' }}
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: myon-bioinformatics/OnTautoLogy
-          ref: 8748a49329b3fdde0ca398fa439d911c046e8f5f  # 📌 "after" revision fixture
-          path: build/onto-history/after
-          sparse-checkout: examples/detail-propositions.json
-          sparse-checkout-cone-mode: false
+          ref: main
+          fetch-depth: 0
+          path: build/onto-history
           persist-credentials: false
       - name: Test with JUnit
         env:

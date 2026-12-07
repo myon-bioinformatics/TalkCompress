@@ -144,12 +144,9 @@ python -S talkcompress.py snapshot --mode decode \
 
 ### ONTOの実変更履歴を使う自動評価
 
-通常の全体PR/push CIで、ONTOの `examples/detail-propositions.json` の
-[初版 f597e0c](https://github.com/myon-bioinformatics/OnTautoLogy/blob/f597e0c41054b1e1c6bff0dd9d06e77651f30325/examples/detail-propositions.json)
-と
-[更新版 8748a49](https://github.com/myon-bioinformatics/OnTautoLogy/blob/8748a49329b3fdde0ca398fa439d911c046e8f5f/examples/detail-propositions.json)
-だけを固定SHAのsparse checkoutで取得する。Git blob SHAも確認する。
-学習は初版のみ。合成した変更ではなく、実際に増えた命題事例を比較する。
+通常の全体PR/push CIで、OnTautoLogy main を履歴付きで取得し、`examples/detail-propositions.json` の
+直近2版（前版・最新版）をGitから読む。各版のcommitとGit blob SHAは成果物に記録する。
+学習は前版のみ。合成した変更ではなく、実際の変更を比較する。
 `session --tokenizer all` は同じ入力について o200k_base、cl100k_base、Qwen3 の結果をまとめる。
 CIの `onto-snapshot-history` 成果物には入力のSHA-256、各tokenizerの実測/欠測理由、UTF-8、
 フレーム・共有文法込みの費用、完全復元・選択結果を保存する。
