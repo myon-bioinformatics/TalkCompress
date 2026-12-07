@@ -45,7 +45,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 if __package__ in (None, ""):
     sys.path.insert(0, str(ROOT))
-from scripts import paragraph_roundtrip as pr  # noqa: E402  (pack, prompt, rule scoring: shared, not copied)
+from talklib import paragraph_roundtrip as pr  # noqa: E402  (pack, prompt, rule scoring: shared, not copied)
 from scripts import fetch_l3_model as model_files
 from talklib import route_benchmark
 

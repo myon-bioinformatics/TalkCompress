@@ -9,7 +9,7 @@ from DensityFacadeRoute import density_facade_route as density
 from MorphoGrammarMinimal import morpho_grammar_minimal as morpho
 from RulePeerCodec import rulebook
 from shared import ledger, load_vendored
-from scripts import paragraph_roundtrip
+from talklib import paragraph_roundtrip
 
 
 @pytest.mark.parametrize("script", (
@@ -59,9 +59,10 @@ assert all(str(corpus_manifest.ROOT / directory) not in sys.path for directory i
 
 
 def test_paragraph_callers_use_same_module():
-    from scripts import paragraph_replay
     from talklib import ai_readability, route_benchmark
-    assert ai_readability.pr is paragraph_replay.pr is paragraph_roundtrip
+    assert ai_readability.pr is paragraph_roundtrip
+    assert not (Path(__file__).resolve().parents[1] / "scripts" / "paragraph_roundtrip.py").exists()
+    assert not (Path(__file__).resolve().parents[1] / "scripts" / "paragraph_replay.py").exists()
     assert ai_readability.route_benchmark is route_benchmark
     assert not (Path(__file__).resolve().parents[1] / "scripts" / "route_benchmark.py").exists()
     assert not (Path(__file__).resolve().parents[1] / "scripts" / "ai_readability.py").exists()
@@ -71,10 +72,11 @@ def test_roundtrip_callers_share_canonical_modules_in_fresh_process():
     code = """
 import sys
 from scripts import (
-    roundtrip, paragraph_roundtrip, mapping_graph, pt_roundtrip,
+    roundtrip, mapping_graph, pt_roundtrip,
     reaudit_a_3bot_roundtrip, reaudit_b_4bot_roundtrip,
     remaining_roundtrip_20261110, rescore_accepted_sources, live_roundtrip,
 )
+from talklib import paragraph_roundtrip
 for caller in (
     mapping_graph, pt_roundtrip, reaudit_a_3bot_roundtrip,
     reaudit_b_4bot_roundtrip, remaining_roundtrip_20261110,

@@ -82,7 +82,7 @@ One fresh, independent knowledgeWork subagent call per item, nothing but the pro
    word anywhere in the window still fails.
 5. **Notation-tolerant** (`notation_tolerant`): applied *on top of* `semantic_rule`. A sentence
    passes if it already passes `semantic_rule`, or if `loose()` of the two sides matches after a
-   closed, stdlib-only normalisation table (`notation_form` in `scripts/paragraph_roundtrip.py`).
+   closed, stdlib-only normalisation table (`notation_form` in `talklib/paragraph_roundtrip.py`).
    The invariant is `notation_tolerant >= semantic_rule >= exact` (always). This is the third
    sentence metric, reported per method and per language alongside `exact` and `semantic_rule`.
    Sentence *exact* is unchanged and stays strict. The table folds only newspaper-style
@@ -134,8 +134,8 @@ One fresh, independent knowledgeWork subagent call per item, nothing but the pro
 
 ## Reproducibility
 
-`paragraph_roundtrip.py build --check` (sources → items → packs), `ingest` (raw → blind with
-validation against the pack's prompt sha256), `score --check`, and `paragraph_replay.py --check`
+`python -m talklib.paragraph_roundtrip build --check` (sources → items → packs), `ingest` (raw → blind with
+validation against the pack's prompt sha256), `score --check`, and `python -m talklib.paragraph_roundtrip replay --check`
 (rebuild, replay every recorded answer *by item id*, re-score). Replay looks up the answer by
 `<paragraph>|<method>` and then checks that the stored prompt sha256 matches the pack's sha256
 for that same id. Looking up by sha256 alone would pick the first of two methods that share a

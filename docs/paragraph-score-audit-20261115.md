@@ -1,6 +1,6 @@
 # 段落往復ベンチ `score_answer` の採点監査（2026-11-15、t1232u）
 
-対象は `scripts/paragraph_roundtrip.py` の `score_answer` が出す 3 指標（exact / semantic_rule /
+対象は `talklib/paragraph_roundtrip.py` の `score_answer` が出す 3 指標（exact / semantic_rule /
 notation_tolerant）。PR #183 の 3 シード（`66f3070`）の raw 回答はそのまま使い、raw・pack・items・sources は
 変更していない。3 シード × 3 方式 × 全文の gold/回答ペア（整列後 2312 行）を、規則の判定と私（GitHubヘルプ5bot）の
 手作業の判定とで突き合わせた。行ごとの判定と理由は作業ディレクトリの `score_audit_cases.tsv` にある
@@ -54,7 +54,7 @@ semantic_rule で合格する。どちらも意味は保たれていると判定
 否定の脱落（`not`、`can't`→`can`、`never`、pl `nie`）と数値の変更（`eighteen`→`80`、`18`→`19`、
 `1,400`→`1,500`）は監査前から全指標で不一致になっており、テストで固定した。
 
-## 修正（`scripts/paragraph_roundtrip.py`）
+## 修正（`talklib/paragraph_roundtrip.py`）
 
 * `MEANING_SYMBOLS`（`% ‰ ° $ € £ ¥ + ±` と数字直前のマイナス）を全指標で保持する。exact は
   `roundtrip.norm` の一致に加えて、この記号列の一致も要求する（`roundtrip.norm` 自体は他のベンチと

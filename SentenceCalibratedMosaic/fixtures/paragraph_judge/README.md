@@ -1,6 +1,6 @@
 # Paragraph round-trip judge packs (run `para20261113`)
 
-Judge input for the paragraph benchmark (`scripts/paragraph_roundtrip.py`, method in
+Judge input for the paragraph benchmark (`talklib/paragraph_roundtrip.py`, method in
 `docs/paragraph-roundtrip.md`). 60 paragraphs × 3 judged methods (`control`, `CEF`, `BEF`) =
 180 items per seed. Seeds 1–3 are three independent judgings of the same 180 prompts
 (approved by myon on 2026-11-13, t1203: 3 seeds × 180 = 540 judge calls).
@@ -50,9 +50,9 @@ You run **one seed only**. Use the same judge type as the other helpers:
 5. Validate and score (from the repository root):
 
 ```bash
-uv run python scripts/paragraph_roundtrip.py ingest --seed N   # validates raw, writes _blind.json
-uv run python scripts/paragraph_roundtrip.py score             # writes para20261113_results.json
-uv run python scripts/paragraph_replay.py --check              # build/replay/results all reproducible
+uv run python -m talklib.paragraph_roundtrip ingest --seed N   # validates raw, writes _blind.json
+uv run python -m talklib.paragraph_roundtrip score             # writes para20261113_results.json
+uv run python -m talklib.paragraph_roundtrip replay --check              # build/replay/results all reproducible
 uv run pytest tests/test_paragraph_roundtrip.py
 ```
 
@@ -62,7 +62,7 @@ uv run pytest tests/test_paragraph_roundtrip.py
 Replaying a recorded seed through the normal `--cmd` interface:
 
 ```bash
-uv run python scripts/paragraph_roundtrip.py run --seed N --cmd 'uv run python scripts/paragraph_replay.py N'
+uv run python -m talklib.paragraph_roundtrip run --seed N --cmd 'uv run python -m talklib.paragraph_roundtrip replay N'
 ```
 
 (`run --cmd` sets `PARA_ITEM` to the pack item id so replay can distinguish methods that share a

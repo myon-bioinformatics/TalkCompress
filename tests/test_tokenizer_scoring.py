@@ -155,7 +155,7 @@ def test_literal_wire_counts_match_reference_on_mixed_strings():
         reference = tiktoken.get_encoding(name)
         count = tokenizer.tiktoken_counter(name, leading_space=False)
         assert [count(text) for text in texts] == [len(reference.encode_ordinary(text)) for text in texts]
-    from scripts import paragraph_roundtrip
+    from talklib import paragraph_roundtrip
     assert [paragraph_roundtrip.o200k(text) for text in texts] == [
         len(tiktoken.get_encoding("o200k_base").encode_ordinary(text)) for text in texts
     ]
