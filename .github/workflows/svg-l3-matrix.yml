@@ -1,6 +1,6 @@
 name: svg-l3-matrix
 
-# Issue #87: SVG L3 per model, one workflow and one matrix (pattern of mcp-toolcall-lab #182).
+# Issue #87: SVG L3 per model, one workflow and one matrix (pattern of MAKIMONO #182).
 # Pull requests measure only the default model.
 # No quality threshold: DSL failures, unfinished answers and low scores never fail a job.
 # A job fails only when the measurement itself does not complete (download, startup, inference, tokenizer).
@@ -27,7 +27,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  # Official llama.cpp b12004 pinned by OCI digest; same image as mcp-toolcall-lab.
+  # Official llama.cpp b12004 pinned by OCI digest; same image as MAKIMONO.
   LLAMA_IMAGE: ghcr.io/ggml-org/llama.cpp@sha256:b32890309c1a33a534a01b0b461e953dc2c5a6bac20213abcf48e22847a19c85
   LLAMA_MAX_TOKENS: "2048"
   LLAMA_CONTEXT: "4096"
