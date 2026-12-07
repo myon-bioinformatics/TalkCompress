@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "TalkCompress 多言語テストコーパス manifest",
-  "description": "正の検証は scripts/corpus_manifest.py（stdlib）。このファイルは参照用で、両者は tests/test_corpus_manifest.py で突き合わせる。 各 JSONL 行は tier（short/medium/long）を持つ。(category, lang, source) は一意。",
+  "description": "正の検証は talklib/corpus.py（stdlib）。このファイルは参照用で、両者は tests/test_corpus_manifest.py で突き合わせる。 各 JSONL 行は tier（short/medium/long）を持つ。(category, lang, source) は一意。",
   "type": "object",
   "required": [
     "schema_version",
@@ -80,7 +80,7 @@
           },
           "fetch_url": {
             "type": "string",
-            "description": "外部取得元。scripts/corpus_fetch.py が sha256 を照合"
+            "description": "外部取得元。talklib/corpus.py が sha256 を照合"
           },
           "count": {
             "type": "integer",

@@ -1,4 +1,4 @@
-"""scripts/corpus_manifest.py と corpus_fetch.py の検証器テスト。"""
+"""talklib.corpus の検証・取得テスト。"""
 from __future__ import annotations
 
 import copy, hashlib, io, json
@@ -7,8 +7,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-from scripts import corpus_fetch as cf  # noqa: E402
-from scripts import corpus_manifest as cm  # noqa: E402
+from talklib import corpus as cm  # noqa: E402
 
 GOOD = {
     "id": "x", "source": "Tatoeba", "url": "https://tatoeba.org/", "license": "CC BY 2.0 FR",
@@ -150,21 +149,21 @@ def test_fetch_verifies_sha(tmp_path):
     calls = []
 
     def opener(url, timeout=None):
-        assert timeout == cf.TIMEOUT
+        assert timeout == cm.TIMEOUT
         calls.append(url)
         return io.BytesIO(data)
 
-    p = cf.fetch_entry(e, tmp_path, opener)
+    p = cm.fetch_entry(e, tmp_path, opener)
     assert p.read_bytes() == data and calls == [e["fetch_url"]]
-    cf.fetch_entry(e, tmp_path, opener)  # キャッシュ済みなら再取得しない
+    cm.fetch_entry(e, tmp_path, opener)  # キャッシュ済みなら再取得しない
     assert len(calls) == 1
     bad = {**e, "id": "y", "sha256": "0" * 64}
     with pytest.raises(ValueError, match="sha256 不一致"):
-        cf.fetch_entry(bad, tmp_path, opener)
+        cm.fetch_entry(bad, tmp_path, opener)
     assert not (tmp_path / "ja" / "y").exists()
     p.write_bytes(b"tampered")
     with pytest.raises(ValueError):
-        cf.fetch_entry(e, tmp_path, opener)
+        cm.fetch_entry(e, tmp_path, opener)
 
 
 def test_orphan_jsonl_detected(tmp_path):
@@ -279,24 +278,24 @@ def test_update_writes_back(tmp_path, monkeypatch, capsys):
 @pytest.mark.parametrize("bad", ["../x", "a/b", "..", ".hidden", "", "a\\b", 3])
 def test_fetch_rejects_bad_id(tmp_path, bad):
     with pytest.raises(ValueError, match="^id .*保存先"):
-        cf.cache_path({**GOOD, "id": bad}, tmp_path)
+        cm.cache_path({**GOOD, "id": bad}, tmp_path)
     with pytest.raises(ValueError):
-        cf.fetch_entry({**GOOD, "id": bad, "fetch_url": "https://x"}, tmp_path, lambda *a, **k: 1 / 0)
+        cm.fetch_entry({**GOOD, "id": bad, "fetch_url": "https://x"}, tmp_path, lambda *a, **k: 1 / 0)
 
 
 def test_fetch_cache_path_inside(tmp_path):
-    assert cf.cache_path({**GOOD, "id": "tatoeba:1.v2"}, tmp_path) == (tmp_path / "ja" / "tatoeba:1.v2").resolve()
+    assert cm.cache_path({**GOOD, "id": "tatoeba:1.v2"}, tmp_path) == (tmp_path / "ja" / "tatoeba:1.v2").resolve()
     with pytest.raises(ValueError, match="^lang "):
-        cf.cache_path({**GOOD, "lang": "../x"}, tmp_path)
+        cm.cache_path({**GOOD, "lang": "../x"}, tmp_path)
     # 正規表現をすり抜けても resolve 後の包含チェックで止まる
     import re
-    orig = cf.ID_RE
+    orig = cm.ID_RE
     try:
-        cf.ID_RE = re.compile(r".*")
+        cm.ID_RE = re.compile(r".*")
         with pytest.raises(ValueError, match="cache の外"):
-            cf.cache_path({**GOOD, "id": "../../x"}, tmp_path)
+            cm.cache_path({**GOOD, "id": "../../x"}, tmp_path)
     finally:
-        cf.ID_RE = orig
+        cm.ID_RE = orig
 
 
 def test_fetch_main_exit_codes(tmp_path, monkeypatch, capsys):
@@ -305,17 +304,17 @@ def test_fetch_main_exit_codes(tmp_path, monkeypatch, capsys):
     e1 = {**base, "id": "e1", "fetch_url": "https://x/1", "sha256": hashlib.sha256(data).hexdigest()}
     mp = tmp_path / "m.json"
     mp.write_text(json.dumps(_m(e1)), encoding="utf-8")
-    monkeypatch.setattr(cf.urllib.request, "urlopen", lambda url, timeout=None: io.BytesIO(data))
-    monkeypatch.setattr(cf.fetch_entry, "__defaults__", (cf.CACHE, lambda url, timeout=None: io.BytesIO(data)))
+    monkeypatch.setattr(cm.urllib.request, "urlopen", lambda url, timeout=None: io.BytesIO(data))
+    monkeypatch.setattr(cm.fetch_entry, "__defaults__", (cm.CACHE, lambda url, timeout=None: io.BytesIO(data)))
     cache = tmp_path / "c"
-    assert cf.main(["--manifest", str(mp), "--cache", str(cache)]) == 0
+    assert cm.main(["fetch", "--manifest", str(mp), "--cache", str(cache)]) == 0
     assert (cache / "ja" / "e1").read_bytes() == data
     mp.write_text(json.dumps(_m({**e1, "sha256": "0" * 64})), encoding="utf-8")
     (cache / "ja" / "e1").unlink()
-    assert cf.main(["--manifest", str(mp), "--cache", str(cache)]) == 1
-    assert cf.main(["--manifest", str(mp), "--cache", str(cache), "--id", "other"]) == 0
+    assert cm.main(["fetch", "--manifest", str(mp), "--cache", str(cache)]) == 1
+    assert cm.main(["fetch", "--manifest", str(mp), "--cache", str(cache), "--id", "other"]) == 0
     mp.write_text(json.dumps(_m({**e1, "license": "CC BY-NC 4.0"})), encoding="utf-8")
-    assert cf.main(["--manifest", str(mp), "--cache", str(cache)]) == 1
+    assert cm.main(["fetch", "--manifest", str(mp), "--cache", str(cache)]) == 1
     assert "許可リスト外" in capsys.readouterr().err
 
 

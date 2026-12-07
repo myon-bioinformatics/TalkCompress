@@ -5,7 +5,7 @@
 
 - 取得物は .cache/corpus_raw/（git 管理外）。seed 固定で再現的に生成する。
 - 形式は docs/corpus.md（#134）に従う。1 ファイル = 1 manifest エントリ = 1 source。
-- manifest の数値（count/bytes/o200k_tokens/sha256）は最後に scripts/corpus_manifest.py の
+- manifest の数値（count/bytes/o200k_tokens/sha256）は最後に talklib/corpus.py の
   update で計算する。retrieved_at は取得物ファイルの更新日（JST）。
 - AI が元の文に戻せるかは未測定。mojibake の ftfy_* は ftfy による機械復元の実測。
 """
@@ -17,7 +17,7 @@ import bz2, datetime as dt, hashlib, json, pathlib, random, re, sys, urllib.requ
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 if __package__ in (None, ""):
     sys.path.insert(0, str(ROOT))
-from scripts import corpus_manifest as cm  # noqa: E402
+from talklib import corpus as cm  # noqa: E402
 
 RAW = ROOT / ".cache" / "corpus_raw"
 OUT = cm.CORPUS_DIR
