@@ -18,7 +18,7 @@ myon（t1204u）: トークンを直接往復させて効果が薄く見えて�
 | 2 | GitHubヘルプ5bot | 2026-11-13 19:16:19–19:47:00 | 項目 077（`cs-flores-01\|CEF`）はヘルパーが起動時に「devítičlenné」を 1 文字打ち間違えたため破棄し、新しい判定役で取り直した（attempts 2。判定役の失敗ではない）。001–003 はトランスクリプトから取れず、完了通知のメッセージから手で保存した（起動前にプロンプトは照合済み）。180 件すべて ok。 |
 | 3 | GitHubヘルプ4bot | 2026-11-13 20:01:24–20:40:39 | 再試行なし。次の 11 件は特殊空白・引用符・ギリシャ語の Tonos（U+0384）などの保全のため、ファイル経由でプロンプトを渡した: 027, 035, 057, 086, 088, 095, 096, 118, 126, 160, 173。160 は NBSP を含み、判定役の出力では通常空白に正規化されていた。その出力をそのまま採用した。180 件すべて ok。 |
 
-各項目は新しい knowledgeWork サブエージェント 1 回、渡したのはパックの prompt だけである。3 シードとも、全 180 件の `prompt_sha256` がパックの当該 id と一致することを確認した。`ingest` → `score` → `paragraph_replay.py --check` は OK（参照は項目 id。CEF が原文と同一の 16 段落は control とプロンプトが同じだが、判定は独立で、id で引く）。
+各項目は新しい knowledgeWork サブエージェント 1 回、渡したのはパックの prompt だけである。3 シードとも、全 180 件の `prompt_sha256` がパックの当該 id と一致することを確認した。`ingest` → `score` → `python -m talklib.paragraph_roundtrip replay --check` は OK（参照は項目 id。CEF が原文と同一の 16 段落は control とプロンプトが同じだが、判定は独立で、id で引く）。
 
 ## 方式ごとの文・段落の一致（257 文、60 段落）
 
@@ -160,4 +160,4 @@ CEF と BEF の文一致は平均ではほぼ並ぶ。段落一致だけ BEF が
 2. control との差だけを圧縮品質とみなすと、ポーランド語・ギリシャ語のように判定ノイズが大きい言語では符号が逆に出る。必ず control の失敗件数を並記する。
 3. 英語はよく縮むが、同義語への戻りも多い。日本語・チェコ語はあまり縮まないのに文一致の損失が大きい。イタリア語はこのセットでは両方とも問題にならなかった。
 4. トークンを直接英語経由で往復させたときの失敗は、このベンチの範囲では多い。しかし t1204u のとおり、英語に戻さない使い方（短い形のまま読む、別言語のまま展開する、など）まで「意味がない」とは言えない。その可否はこの 3 シードでは測っていない。
-5. 再現: `uv run python scripts/paragraph_roundtrip.py ingest --seed N`（N=1,2,3）、`score`、`uv run python scripts/paragraph_replay.py --check`。raw / blind / results は `SentenceCalibratedMosaic/fixtures/paragraph_judge/` にある。
+5. 再現: `uv run python -m talklib.paragraph_roundtrip ingest --seed N`（N=1,2,3）、`score`、`uv run python -m talklib.paragraph_roundtrip replay --check`。raw / blind / results は `SentenceCalibratedMosaic/fixtures/paragraph_judge/` にある。

@@ -82,7 +82,7 @@ def test_onto_history_ci_pins_and_artifact_match_test_contract():
     assert "path: build/measurements/onto-snapshot-history.json" in job
     assert "workflow_dispatch:" not in text
 
-def test_ci_uses_checked_cli_args_for_compilation_and_observed_svg_status(monkeypatch, tmp_path):
+def test_ci_uses_checked_cli_args_for_observed_svg_status(monkeypatch, tmp_path):
     from scripts import ci_checks as checks
     from types import SimpleNamespace
     calls = []
@@ -92,10 +92,6 @@ def test_ci_uses_checked_cli_args_for_compilation_and_observed_svg_status(monkey
 
     monkeypatch.setattr(checks, "run_command", observe)
     monkeypatch.setattr(checks, "ROOT", tmp_path)
-    assert checks.cmd_compile_entries() == 0
-    assert calls[0][0][:3] == (sys.executable, "-m", "py_compile")
-    assert calls[0][1]["check"] is True
-    assert calls[0][1]["capture"] is False
     from scripts.svg_l3_bench import FIGURES
 
     source = tmp_path / FIGURES / "fixture.svg"
@@ -115,6 +111,7 @@ def test_ci_uses_same_locked_provider_and_canonical_module_entry():
     assert ci_checks._cli_args is cli
     assert ci_checks.Command is cli.Command
     assert ci_checks.run_command is cli.run_command
+    assert ci_checks.uv_python_command is cli.uv_python_command
 
     root = WORKFLOW.parents[2]
     result = cli.run_command(
@@ -145,7 +142,28 @@ def test_ci_python_version_check_uses_module_entry(monkeypatch, tmp_path):
         run_all="true", selected_suites="[]", junitxml=tmp_path / "test.xml",
         uv_python="3.15",
     ) == 0
-    assert calls[0][0][:7] == (
-        "uv", "run", "--locked", "python", "-m", "scripts.ci_checks", "check-python",
-    )
+    assert calls[0][0] == ci_checks.uv_python_command(
+        "3.15", "-m", "scripts.ci_checks", "check-python", "--uv-python", "3.15", locked=True,
+    ).argv
+    assert calls[1][0] == ci_checks.uv_python_command(
+        "3.15", "-m", "pytest", "-q", f"--junitxml={tmp_path / 'test.xml'}", locked=True,
+    ).argv
+    assert all(options["check"] and not options["capture"] for _, options in calls)
 
+
+
+def test_single_command_steps_use_native_providers_without_local_wrappers():
+    from scripts import ci_checks
+    text = WORKFLOW.read_text(encoding="utf-8")
+    compile_step = text.split("Compile subproject entries", 1)[1].split("- name:", 1)[0]
+    assert "python -S -m py_compile" in compile_step
+    entries = ["talkcompress.py","RulePeerCodec/rule_peer_codec.py","SentenceCalibratedMosaic/sentence_calibrated_mosaic.py","ShorthandSessionEdge/shorthand_session_edge.py","DensityFacadeRoute/density_facade_route.py","MorphoGrammarMinimal/morpho_grammar_minimal.py","TokenCostHeuristic/token_cost_heuristic.py"]
+    assert all(entry in compile_step and (WORKFLOW.parents[2] / entry).is_file() for entry in entries)
+    browser = text.split("\n  browser:\n", 1)[1].split("\n  failure-identity:", 1)[0]
+    assert "uv run --locked --only-group browser --python 3.15 python -m playwright install --with-deps --only-shell chromium" in browser
+    assert "uv run --locked --only-group browser --python 3.15 python -m pytest -q" in browser
+    assert "tests/test_svg_render.py tests/test_svg_figure.py" in browser
+    assert "--junitxml=build/test-results/pytest-browser.xml" in browser
+    for command in ("compile-entries", "browser-install", "browser-tests"):
+        assert f"scripts.ci_checks {command}" not in text
+    assert not any(hasattr(ci_checks, name) for name in ("cmd_compile_entries", "cmd_browser_install", "cmd_browser_tests"))

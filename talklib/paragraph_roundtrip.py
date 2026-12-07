@@ -34,11 +34,13 @@ AI readability is not measured here (``"未測定"``).
 
 Usage::
 
-    uv run python scripts/paragraph_roundtrip.py build [--check]
-    uv run python scripts/paragraph_roundtrip.py ingest --seed 1
-    uv run python scripts/paragraph_roundtrip.py score [--check]
-    uv run python scripts/paragraph_roundtrip.py run --seed 1 --cmd 'my-llm'   # optional local judge
-    uv run python scripts/paragraph_roundtrip.py status
+    uv run python -m talklib.paragraph_roundtrip build [--check]
+    uv run python -m talklib.paragraph_roundtrip ingest --seed 1
+    uv run python -m talklib.paragraph_roundtrip score [--check]
+    uv run python -m talklib.paragraph_roundtrip run --seed 1 --cmd 'my-llm'   # optional local judge
+    uv run python -m talklib.paragraph_roundtrip status
+    uv run python -m talklib.paragraph_roundtrip replay --check [--rebuild]
+    uv run python -m talklib.paragraph_roundtrip replay 1 ITEM  # prompt from stdin
 """
 from __future__ import annotations
 
@@ -878,6 +880,51 @@ def current_results(d: Path | None = None) -> dict:
     return score_all(load_json(path("items", None, d)), load_json(SOURCES), blinds)
 
 
+def replay(seed: int, item_id: str, d: Path | None = None, prompt: str | None = None) -> str | None:
+    """Return the recorded answer for pack item ``item_id``.
+
+    The stored prompt sha256 must match the pack's sha256 for that id. If ``prompt``
+    is given, its sha256 must also match the pack item.
+    """
+    pack = {p["id"]: p for p in load_json(path("pack", seed, d))}
+    item = pack.get(item_id)
+    if item is None:
+        return None
+    if prompt is not None and sha256(prompt) != item["prompt_sha256"]:
+        return None
+    rec = (load_blind(seed, d) or {"answers": {}})["answers"].get(item_id)
+    if not rec or rec["prompt_sha256"] != item["prompt_sha256"]:
+        return None
+    return rec["answer"]
+
+
+def check_replay(d: Path | None = None, *, rebuild: bool = False) -> list[str]:
+    problems: list[str] = []
+    if rebuild:
+        for p, text in build_all().items():
+            if not p.is_file() or p.read_text(encoding="utf-8") != text:
+                problems.append(f"stale: {p.name} (run python -m talklib.paragraph_roundtrip build)")
+    scored = 0
+    for seed in SEEDS:
+        blind = load_blind(seed, d)
+        if blind is None:
+            continue
+        scored += 1
+        pack = {p["id"]: p for p in load_json(path("pack", seed, d))}
+        for iid, rec in blind["answers"].items():
+            if iid not in pack:
+                problems.append(f"seed {seed}: {iid} not in pack")
+            elif rec["prompt_sha256"] != pack[iid]["prompt_sha256"]:
+                problems.append(f"seed {seed}: {iid} answered a different prompt")
+            elif replay(seed, iid, d) != rec["answer"]:
+                problems.append(f"seed {seed}: {iid} replay mismatch")
+    res = path("results", None, d)
+    if scored:
+        if not res.is_file() or res.read_text(encoding="utf-8") != dumps(current_results(d)):
+            problems.append("results stale (run python -m talklib.paragraph_roundtrip score)")
+    return problems
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="paragraph round-trip benchmark")
     sub = ap.add_subparsers(dest="action", required=True)
@@ -887,7 +934,29 @@ def main(argv: list[str] | None = None) -> int:
     r = sub.add_parser("run"); r.add_argument("--seed", type=int, required=True, choices=SEEDS)
     r.add_argument("--cmd", required=True); r.add_argument("--workers", type=int, default=4)
     sub.add_parser("status")
+    replay_parser = sub.add_parser("replay", help="replay or verify recorded blind answers")
+    replay_parser.add_argument("--check", action="store_true", help="verify recorded replays")
+    replay_parser.add_argument("--rebuild", action="store_true", help="also check current items and packs")
+    replay_parser.add_argument("seed", nargs="?", type=int, help="seed (default: PARA_SEED or 1)")
+    replay_parser.add_argument("item", nargs="?", help="item id (default: PARA_ITEM)")
     a = ap.parse_args(argv)
+    if a.action == "replay":
+        if a.check:
+            problems = check_replay(rebuild=a.rebuild)
+            print("paragraph replay: OK" if not problems else "\n".join(problems))
+            return 1 if problems else 0
+        seed = a.seed if a.seed is not None else int(os.environ.get("PARA_SEED", "1"))
+        iid = a.item or os.environ.get("PARA_ITEM")
+        if not iid:
+            print("item id required (argv or PARA_ITEM)", file=sys.stderr)
+            return 2
+        prompt = sys.stdin.read() if not sys.stdin.isatty() else None
+        ans = replay(seed, iid, prompt=prompt if prompt else None)
+        if ans is None:
+            print("no recorded answer for this item", file=sys.stderr)
+            return 2
+        print(ans)
+        return 0
     if a.action == "build":
         files = build_all()
         stale = [p for p, t in files.items() if not p.is_file() or p.read_text(encoding="utf-8") != t]

@@ -1,4 +1,4 @@
-"""Paragraph round-trip harness (scripts/paragraph_roundtrip.py): fixtures, packs, scoring. Offline."""
+"""Paragraph round-trip harness (talklib/paragraph_roundtrip.py): fixtures, packs, scoring. Offline."""
 from __future__ import annotations
 
 import json, shutil, sys
@@ -8,8 +8,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-from scripts import paragraph_roundtrip as pr
-from scripts import paragraph_replay as rp
+from talklib import paragraph_roundtrip as pr
 
 SOURCES = pr.load_json(pr.SOURCES)
 PARAS = {p["id"]: p for p in SOURCES["paragraphs"]}
@@ -327,11 +326,11 @@ def test_gold_answers_score_perfectly_and_replay(scratch):
         assert a["notation_tolerant"] == a["sentences"] and "notation_tolerant_rate" in a
         assert "en" in res["summary"][m] and "notation_tolerant" in res["summary"][m]["en"]
     pr.path("results").write_text(pr.dumps(res), encoding="utf-8")
-    assert rp.check(rebuild=False) == []
+    assert pr.check_replay(rebuild=False) == []
     item = pack[0]
-    assert rp.replay(1, item["id"]) == gold(item)
+    assert pr.replay(1, item["id"]) == gold(item)
     pr.path("results").write_text("{}", encoding="utf-8")
-    assert rp.check(rebuild=False) == ["results stale (run paragraph_roundtrip.py score)"]
+    assert pr.check_replay(rebuild=False) == ["results stale (run python -m talklib.paragraph_roundtrip score)"]
 
 
 def test_run_cmd_records_answers_with_seed_env(scratch):
@@ -373,21 +372,21 @@ def test_replay_keys_by_item_id_when_prompts_collide(scratch):
                     for iid, ans in answers.items()},
     }), encoding="utf-8")
     pr.path("results").write_text(pr.dumps(pr.current_results()), encoding="utf-8")
-    assert rp.check(rebuild=False) == []
-    assert rp.replay(1, control["id"]) == "CONTROL-ONLY ANSWER"
-    assert rp.replay(1, cef["id"]) == "CEF-ONLY ANSWER"
+    assert pr.check_replay(rebuild=False) == []
+    assert pr.replay(1, control["id"]) == "CONTROL-ONLY ANSWER"
+    assert pr.replay(1, cef["id"]) == "CEF-ONLY ANSWER"
     # stdin/prompt sha is also accepted when it matches this id's pack prompt
-    assert rp.replay(1, control["id"], prompt=control["prompt"]) == "CONTROL-ONLY ANSWER"
-    assert rp.replay(1, cef["id"], prompt=cef["prompt"]) == "CEF-ONLY ANSWER"
+    assert pr.replay(1, control["id"], prompt=control["prompt"]) == "CONTROL-ONLY ANSWER"
+    assert pr.replay(1, cef["id"], prompt=cef["prompt"]) == "CEF-ONLY ANSWER"
 
     blind = pr.load_blind(1)
     blind["answers"][control["id"]]["prompt_sha256"] = "0" * 64
     pr.path("blind", 1).write_text(pr.dumps(blind), encoding="utf-8")
-    problems = rp.check(rebuild=False)
+    problems = pr.check_replay(rebuild=False)
     assert any("el-flores-01|control" in p and "different prompt" in p for p in problems)
     assert not any("el-flores-01|CEF" in p for p in problems)
-    assert rp.replay(1, control["id"]) is None
-    assert rp.replay(1, cef["id"]) == "CEF-ONLY ANSWER"
+    assert pr.replay(1, control["id"]) is None
+    assert pr.replay(1, cef["id"]) == "CEF-ONLY ANSWER"
 
 
 
@@ -499,3 +498,28 @@ def test_audit_shifted_sentence_boundaries_with_equal_content():
     bad = 'He came home. "My dear Mr.\nBennet," she said. Mr.\nBennet refused.\nIt ended.'
     r = pr.score_answer(P(gold), "x", bad)
     assert r["exact"] < 4 and r["notation_tolerant"] < 4 and r["sentence_rows"][-1]["exact"]
+
+
+def test_replay_cli_uses_canonical_functions(monkeypatch, capsys):
+    from io import StringIO
+    seen = []
+
+    def recorded(seed, item, *, prompt=None):
+        seen.append((seed, item, prompt))
+        return "recorded" if item == "item" else None
+
+    monkeypatch.setattr(pr, "replay", recorded)
+    monkeypatch.setenv("PARA_SEED", "2")
+    monkeypatch.setenv("PARA_ITEM", "item")
+    monkeypatch.setattr(sys, "stdin", StringIO("exact prompt"))
+    assert pr.main(["replay"]) == 0
+    assert capsys.readouterr().out == "recorded\n"
+    assert seen == [(2, "item", "exact prompt")]
+    monkeypatch.setattr(sys, "stdin", StringIO("different prompt"))
+    assert pr.main(["replay", "3", "unknown"]) == 2
+    assert "no recorded answer" in capsys.readouterr().err
+    monkeypatch.setattr(pr, "check_replay", lambda *, rebuild: [] if rebuild else ["bad evidence"])
+    assert pr.main(["replay", "--check", "--rebuild"]) == 0
+    assert "paragraph replay: OK" in capsys.readouterr().out
+    assert pr.main(["replay", "--check"]) == 1
+    assert "bad evidence" in capsys.readouterr().out

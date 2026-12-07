@@ -2,7 +2,7 @@ name: ai-readability
 
 # AI readability of control / CEF / BEF paragraphs: pinned small GGUFs restore them on CPU runners,
 # then the rules (exact / notation_tolerant, baseline) and an LLM judge score every sentence pair.
-# Models are catalog keys (shared/l3_models.json); presets live in scripts/ai_readability.py.
+# Models are catalog keys (shared/l3_models.json); presets live in talklib/ai_readability.py.
 # No manual runs: the event picks the preset (EVENT_PRESETS in the script):
 #   pull_request (paths below) -> pr-smoke, push to main (same paths) -> accuracy, weekly schedule -> full.
 # This file only fans out; all logic is in the script. Low scores never fail a job.
@@ -10,10 +10,10 @@ on:
   pull_request:
     paths:
       - .github/workflows/ai-readability.yml
-      - scripts/ai_readability.py
+      - talklib/ai_readability.py
       - scripts/fetch_l3_model.py
-      - scripts/route_benchmark.py
-      - scripts/paragraph_roundtrip.py
+      - talklib/route_benchmark.py
+      - talklib/paragraph_roundtrip.py
       - shared/llama_cmd.py
       - shared/l3_models.json
       - SentenceCalibratedMosaic/fixtures/paragraph_judge/**
@@ -22,10 +22,10 @@ on:
     branches: [main]
     paths:
       - .github/workflows/ai-readability.yml
-      - scripts/ai_readability.py
+      - talklib/ai_readability.py
       - scripts/fetch_l3_model.py
-      - scripts/route_benchmark.py
-      - scripts/paragraph_roundtrip.py
+      - talklib/route_benchmark.py
+      - talklib/paragraph_roundtrip.py
       - shared/llama_cmd.py
       - shared/l3_models.json
       - SentenceCalibratedMosaic/fixtures/paragraph_judge/**
@@ -60,7 +60,7 @@ jobs:
       - id: plan
         env:
           EVENT: ${{ github.event_name }}
-        run: python3 scripts/ai_readability.py plan --event "$EVENT" --github-output "$GITHUB_OUTPUT"
+        run: python3 -m talklib.ai_readability plan --event "$EVENT" --github-output "$GITHUB_OUTPUT"
 
   # Download each model once (revision + bytes + SHA-256 of every file verified) so parallel jobs only restore the cache.
   # Judges come from this repo's prerelease assets (catalog release_url, public: no token); the key includes the tag.
@@ -83,7 +83,7 @@ jobs:
       - if: steps.cache.outputs.cache-hit != 'true'
         env:
           MODEL: ${{ matrix.model }}
-        run: python3 scripts/ai_readability.py fetch "$MODEL"
+        run: python3 -m talklib.ai_readability fetch "$MODEL"
       - if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -110,7 +110,7 @@ jobs:
       - if: needs.plan.outputs.llama == 'build' && steps.cache.outputs.cache-hit != 'true'
         env:
           COMMIT: ${{ needs.plan.outputs.llama_commit }}
-        run: python3 scripts/ai_readability.py build-llama --dest llama-bin --commit "$COMMIT"
+        run: python3 -m talklib.ai_readability build-llama --dest llama-bin --commit "$COMMIT"
       - if: needs.plan.outputs.llama == 'build' && steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -180,7 +180,7 @@ jobs:
           path: shards/
       - env:
           MODEL: ${{ matrix.restorer }}
-        run: python3 scripts/ai_readability.py merge "shards/shard-$MODEL-*.json" --out merged/readability.json
+        run: python3 -m talklib.ai_readability merge "shards/shard-$MODEL-*.json" --out merged/readability.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: air-merged-${{ matrix.restorer }}
