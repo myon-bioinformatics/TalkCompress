@@ -16,16 +16,7 @@ from shared import load_vendored
 ROOT = Path(__file__).resolve().parents[1]
 _cli_args = load_vendored("talkcompress_cli_args", "vendor/cli_args.py")
 Command, run_command = _cli_args.Command, _cli_args.run_command
-
-COMPILE_ENTRIES = (
-    "talkcompress.py",
-    "RulePeerCodec/rule_peer_codec.py",
-    "SentenceCalibratedMosaic/sentence_calibrated_mosaic.py",
-    "ShorthandSessionEdge/shorthand_session_edge.py",
-    "DensityFacadeRoute/density_facade_route.py",
-    "MorphoGrammarMinimal/morpho_grammar_minimal.py",
-    "TokenCostHeuristic/token_cost_heuristic.py",
-)
+uv_python_command = _cli_args.uv_python_command
 
 ROUTE_SOURCE = (
     "https://raw.githubusercontent.com/myon-bioinformatics/CaChereCyCle/"
@@ -61,11 +52,6 @@ def select_pytest_targets(run_all: str, selected_suites: str) -> list[str]:
     return list(suite_map.get(selected_suites, []))
 
 
-def cmd_compile_entries() -> int:
-    run_command(Command([sys.executable, "-m", "py_compile", *COMPILE_ENTRIES]), check=True, capture=False, cwd=ROOT)
-    return 0
-
-
 def cmd_check_python(*, uv_python: str) -> int:
     check_runtime_python(uv_python)
     return 0
@@ -73,30 +59,12 @@ def cmd_check_python(*, uv_python: str) -> int:
 
 def cmd_run_tests(*, run_all: str, selected_suites: str, junitxml: Path, uv_python: str) -> int:
     junitxml.parent.mkdir(parents=True, exist_ok=True)
-    run_command(Command([
-        "uv", "run", "--locked", "python", "-m", "scripts.ci_checks",
-        "check-python", "--uv-python", uv_python,
-    ]), check=True, capture=False, cwd=ROOT)
+    run_command(uv_python_command(uv_python, "-m", "scripts.ci_checks", "check-python",
+                                  "--uv-python", uv_python, locked=True),
+                check=True, capture=False, cwd=ROOT)
     targets = select_pytest_targets(run_all, selected_suites)
-    run_command(Command(["uv", "run", "--locked", "python", "-m", "pytest", "-q", *targets, f"--junitxml={junitxml}"]), check=True, capture=False, cwd=ROOT)
-    return 0
-
-
-def cmd_browser_install() -> int:
-    run_command(Command([
-        "uv", "run", "--locked", "--only-group", "browser", "--python", "3.15",
-        "python", "-m", "playwright", "install", "--with-deps", "--only-shell", "chromium",
-    ]), check=True, capture=False, cwd=ROOT)
-    return 0
-
-
-def cmd_browser_tests(*, junitxml: Path) -> int:
-    junitxml.parent.mkdir(parents=True, exist_ok=True)
-    run_command(Command([
-        "uv", "run", "--locked", "--only-group", "browser", "--python", "3.15",
-        "python", "-m", "pytest", "-q", "tests/test_svg_render.py", "tests/test_svg_figure.py",
-        f"--junitxml={junitxml}",
-    ]), check=True, capture=False, cwd=ROOT)
+    run_command(uv_python_command(uv_python, "-m", "pytest", "-q", *targets, f"--junitxml={junitxml}", locked=True),
+                check=True, capture=False, cwd=ROOT)
     return 0
 
 
@@ -264,8 +232,6 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
 
-    sub.add_parser("compile-entries", help="Compile top-level and subproject Python entrypoints.")
-
     cp = sub.add_parser("check-python", help="Verify running interpreter matches UV_PYTHON.")
     cp.add_argument("--uv-python", default=os.environ.get("UV_PYTHON", "3.15"), help="Expected major.minor version.")
 
@@ -274,11 +240,6 @@ def main(argv: list[str] | None = None) -> int:
     rt.add_argument("--selected-suites", default=os.environ.get("SELECTED_SUITES", "[]"), help="Selected suites JSON.")
     rt.add_argument("--junitxml", type=Path, default=Path("build/test-results/pytest-3.15.xml"), help="JUnit path.")
     rt.add_argument("--uv-python", default=os.environ.get("UV_PYTHON", "3.15"), help="Expected Python version.")
-
-    sub.add_parser("browser-install", help="Sync browser dependency group and install Playwright Chromium.")
-
-    bt = sub.add_parser("browser-tests", help="Run browser SVG rendering pytest targets with JUnit output.")
-    bt.add_argument("--junitxml", type=Path, default=Path("build/test-results/pytest-browser.xml"), help="JUnit path.")
 
     ar = sub.add_parser("air-restore", help="Fetch weights, start llama-server, restore shard, and run route probe.")
     ar.add_argument("--model", default=os.environ.get("MODEL", ""), help="Restorer model key.")
@@ -328,17 +289,11 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("svg-l3-stop", help="Remove SVG L3 container if present.")
 
     args = parser.parse_args(argv)
-    if args.command == "compile-entries":
-        return cmd_compile_entries()
     if args.command == "check-python":
         return cmd_check_python(uv_python=args.uv_python)
     if args.command == "run-tests":
         return cmd_run_tests(run_all=args.run_all, selected_suites=args.selected_suites,
                              junitxml=args.junitxml, uv_python=args.uv_python)
-    if args.command == "browser-install":
-        return cmd_browser_install()
-    if args.command == "browser-tests":
-        return cmd_browser_tests(junitxml=args.junitxml)
     if args.command == "air-restore":
         return cmd_air_restore(model=args.model, llama=args.llama, shard=args.shard,
                                shards=args.shards, per_lang=args.per_lang)
