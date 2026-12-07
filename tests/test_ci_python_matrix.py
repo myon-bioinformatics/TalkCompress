@@ -142,10 +142,10 @@ def test_ci_python_version_check_uses_module_entry(monkeypatch, tmp_path):
         run_all="true", selected_suites="[]", junitxml=tmp_path / "test.xml",
         uv_python="3.15",
     ) == 0
-    assert calls[0][0] == checks.uv_python_command(
+    assert calls[0][0] == ci_checks.uv_python_command(
         "3.15", "-m", "scripts.ci_checks", "check-python", "--uv-python", "3.15", locked=True,
     ).argv
-    assert calls[1][0] == checks.uv_python_command(
+    assert calls[1][0] == ci_checks.uv_python_command(
         "3.15", "-m", "pytest", "-q", f"--junitxml={tmp_path / 'test.xml'}", locked=True,
     ).argv
     assert all(options["check"] and not options["capture"] for _, options in calls)
