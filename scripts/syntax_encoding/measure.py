@@ -55,7 +55,7 @@ def measure_svoc_variants(encoding):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--run', action='store_true', help='Explicitly run tokenization (may obtain encoding data)')
-    parser.add_argument('--svoc-variants', action='store_true', help='Measure every SVOC candidate (formerly separate exploratory CLIs)')
+    parser.add_argument('--svoc-variants', action='store_true', help='Measure every SVOC candidate')
     args = parser.parse_args(argv)
     if not args.run:
         parser.error('measurement is manual only; pass --run explicitly')
