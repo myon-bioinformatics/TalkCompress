@@ -94,8 +94,8 @@ path は `<category>/<lang>.jsonl` で一意なので、この範囲は 1 ファ
 言語やカテゴリをまたぐ同一 text（固有名詞・数字・記号だけの行、対訳で表記が同じ文など）は正当にありうるので検査しない。
 
 **依存の例外：** 共有 Python ツールは単一ファイル・stdlib のみが原則だが、`talklib/corpus.py` は
-o200k トークン数を数えるためだけに `tiktoken`（dev 依存）を使う明示的な例外とする（遅延 import）。
-`talklib/corpus.py` は stdlib のみ（urlopen タイムアウト 60 秒、id は `[A-Za-z0-9][A-Za-z0-9._:-]*` で検証し、
+`measure`・`update`・`check` で o200k トークン数を数えるときだけ `tiktoken`（dev 依存）を遅延 import する明示的な例外とする。
+外部取得の `fetch` は stdlib のみ（urlopen タイムアウト 60 秒、id は `[A-Za-z0-9][A-Za-z0-9._:-]*` で検証し、
 保存先が `.cache/corpus/` の外に出ないことを確認）。
 
 ```
