@@ -99,7 +99,7 @@ Issue #40 はクローズ済みです。候補は番号だけでなく、何を�
 | G5 `struct-data` | JSON・API 結果・CI ログを、不要キーを捨てた1行レコードにできるか | 専用の実装なし |
 | G6 `tokenizer-check` | トークン数を、モデルごとの確定値と共通の目安に分けて測れるか | 一部あり。推定は [TokenCostHeuristic](TokenCostHeuristic/token_cost_heuristic.py)、実トークナイザ比較は [tokenizer_compat.py](scripts/tokenizer_compat.py) と [互換レポート](docs/tokenizer-compat.md)。Claude API による実測は未接続（推定倍率から Claude の実トークン数を断定しない） |
 | G7 `cache-stable` | 要約を末尾へ追加して prefix を保つ方式は、書き換え方式より安いか | 専用の実装なし |
-| G8 `reader-fit` | 受け手（モデル・人間）ごとに読める形式を決められるか | 一部あり。モデルが読めるかの確認は [ai_readability.py](scripts/ai_readability.py)。人間向けの確認は未実施 |
+| G8 `reader-fit` | 受け手（モデル・人間）ごとに読める形式を決められるか | 一部あり。モデルが読めるかの確認は [ai_readability.py](talklib/ai_readability.py)。人間向けの確認は未実施 |
 
 G1・G5〜G8 の残りは、同じ入力で G3 と G4 を通して比べるのが次の一手です。着手するときはこの表の行を更新します。
 

@@ -14,17 +14,17 @@ restorer and the judge can be swapped without code changes. Judges are plug-ins 
 
 One entry point for uv, olnm, CI or an agent (paths come from ``__file__``)::
 
-    uv run python scripts/ai_readability.py plan --preset pr-smoke [--restorers KEY,..] [--judges KEY,..]
-    uv run python scripts/ai_readability.py plan --event push       # CI: preset from EVENT_PRESETS
-    uv run python scripts/ai_readability.py fetch KEY                         # pinned files, SHA-256 verified
-    uv run python scripts/ai_readability.py build-llama --dest llama-bin      # optional, pinned commit
-    uv run python scripts/ai_readability.py serve --model KEY [--llama-bin llama-bin/llama-server]
-    uv run python scripts/ai_readability.py restore --shard 0 --shards 8 --out out/shard-0.json
-    uv run python scripts/ai_readability.py route --model KEY --source store.jsonl --out out/route.json
-    uv run python scripts/ai_readability.py merge 'out/shard-*.json' --out out/readability.json
-    uv run python scripts/ai_readability.py judge out/readability.json --model KEY --out out/judge-KEY-0.json
-    uv run python scripts/ai_readability.py report out/readability.json 'out/judge-*.json' --out out/report.json [--threshold 0.5]
-    uv run python scripts/ai_readability.py stop --log out/llama-server.log
+    uv run python -m talklib.ai_readability plan --preset pr-smoke [--restorers KEY,..] [--judges KEY,..]
+    uv run python -m talklib.ai_readability plan --event push       # CI: preset from EVENT_PRESETS
+    uv run python -m talklib.ai_readability fetch KEY                         # pinned files, SHA-256 verified
+    uv run python -m talklib.ai_readability build-llama --dest llama-bin      # optional, pinned commit
+    uv run python -m talklib.ai_readability serve --model KEY [--llama-bin llama-bin/llama-server]
+    uv run python -m talklib.ai_readability restore --shard 0 --shards 8 --out out/shard-0.json
+    uv run python -m talklib.ai_readability route --model KEY --source store.jsonl --out out/route.json
+    uv run python -m talklib.ai_readability merge 'out/shard-*.json' --out out/readability.json
+    uv run python -m talklib.ai_readability judge out/readability.json --model KEY --out out/judge-KEY-0.json
+    uv run python -m talklib.ai_readability report out/readability.json 'out/judge-*.json' --out out/report.json [--threshold 0.5]
+    uv run python -m talklib.ai_readability stop --log out/llama-server.log
 
 Central definitions (the one place to change, conftest-style): ``DEFAULTS`` below and the model
 catalog. Traceability: shard files keep every prompt, compressed text, raw server response and
@@ -47,6 +47,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(ROOT))
 from scripts import paragraph_roundtrip as pr  # noqa: E402  (pack, prompt, rule scoring: shared, not copied)
 from scripts import fetch_l3_model as model_files
+from talklib import route_benchmark
 
 CATALOG = ROOT / "shared/l3_models.json"
 DEFAULTS = {
@@ -110,9 +111,8 @@ JUDGE_PROMPT = ("Two {lang} sentences follow. Sentence B is an attempt to restor
                 "A: {gold}\nB: {got}")
 
 
-def route(source: str, url: str, model: str, entry: str = "mcp-toolcall-lab.route-judgments") -> dict:
-    from scripts.route_benchmark import route as compare
-    return compare(source, url, model, temperature=DEFAULTS["temperature"], seed=DEFAULTS["llama_seed"], entry=entry)
+def route(source: str, url: str, model: str, entry: str = route_benchmark.ENTRY) -> dict:
+    return route_benchmark.route(source, url, model, temperature=DEFAULTS["temperature"], seed=DEFAULTS["llama_seed"], entry=entry)
 
 
 def out(obj) -> int:

@@ -102,23 +102,23 @@ def cmd_browser_tests(*, junitxml: Path) -> int:
 
 def cmd_air_restore(*, model: str, llama: str, shard: str, shards: str, per_lang: str) -> int:
     bin_args = ["--llama-bin", "llama-bin/llama-server"] if llama == "build" else []
-    run_command(Command([sys.executable, "scripts/ai_readability.py", "fetch", model]), check=True, capture=False, cwd=ROOT)
+    run_command(Command([sys.executable, "-m", "talklib.ai_readability", "fetch", model]), check=True, capture=False, cwd=ROOT)
     out_dir = ROOT / "out"
     out_dir.mkdir(parents=True, exist_ok=True)
     shutil.copy2(ROOT / "models" / model / "provenance.json", out_dir / f"weights-{model}.json")
     run_command(Command([
-        sys.executable, "scripts/ai_readability.py", "serve",
+        sys.executable, "-m", "talklib.ai_readability", "serve",
         "--model", model, *bin_args, "--log", f"out/llama-server-{model}-{shard}.log",
     ]), check=True, capture=False, cwd=ROOT)
     run_command(Command([
-        sys.executable, "scripts/ai_readability.py", "restore",
+        sys.executable, "-m", "talklib.ai_readability", "restore",
         "--model", model, *bin_args, "--shard", shard, "--shards", shards,
         "--per-lang", per_lang, "--out", f"out/shard-{model}-{shard}.json",
     ]), check=True, capture=False, cwd=ROOT)
     if shard == "0":
         try:
             run_command(Command([
-                sys.executable, "scripts/ai_readability.py", "route",
+                sys.executable, "-m", "talklib.ai_readability", "route",
                 "--model", model, *bin_args, "--out", f"out/route-{model}.json",
                 "--source", ROUTE_SOURCE,
             ]), cwd=ROOT, timeout=900, check=True, capture=False)
@@ -128,13 +128,13 @@ def cmd_air_restore(*, model: str, llama: str, shard: str, shards: str, per_lang
 
 
 def cmd_air_stop(*, model: str, shard: str) -> int:
-    run_command(Command([sys.executable, "scripts/ai_readability.py", "stop", "--log", f"out/llama-server-{model}-{shard}.log"]), capture=False,
+    run_command(Command([sys.executable, "-m", "talklib.ai_readability", "stop", "--log", f"out/llama-server-{model}-{shard}.log"]), capture=False,
          cwd=ROOT, check=False)
     return 0
 
 
 def cmd_air_verify_judge(*, judge: str) -> int:
-    run_command(Command([sys.executable, "scripts/ai_readability.py", "fetch", judge]), check=True, capture=False, cwd=ROOT)
+    run_command(Command([sys.executable, "-m", "talklib.ai_readability", "fetch", judge]), check=True, capture=False, cwd=ROOT)
     out_dir = ROOT / "out"
     out_dir.mkdir(parents=True, exist_ok=True)
     shutil.copy2(ROOT / "models" / judge / "provenance.json", out_dir / f"weights-{judge}.json")
@@ -144,7 +144,7 @@ def cmd_air_verify_judge(*, judge: str) -> int:
 def cmd_air_judge_nli(*, judge: str, restorer: str, shard: str, shards: str) -> int:
     run_command(Command(["uv", "sync", "--locked", "--only-group", "judge"]), check=True, capture=False, cwd=ROOT)
     run_command(Command([
-        "uv", "run", "--no-sync", "python", "scripts/ai_readability.py", "judge", "merged/readability.json",
+        "uv", "run", "--no-sync", "python", "-m", "talklib.ai_readability", "judge", "merged/readability.json",
         "--model", judge, "--shard", shard, "--shards", shards,
         "--out", f"out/judge-{restorer}-{judge}-{shard}.json",
     ]), check=True, capture=False, cwd=ROOT)
@@ -154,11 +154,11 @@ def cmd_air_judge_nli(*, judge: str, restorer: str, shard: str, shards: str) -> 
 def cmd_air_judge_llm(*, judge: str, restorer: str, llama: str, shard: str, shards: str) -> int:
     bin_args = ["--llama-bin", "llama-bin/llama-server"] if llama == "build" else []
     run_command(Command([
-        sys.executable, "scripts/ai_readability.py", "serve",
+        sys.executable, "-m", "talklib.ai_readability", "serve",
         "--model", judge, *bin_args, "--log", f"out/llama-server-{judge}-{shard}.log",
     ]), check=True, capture=False, cwd=ROOT)
     run_command(Command([
-        sys.executable, "scripts/ai_readability.py", "judge", "merged/readability.json",
+        sys.executable, "-m", "talklib.ai_readability", "judge", "merged/readability.json",
         "--model", judge, *bin_args, "--shard", shard, "--shards", shards,
         "--out", f"out/judge-{restorer}-{judge}-{shard}.json",
     ]), check=True, capture=False, cwd=ROOT)
@@ -167,7 +167,7 @@ def cmd_air_judge_llm(*, judge: str, restorer: str, llama: str, shard: str, shar
 
 def cmd_air_report(*, model: str) -> int:
     run_command(Command([
-        sys.executable, "scripts/ai_readability.py", "report", "merged/readability.json",
+        sys.executable, "-m", "talklib.ai_readability", "report", "merged/readability.json",
         f"judges/judge-{model}-*.json", "--out", "report/report.json", "--markdown", "report/summary.md",
     ]), check=True, capture=False, cwd=ROOT)
     summary_file = os.environ.get("GITHUB_STEP_SUMMARY")

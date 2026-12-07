@@ -1,4 +1,4 @@
-"""Offline plumbing for scripts/ai_readability.py: a fake OpenAI-style server stands in for llama-server."""
+"""Offline plumbing for talklib/ai_readability.py: a fake OpenAI-style server stands in for llama-server."""
 from __future__ import annotations
 
 import base64, hashlib, json, math, threading
@@ -6,7 +6,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
-import scripts.ai_readability as ar
+from talklib import ai_readability as ar, route_benchmark
 
 
 class Echo(BaseHTTPRequestHandler):
@@ -153,7 +153,7 @@ def route_store(tmp_path):
     }
     raw = json.dumps(spec).encode()
     store = tmp_path / "store.jsonl"
-    row = {"id": "mcp-toolcall-lab.route-judgments", "sha256": hashlib.sha256(raw).hexdigest(),
+    row = {"id": route_benchmark.ENTRY, "sha256": hashlib.sha256(raw).hexdigest(),
            "b64": base64.b64encode(raw).decode()}
     store.write_text(json.dumps({"id": "other"}) + "\n" + json.dumps(row), encoding="utf-8")
     return store
@@ -193,6 +193,8 @@ def test_route_compares_answer_and_tool_selection(tmp_path, route_store, monkeyp
     assert "rows" not in json.loads(line[13:])
     result = json.loads(report.read_text(encoding="utf-8"))
     assert result["schema"] == "tool-route-llama/2"
+    assert result["entry"] == route_benchmark.ENTRY
+    assert result["entry_sha256"] == json.loads(route_store.read_text(encoding="utf-8").splitlines()[-1])["sha256"]
     cue, paraphrase, plain = result["rows"]
     assert len({row["order"][0] for row in result["rows"]}) == 3
     assert cue["methods"]["all"]["llm_inference_seconds"] == 0.6
@@ -367,3 +369,16 @@ def test_fetch_rechecks_cached_files(tmp_path, monkeypatch):
         ar.fetch("j", tmp_path / "models/j")
     assert not (tmp_path / "models/j/tokenizer.json").exists()
     assert not (tmp_path / "models/j/provenance.json").exists()
+
+
+def test_route_cohort_rejects_wrong_id_and_corruption(route_store):
+    spec, sha = route_benchmark.load_cohort(str(route_store), route_benchmark.ENTRY)
+    assert len(spec["questions"]) == 3
+    row = json.loads(route_store.read_text(encoding="utf-8").splitlines()[-1])
+    assert sha == row["sha256"]
+    with pytest.raises(ValueError, match="entry not found"):
+        route_benchmark.load_cohort(str(route_store), "unregistered.route-judgments")
+    row["sha256"] = "0" * 64
+    route_store.write_text(json.dumps(row) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="checksum mismatch"):
+        route_benchmark.load_cohort(str(route_store), route_benchmark.ENTRY)

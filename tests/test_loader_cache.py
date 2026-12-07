@@ -14,7 +14,7 @@ from scripts import paragraph_roundtrip
 
 @pytest.mark.parametrize("script", (
     "shared/lex_policy.py", "shared/qa_fidelity.py", "shared/svg_l3.py", "shared/svg_render.py",
-    "scripts/corpus_fetch.py", "scripts/ai_readability.py",
+    "scripts/corpus_fetch.py", "talklib/ai_readability.py",
 ))
 def test_direct_clis_resolve_package_dependencies_from_other_cwd(script, tmp_path):
     root = Path(__file__).resolve().parents[1]
@@ -37,7 +37,8 @@ from DensityFacadeRoute import density_facade_route as density
 from MorphoGrammarMinimal import morpho_grammar_minimal as morpho
 from SentenceCalibratedMosaic import sentence_calibrated_mosaic
 from RulePeerCodec import rulebook, rule_peer_codec
-from scripts import ai_readability, build_corpus, corpus_fetch, corpus_manifest
+from scripts import build_corpus, corpus_fetch, corpus_manifest
+from talklib import ai_readability, route_benchmark
 from shared import ledger, llama_cmd, qa_fidelity, svg_dsl, svg_l3, svg_render
 assert ledger._morpho() is morpho
 assert build_corpus.cm is corpus_manifest
@@ -58,8 +59,12 @@ assert all(str(corpus_manifest.ROOT / directory) not in sys.path for directory i
 
 
 def test_paragraph_callers_use_same_module():
-    from scripts import ai_readability, paragraph_replay
+    from scripts import paragraph_replay
+    from talklib import ai_readability, route_benchmark
     assert ai_readability.pr is paragraph_replay.pr is paragraph_roundtrip
+    assert ai_readability.route_benchmark is route_benchmark
+    assert not (Path(__file__).resolve().parents[1] / "scripts" / "route_benchmark.py").exists()
+    assert not (Path(__file__).resolve().parents[1] / "scripts" / "ai_readability.py").exists()
 
 def test_roundtrip_callers_share_canonical_modules_in_fresh_process():
     root = Path(__file__).resolve().parents[1]

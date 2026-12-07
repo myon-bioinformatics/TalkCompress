@@ -155,7 +155,7 @@ audit; the audit's before/after table is in
 
 ## AI readability on CI (nano environment, model-agnostic)
 
-`scripts/ai_readability.py` (one CLI, JSON on stdout, stdlib only) replays the same
+`talklib/ai_readability.py` (one CLI, JSON on stdout, stdlib only) replays the same
 `paragraph-restore-v1` pack through a small local model (the *restorer*) instead of a subagent,
 scores it with the same rules (`exact`, `semantic_rule`, `notation_tolerant`, error labels), and
 has a *judge* model score every aligned sentence pair. The rules stay the baseline; the judge is
@@ -269,17 +269,17 @@ YES/NO token probabilities with the raw response and prompt sha256), judge pins 
 `merge`, `judge` and `report` are pure functions of those files, so any number can be re-derived:
 
 ```
-uv run python scripts/ai_readability.py merge 'shards/shard-*.json' --out merged/readability.json
-uv run python scripts/ai_readability.py report merged/readability.json 'judges/judge-*.json' --out report.json
+uv run python -m talklib.ai_readability merge 'shards/shard-*.json' --out merged/readability.json
+uv run python -m talklib.ai_readability report merged/readability.json 'judges/judge-*.json' --out report.json
 ```
 
 Local or from olnm (`serve` uses docker, or `--llama-bin` for a built server):
 
 ```
-uv run python scripts/ai_readability.py fetch qwen3-0.6b
-uv run python scripts/ai_readability.py serve --model qwen3-0.6b
-uv run python scripts/ai_readability.py restore --per-lang 1 --out out/shard-0.json
-uv run python scripts/ai_readability.py stop
+uv run python -m talklib.ai_readability fetch qwen3-0.6b
+uv run python -m talklib.ai_readability serve --model qwen3-0.6b
+uv run python -m talklib.ai_readability restore --per-lang 1 --out out/shard-0.json
+uv run python -m talklib.ai_readability stop
 ```
 
 To swap a model, add it to `shared/l3_models.json` (revision, bytes, SHA-256) and pass its key.
