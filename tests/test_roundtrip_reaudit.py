@@ -90,12 +90,6 @@ def test_form_spec_is_three_contexts_times_official_templates(key):
         assert spec["adopted_source"].lower() not in s["converted"].lower()
 
 
-def test_replay_reproduces_committed_results():
-    got = ra.measure(rt.load(), FAST_CMD)
-    assert got["results"] == RESULTS
-    assert got["thresholds"] == {"lt100m": 0.9, "ge100m": 0.6} and got["min_trials"] == 9
-
-
 @pytest.mark.parametrize("key", ra.KEYS)
 def test_per_form_exact_meaning_and_status(key):
     exact, meaning, status = EXPECTED[key]
@@ -176,21 +170,23 @@ def test_unexpected_configuration_is_refused():
 
 
 def test_main_write_and_check(monkeypatch, tmp_path, capsys):
+    expected = ra.RESULTS.read_bytes()
     out = tmp_path / "results.json"
     monkeypatch.setattr(ra, "RESULTS", out)
     assert ra.main(["--write"], FAST_CMD) == 0
-    assert json.loads(out.read_text(encoding="utf-8"))["results"] == RESULTS
-    assert ra.main(["--check"], FAST_CMD) == 0 and "up to date" in capsys.readouterr().err
+    assert out.read_bytes() == expected
+    got = json.loads(expected)
+    assert got["thresholds"] == {"lt100m": 0.9, "ge100m": 0.6} and got["min_trials"] == 9
     out.write_text("{}\n", encoding="utf-8")
     assert ra.main(["--check"], FAST_CMD) == 1 and "drifted" in capsys.readouterr().err
 
 
-def test_script_entry_point_checks_committed_results(monkeypatch):
+def test_script_entry_point_checks_committed_results(monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", [str(ROOT / "scripts/reaudit_a_3bot_roundtrip.py"), "--check"])
     monkeypatch.chdir(ROOT)
     with pytest.raises(SystemExit) as exc:
         runpy.run_path(str(ROOT / "scripts/reaudit_a_3bot_roundtrip.py"), run_name="__main__")
-    assert exc.value.code == 0
+    assert exc.value.code == 0 and "up to date" in capsys.readouterr().err
 
 
 # ──── reaudit_b_4bot_context_roundtrip_gate ───────────────────────
