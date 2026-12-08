@@ -14,7 +14,7 @@
 
 単独の「Zip」は使わない。常にフルネーム:
 
-表示名は 3 語（旧 Zipilogue → RulePeerCodec、旧 DensityZip → DensityFacadeRoute、旧 MorphoZip → MorphoGrammarMinimal）。
+表示名は 3 語。
 
 | ID | フルネーム | 役割 |
 | --- | --- | --- |

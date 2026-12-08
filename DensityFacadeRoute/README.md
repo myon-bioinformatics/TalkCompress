@@ -1,8 +1,6 @@
 # DensityFacadeRoute（D）
 
-旧名 DensityZip。層横断のオーケストレーションと **density** 指標の表玄関。
-
-> **決定名（2026-10-27）:** 旧仮名 DispatchHub を **DensityFacadeRoute** に確定。Hub / Convo / Dispatch は使わない。
+層横断のオーケストレーションと **density** 指標の表玄関。
 
 **横断オーケストレーション + density 指標ファサード。** 層の選択・共通入出力の表玄関。合意台帳（ledger）は持たない — ソース・オブ・トゥルースは [ShorthandSessionEdge/ledger](../ShorthandSessionEdge/ledger/)（C が適用）。
 
