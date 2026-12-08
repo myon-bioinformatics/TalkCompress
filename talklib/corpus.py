@@ -133,11 +133,16 @@ def _encoder():
 
 def validate_records(path: Path, entry: dict | None = None) -> tuple[list[str], list[str]]:
     """JSONL を 1 行ずつ検証し (errs, texts) を返す。entry があれば lang/license の一致も見る。"""
+    errs, texts, _ = _scan_records(path, path.read_bytes(), entry)
+    return errs, texts
+
+
+def _scan_records(path: Path, raw: bytes, entry: dict | None):
     errs: list[str] = []
     texts: list[str] = []
-    ids: set = set()
+    ids: dict[str, None] = {}
     seen_text: dict = {}
-    for n, line in enumerate(path.read_bytes().decode("utf-8").splitlines(), 1):
+    for n, line in enumerate(raw.decode("utf-8").splitlines(), 1):
         if not line.strip():
             continue
         p = f"{path.name}:{n}"
@@ -165,21 +170,21 @@ def validate_records(path: Path, entry: dict | None = None) -> tuple[list[str], 
                 errs.append(f"{p}: source {rec['source']!r} が manifest（{entry.get('source')!r}）と不一致")
         if rec["id"] in ids:
             errs.append(f"{p}: id {rec['id']!r} がファイル内で重複")
-        ids.add(rec["id"])
+        ids[rec["id"]] = None
         if rec["text"] in seen_text:
             errs.append(f"{p}: text が {seen_text[rec['text']]} 行目と重複")
         seen_text.setdefault(rec["text"], n)
         texts.append(rec["text"])
-    return errs, texts
-
-
-def _record_ids(path: Path) -> list[str]:
-    """検証済みファイルのレコード id 一覧。"""
-    return [json.loads(x)["id"] for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
+    return errs, texts, ids
 
 
 def measure(path: Path, enc=None, entry: dict | None = None) -> dict:
-    errs, texts = validate_records(path, entry)
+    return _measure(path, enc, entry)[0]
+
+
+def _measure(path: Path, enc, entry):
+    raw = path.read_bytes()
+    errs, texts, ids = _scan_records(path, raw, entry)
     if errs:
         raise ValueError("; ".join(errs))
     enc = enc or _encoder()
@@ -187,8 +192,8 @@ def measure(path: Path, enc=None, entry: dict | None = None) -> dict:
         "count": len(texts),
         "bytes": sum(len(t.encode("utf-8")) for t in texts),
         "o200k_tokens": sum(len(enc.encode(t)) for t in texts),
-        "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
-    }
+        "sha256": hashlib.sha256(raw).hexdigest(),
+    }, ids
 
 
 def check_sizes(base: Path, max_file: int | None = None, max_total: int | None = None) -> list[str]:
@@ -227,11 +232,11 @@ def check(manifest_path: Path = MANIFEST, enc=None) -> list[str]:
             errs.append(f"entries[{i}]: {e['path']} がない")
             continue
         try:
-            got = measure(f, enc, e)
+            got, ids = _measure(f, enc, e)
         except ValueError as ex:
             errs.append(f"entries[{i}]: {ex}")
             continue
-        for rid in _record_ids(f):
+        for rid in ids:
             other = id_owner.setdefault(rid, e["path"])
             if other != e["path"]:
                 errs.append(f"entries[{i}]: {e['path']}: レコード id {rid!r} が {other} と重複（ファイル間）")
