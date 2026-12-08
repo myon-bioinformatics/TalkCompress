@@ -402,3 +402,21 @@ def test_repo_seed_layout_is_dataset_named():
             assert isinstance(a, str) and a.strip(), e["id"]
     # 旧 sentence/ category が残っていないこと
     assert all(e["category"] != "sentence" for e in m["entries"])
+
+
+def test_check_uses_one_input_read_and_parse(tmp_path, monkeypatch):
+    f, mp = _write(tmp_path, [R("a"), R("b", text="い")])
+    raw = f.read_bytes().replace(b"\n", b"\r\n")
+    f.write_bytes(raw)
+    manifest = json.loads(mp.read_text())
+    manifest["entries"][0]["sha256"] = hashlib.sha256(raw).hexdigest()
+    mp.write_text(json.dumps(manifest))
+    original = Path.open
+    calls = []
+    def observed(path, *args, **kwargs):
+        if path == f:
+            calls.append(1)
+        return original(path, *args, **kwargs)
+    monkeypatch.setattr(Path, "open", observed)
+    assert cm.check(mp, _Enc()) == []
+    assert calls == [1]
