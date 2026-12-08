@@ -19,7 +19,7 @@ class VendorLock(unittest.TestCase):
 
     def test_fleet_check_matches_locked_source(self):
         fleet.check_lock(ROOT, sources={
-            "vendor/fleet_check.py": (fleet.PARENT, "fleet_check.py"),
+            "vendor/fleet_check.py": (fleet.PARENT, "tools/fleet_check.py"),
             "vendor/xprobe.py": ("myon-bioinformatics/xprobe", "xprobe.py"),
             "vendor/xprobe-LICENSE": ("myon-bioinformatics/xprobe", "LICENSE"),
         })

@@ -3,7 +3,7 @@
 `formal/Budget.lean` は、`DensityFacadeRoute/density_facade_route.py` の
 `run_budget()` が行う候補評価と最短候補の選択をモデル化します。
 通常実行の依存を増やさず、共通の Lean 実行・公理監査は
-[親の `lean_verify.py`](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/lean_verify.py)
+[親の `lean_verify.py`](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/tools/lean_verify.py)
 に集約します。Lean は `formal/lean-toolchain` で固定し、Mathlib は使いません。
 
 ## 証明と Python の接続点
