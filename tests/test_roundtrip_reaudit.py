@@ -239,9 +239,38 @@ BANK = {"es": "es_fr_tense", "zh": "zh_de_phrases", "de": "zh_de_phrases",
         "pt": "pt_el_latin_phrases", "el": "pt_el_latin_phrases", "la": "pt_el_latin_phrases"}
 
 
-def test_fixtures_frozen():
+def test_fixtures_frozen(monkeypatch):
+    expected = dict(sources=SRC_reaudit_b_4bot_context_roundtrip_gate, blind=BLIND, raw=RAW,
+                    meaning=MEANING_reaudit_b_4bot_context_roundtrip_gate)
+    paths = {RJ / f"reaudit_b_4bot_{name}.json" for name in expected}
+    reads = []
+    original = Path.open
+
+    def observed(path, *args, **kwargs):
+        if path in paths:
+            reads.append(path)
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", observed)
     for name, sha in rb.SHA256.items():
-        assert hashlib.sha256((RJ / f"reaudit_b_4bot_{name}.json").read_bytes()).hexdigest() == sha
+        path = RJ / f"reaudit_b_4bot_{name}.json"
+        assert rt.load_verified_json(path, sha) == expected[name]
+    assert set(reads) == paths and len(reads) == len(paths)
+
+
+def test_verified_json_rejects_drift_before_parsing(tmp_path, monkeypatch):
+    path = tmp_path / "frozen.json"
+    raw = '{"text":"日本語"}\r\n'.encode("utf-8")
+    path.write_bytes(raw)
+    sha = hashlib.sha256(raw).hexdigest()
+    assert rt.load_verified_json(path, sha) == {"text": "日本語"}
+    path.write_bytes(b"not json")
+    with monkeypatch.context() as patch:
+        patch.setattr(rt.json, "loads", lambda *args: pytest.fail("unverified bytes reached parsing"))
+        with pytest.raises(ValueError, match="immutable frozen.json hash mismatch"):
+            rt.load_verified_json(path, sha)
+    with pytest.raises(json.JSONDecodeError):
+        rt.load_verified_json(path, hashlib.sha256(b"not json").hexdigest())
 
 
 def test_judge_covers_exactly_the_designed_sentences():

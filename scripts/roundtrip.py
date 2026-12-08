@@ -106,6 +106,14 @@ def load(path: Path = DATA_PATH) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def load_verified_json(path: Path, sha256: str):
+    """Parse the exact UTF-8 bytes verified against an immutable receipt."""
+    raw = path.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != sha256:
+        raise ValueError(f"immutable {path.name} hash mismatch")
+    return json.loads(raw.decode("utf-8"))
+
+
 def key(lang: str, form: str) -> str:
     return f"{lang}:{form}"
 

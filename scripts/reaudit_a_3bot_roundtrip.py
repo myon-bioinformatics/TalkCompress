@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import argparse
 import copy
-import hashlib
 import json
 import sys
 from pathlib import Path
@@ -44,13 +43,8 @@ BANK_FORM["pt:essayé"] = ("fr", "essayé")
 
 def inputs() -> tuple[dict, dict, dict]:
     """Frozen judge replies, designed sentences and reference meaning labels (hash-checked)."""
-    out = []
-    for part, sha in SHA256.items():
-        raw = (FIX / f"{NAME}_{part}.json").read_bytes()
-        if hashlib.sha256(raw).hexdigest() != sha:
-            raise ValueError(f"immutable {NAME}_{part}.json hash mismatch")
-        out.append(json.loads(raw))
-    judge, src, meaning = out
+    judge, src, meaning = (rt.load_verified_json(FIX / f"{NAME}_{part}.json", sha)
+                           for part, sha in SHA256.items())
     converted = {s["converted"] for s in src["sentences"]}
     if list(src["forms"]) != KEYS or set(judge) != converted or set(meaning["by_converted"]) != converted:
         raise ValueError("judge / sources / meaning do not cover the same designed sentences")
