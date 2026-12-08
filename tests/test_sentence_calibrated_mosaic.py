@@ -7,9 +7,8 @@
 
 from __future__ import annotations
 
-from SentenceCalibratedMosaic import sentence_calibrated_mosaic as T
 from SentenceCalibratedMosaic import sentence_calibrated_mosaic as t
-from importlib import import_module as _load
+from TokenCostHeuristic.token_cost_heuristic import estimate_tokens
 import unicodedata
 
 import pytest
@@ -17,23 +16,11 @@ import pytest
 
 # ──── mosaic_b ────────────────────────────────────────────────────
 
-"""SentenceCalibratedMosaic (B): LID/RLE mosaic + translation token-min patterns.
-
-B weight: translation-based token savings (Romance/Germanic/Greek + JA/ZH + natural short forms).
-EN+ZH+JA was the starting mix, not a hard ceiling.
-Unlike C ShorthandSessionEdge, B does not apply the agreed ledger patches.
-"""
-
-
-def _mosaic():
-    return _load("SentenceCalibratedMosaic.sentence_calibrated_mosaic")
-
 
 # --- LID / RLE mosaic (keep expanding patterns) ---
 
 
 def test_lid_multi_sentence_en_ja_zh():
-    t = _mosaic()
     src = "Hello there. こんにちは。你好世界。"
     tagged = t.tag_sentences(src)
     langs = [lang for lang, _ in tagged]
@@ -43,7 +30,6 @@ def test_lid_multi_sentence_en_ja_zh():
 
 
 def test_lid_language_switch_run_and_rle():
-    t = _mosaic()
     src = "One. Two. Three. 第一。第二。Hello again. World."
     mosaic = t.compress(src, rle=True)
     # EN run at start: one en: then bare sentences
@@ -56,7 +42,6 @@ def test_lid_language_switch_run_and_rle():
 
 
 def test_rle_omits_repeat_tags_across_switch_back():
-    t = _mosaic()
     src = "Alpha. Beta. こんにちは。また。Gamma. Delta."
     mosaic = t.compress(src, rle=True)
     parts = mosaic.split("|")
@@ -73,7 +58,6 @@ def test_rle_omits_repeat_tags_across_switch_back():
 
 
 def test_mosaic_zh_pure_cjk_detect():
-    t = _mosaic()
     assert t.detect_lang("今天天气很好。") == "zh"
     mosaic = t.compress("今天天气很好。明天见。", rle=True)
     assert mosaic.startswith("zh:")
@@ -81,7 +65,6 @@ def test_mosaic_zh_pure_cjk_detect():
 
 
 def test_mosaic_paragraph_preserve_with_switches():
-    t = _mosaic()
     src = "Hello.\n\nこんにちは。\n\n你好。"
     mosaic = t.compress(src, preserve_newlines=True, rle=True)
     assert "¶" in mosaic
@@ -94,43 +77,38 @@ def test_mosaic_paragraph_preserve_with_switches():
 
 
 def test_estimate_tokens_cjk_denser_than_long_english():
-    t = _mosaic()
     en = "Thank you very much."
     zh = "多谢。"
-    assert t.estimate_tokens(zh) < t.estimate_tokens(en)
+    assert estimate_tokens(zh) < estimate_tokens(en)
 
 
 def test_estimate_tokens_empty():
-    t = _mosaic()
-    assert t.estimate_tokens("") == 0
-    assert t.estimate_tokens("   ") == 0
+    assert estimate_tokens("") == 0
+    assert estimate_tokens("   ") == 0
 
 
 # --- pick shorter translation ---
 
 
 def test_pick_en_to_zh_when_shorter():
-    t = _mosaic()
     # o200k: " Good morning." = 3 = " 早。"; the shorter EN paraphrase wins (2)
     chosen, lang, n = t.pick_shortest_translation("Good morning.")
     assert (chosen, lang, n) == ("Morning.", "en", 2)
-    assert n < t.estimate_tokens("Good morning.")
-    assert t.estimate_tokens("早。") == 3
+    assert n < estimate_tokens("Good morning.")
+    assert estimate_tokens("早。") == 3
 
 
 def test_pick_en_natural_abbrev_asap():
-    t = _mosaic()
     chosen, lang, _ = t.pick_shortest_translation("Please reply as soon as possible.")
     assert "ASAP" in chosen
     assert lang == "en"
-    assert t.estimate_tokens(chosen) < t.estimate_tokens(
+    assert estimate_tokens(chosen) < estimate_tokens(
         "Please reply as soon as possible."
     )
 
 
 def test_en_first_paraphrase_before_cross_lang():
     """Multi EN paraphrases collapse via select_cheapest before cross-lang compete."""
-    t = _mosaic()
     src = "Please send the documents as soon as possible today."
     # 1) EN-only: cheapest EN wins
     en_only = [
@@ -153,7 +131,6 @@ def test_en_first_paraphrase_before_cross_lang():
 
 
 def test_pick_en_natural_abbrev_fyi():
-    t = _mosaic()
     chosen, lang, _ = t.pick_shortest_translation(
         "For your information, the build is ready."
     )
@@ -162,42 +139,37 @@ def test_pick_en_natural_abbrev_fyi():
 
 
 def test_pick_ja_to_shorter_ja_or_other():
-    t = _mosaic()
     src = "今日はとても良い天気ですね。"
     chosen, lang, n = t.pick_shortest_translation(src)
-    assert n < t.estimate_tokens(src)
+    assert n < estimate_tokens(src)
     assert chosen != src
     assert lang in ("ja", "zh", "en") or lang in getattr(t, "SCOPE_LANGS", ())
 
 
 def test_pick_zh_to_shorter_when_tokens_drop():
-    t = _mosaic()
     src = "我们今天下午三点开会讨论这个问题。"
     chosen, lang, n = t.pick_shortest_translation(src)
-    assert n < t.estimate_tokens(src)
+    assert n < estimate_tokens(src)
     assert chosen != src
 
 
 def test_pick_info_three_animals_natural_short():
-    t = _mosaic()
     src = "I will find out the information about three animals."
     chosen, lang, n = t.pick_shortest_translation(src)
-    assert n < t.estimate_tokens(src)
+    assert n < estimate_tokens(src)
     # natural short / digit form OK for B
     assert "3" in chosen or "三" in chosen or "匹" in chosen
 
 
 def test_keep_original_when_not_shorter():
-    t = _mosaic()
     # OK. candidates are all longer or equal
     chosen, lang, n = t.pick_shortest_translation("OK.")
     assert chosen == "OK."
     assert lang == "src"
-    assert n == t.estimate_tokens("OK.")
+    assert n == estimate_tokens("OK.")
 
 
 def test_keep_original_unknown_sentence():
-    t = _mosaic()
     src = "Xylophone zebra quantum foobar uniquely long."
     chosen, lang, _ = t.pick_shortest_translation(src)
     assert chosen == src
@@ -205,18 +177,16 @@ def test_keep_original_unknown_sentence():
 
 
 def test_explicit_candidates_override_bank():
-    t = _mosaic()
     chosen, lang, n = t.pick_shortest_translation(
         "Hello world forever and ever.",
         candidates={"zh": "你好。", "en": "Hi forever and ever and ever."},
     )
     assert chosen == "你好。"
     assert lang == "zh"
-    assert n < t.estimate_tokens("Hello world forever and ever.")
+    assert n < estimate_tokens("Hello world forever and ever.")
 
 
 def test_allow_langs_filters_candidates():
-    t = _mosaic()
     # Good morning. zh wins globally; restrict to en → Morning.
     chosen, lang, _ = t.pick_shortest_translation(
         "Good morning.", allow_langs={"en"}
@@ -229,7 +199,6 @@ def test_allow_langs_filters_candidates():
 
 
 def test_minify_multi_sentence_mixed():
-    t = _mosaic()
     src = "Good morning. Please reply as soon as possible."
     out = t.minify_by_translation(src)
     assert "早" in out or "Morning" in out
@@ -237,12 +206,11 @@ def test_minify_multi_sentence_mixed():
 
 
 def test_compress_translate_min_mosaic():
-    t = _mosaic()
     src = "Good morning. 今日はとても良い天気ですね。"
     mosaic = t.compress(src, translate_min=True, rle=True)
     # After minify, expect short forms then mosaic tags
     plain = t.minify_by_translation(src)
-    assert t.estimate_tokens(plain) < t.estimate_tokens(src)
+    assert estimate_tokens(plain) < estimate_tokens(src)
     back = t.expand(mosaic)
     assert len(back) > 0
     # should not be identical to raw long forms
@@ -250,9 +218,8 @@ def test_compress_translate_min_mosaic():
 
 
 def test_see_you_later_natural_short():
-    t = _mosaic()
     chosen, _, n = t.pick_shortest_translation("See you later.")
-    assert n < t.estimate_tokens("See you later.")
+    assert n < estimate_tokens("See you later.")
     assert chosen in ("CUL8R.", "再见。", "またね。") or len(chosen) < len(
         "See you later."
     )
@@ -262,7 +229,6 @@ def test_see_you_later_natural_short():
 
 
 def test_b_does_not_apply_c_ledger_under_alone():
-    t = _mosaic()
     # No bank entry for bare "under" / "below" as C-style patch
     for raw in ("under", "below", "beneath", "above"):
         chosen, lang, _ = t.pick_shortest_translation(raw)
@@ -272,10 +238,9 @@ def test_b_does_not_apply_c_ledger_under_alone():
 
 
 def test_b_under_sentence_uses_translation_not_ledger_patch():
-    t = _mosaic()
     src = "The cat is under the table."
     chosen, lang, n = t.pick_shortest_translation(src)
-    assert n < t.estimate_tokens(src)
+    assert n < estimate_tokens(src)
     # Must not be the C ledger one-char swap "…下…" via under→下 alone on English
     # Accept full translation; reject English with only under replaced by 下
     assert chosen != "The cat is 下 the table."
@@ -284,7 +249,6 @@ def test_b_under_sentence_uses_translation_not_ledger_patch():
 
 
 def test_b_bumpy_not_c_凹凸_ledger():
-    t = _mosaic()
     src = "The road is bumpy."
     chosen, _, _ = t.pick_shortest_translation(src)
     # C ledger maps bumpy → 凹凸; B must not emit bare 凹凸 from ledger
@@ -293,7 +257,6 @@ def test_b_bumpy_not_c_凹凸_ledger():
 
 
 def test_b_minify_leaves_unknown_ledger_words():
-    t = _mosaic()
     src = "Stay under below above bumpy uneven."
     out = t.minify_by_translation(src)
     # no bank hit → unchanged; crucially no C ledger substitutions
@@ -302,7 +265,6 @@ def test_b_minify_leaves_unknown_ledger_words():
 
 
 def test_translation_bank_loads():
-    t = _mosaic()
     data = t.load_translation_bank()
     assert "entries" in data
     assert len(data["entries"]) >= 8
@@ -311,9 +273,8 @@ def test_translation_bank_loads():
 
 
 def test_how_are_you_shorter():
-    t = _mosaic()
     chosen, lang, n = t.pick_shortest_translation("How are you?")
-    assert n < t.estimate_tokens("How are you?")
+    assert n < estimate_tokens("How are you?")
     assert chosen != "How are you?"
 
 
@@ -321,7 +282,6 @@ def test_how_are_you_shorter():
 
 
 def test_scope_langs_includes_romance_germanic_greek():
-    t = _mosaic()
     assert {"es", "fr", "pt", "it"} <= t.ROMANCE_LANGS
     assert {"de", "nl", "en"} <= t.GERMANIC_LANGS
     assert "el" in t.GREEK_LANGS
@@ -329,7 +289,6 @@ def test_scope_langs_includes_romance_germanic_greek():
 
 
 def test_lid_romance_germanic_greek_sentences():
-    t = _mosaic()
     assert t.detect_lang("Hola, ¿cómo estás?") == "es"
     assert t.detect_lang("Guten Tag, wie geht es Ihnen?") == "de"
     assert t.detect_lang("Dit is een voorbeeld van het Nederlands.") == "nl"
@@ -341,7 +300,6 @@ def test_lid_romance_germanic_greek_sentences():
 
 
 def test_lid_mosaic_tags_romance_and_greek():
-    t = _mosaic()
     src = "Hola amigos. Γεια σου. Guten Morgen."
     tagged = t.tag_sentences(src)
     langs = {lang for lang, _ in tagged}
@@ -353,44 +311,39 @@ def test_lid_mosaic_tags_romance_and_greek():
 
 
 def test_estimate_tokens_counts_greek():
-    t = _mosaic()
-    assert t.estimate_tokens("Συγχαρητήρια!") > 0
-    assert t.estimate_tokens("Καλημέρα.") > 0
+    assert estimate_tokens("Συγχαρητήρια!") > 0
+    assert estimate_tokens("Καλημέρα.") > 0
 
 
 def test_romance_shorter_form_can_win():
-    t = _mosaic()
     src = "I would be grateful if you could assist me with this issue."
     chosen, lang, n = t.pick_shortest_translation(src, allow_langs={"es", "fr", "pt", "it"})
-    assert n < t.estimate_tokens(src)
+    assert n < estimate_tokens(src)
     assert lang in {"es", "fr", "pt", "it"}
     # unrestricted: a Romance/Germanic/Greek form may still beat long CJK paraphrases
     chosen2, lang2, n2 = t.pick_shortest_translation(src)
-    assert n2 < t.estimate_tokens(src)
+    assert n2 < estimate_tokens(src)
     assert lang2 in t.SCOPE_LANGS
     assert chosen2 != src
 
 
 def test_germanic_shorter_form_can_win():
-    t = _mosaic()
     src = "Congratulations on your outstanding achievement today."
     chosen, lang, n = t.pick_shortest_translation(src, allow_langs={"de", "nl", "en"})
-    assert n < t.estimate_tokens(src)
+    assert n < estimate_tokens(src)
     assert lang in {"de", "nl", "en"}
 
 
 def test_greek_shorter_form_can_win():
-    t = _mosaic()
     src = "It was wonderful spending time with you my friend."
     chosen, lang, n = t.pick_shortest_translation(src, allow_langs={"el"})
     assert lang == "el"
-    assert n < t.estimate_tokens(src)
+    assert n < estimate_tokens(src)
     # Greek letters present
     assert any("Ͱ" <= ch <= "Ͽ" or "ἀ" <= ch <= "῿" for ch in chosen)
 
 
 def test_translate_engine_fixture_is_default_and_offline():
-    t = _mosaic()
     assert t.live_translation_candidates("Hello world.", engine="fixture") == []
     # Missing optional deps → empty, no raise
     with pytest.raises(ValueError):
@@ -403,7 +356,6 @@ def test_translate_engine_fixture_is_default_and_offline():
 
 
 def test_bank_has_romance_germanic_greek_keys():
-    t = _mosaic()
     data = t.load_translation_bank()
     langs = set()
     for e in data["entries"]:
@@ -416,7 +368,6 @@ def test_bank_has_romance_germanic_greek_keys():
 
 
 def test_ambiguity_penalty_wavy_short_vs_intentional():
-    t = _mosaic()
     assert t.ambiguity_penalty("ASAP") == 0
     assert t.ambiguity_penalty("FYI") == 0
     assert t.ambiguity_penalty("早。") == 0
@@ -428,7 +379,6 @@ def test_ambiguity_penalty_wavy_short_vs_intentional():
 
 def test_wavy_short_loses_to_clearer_slightly_longer():
     """Shortest wavy can lose to a slightly longer clearer candidate."""
-    t = _mosaic()
     src = "Please put the data into the correct storage location."
     # "set" is shorter but wavy; Spanish clearer form is slightly longer
     cands = [
@@ -438,7 +388,7 @@ def test_wavy_short_loses_to_clearer_slightly_longer():
     chosen, lang, n = t.pick_shortest_translation(src, candidates=cands)
     assert lang == "es"
     assert "Guarda" in chosen
-    assert n < t.estimate_tokens(src)
+    assert n < estimate_tokens(src)
     # pure shortness without 揺らぎ would have preferred "set"
     chosen2, lang2, _ = t.pick_shortest_translation(
         src, candidates=cands, prefer_low_ambiguity=False
@@ -447,17 +397,15 @@ def test_wavy_short_loses_to_clearer_slightly_longer():
 
 
 def test_wavy_short_loses_to_original_when_nothing_clear():
-    t = _mosaic()
     src = "Please put the data into the correct storage location."
     chosen, lang, n = t.pick_shortest_translation(src, candidates=[("en", "set")])
     assert lang == "src"
     assert chosen == src.strip() or chosen == src
-    assert n == t.estimate_tokens(src)
+    assert n == estimate_tokens(src)
 
 
 def test_parallel_mock_engine_shortest_clear_wins():
     """Fake translate_fn returns multi-lang candidates; parallel collect + score."""
-    t = _mosaic()
     src = "I would be grateful if you could assist me with this issue."
 
     def fake(src_text: str, lang: str):
@@ -488,12 +436,11 @@ def test_parallel_mock_engine_shortest_clear_wins():
 
     chosen, lang, n = t.pick_shortest_translation(src, candidates=pairs)
     assert lang != "en"  # wavy "set" must not win
-    assert n < t.estimate_tokens(src)
+    assert n < estimate_tokens(src)
     assert chosen != "set"
 
 
 def test_minify_with_fake_engine_uses_parallel_and_yuragi():
-    t = _mosaic()
     src = "I would be grateful if you could assist me with this issue."
 
     def fake(src_text: str, lang: str):
@@ -514,12 +461,11 @@ def test_minify_with_fake_engine_uses_parallel_and_yuragi():
     )
     assert "set" not in out.lower() or out.lower().strip() != "set"
     # o200k: a fixture EN paraphrase ("Please help." = 3) beats "Ayúdame." (4)
-    assert t.estimate_tokens(out) <= t.estimate_tokens("Ayúdame.")
-    assert t.estimate_tokens(out) < t.estimate_tokens(src)
+    assert estimate_tokens(out) <= estimate_tokens("Ayúdame.")
+    assert estimate_tokens(out) < estimate_tokens(src)
 
 
 def test_live_translation_discards_empty_and_errors():
-    t = _mosaic()
 
     def flaky(src_text: str, lang: str):
         if lang == "es":
@@ -543,8 +489,6 @@ def test_live_translation_discards_empty_and_errors():
 
 # ──── mosaic_detect_nfc ───────────────────────────────────────────
 
-"""detect_lang / script_mix must not depend on NFC vs NFD input."""
-
 
 def _nfd(s: str) -> str:
     return unicodedata.normalize("NFD", s)
@@ -555,24 +499,19 @@ def _nfd(s: str) -> str:
     [("Ça va très bien.", "fr"), ("Die Straße ist schön.", "de"), ("Não sei.", "pt"), ("¿Dónde está?", "es")],
 )
 def test_detect_lang_nfd_matches_nfc(s, lang):
-    assert T.detect_lang(s) == lang
-    assert T.detect_lang(_nfd(s)) == lang
+    assert t.detect_lang(s) == lang
+    assert t.detect_lang(_nfd(s)) == lang
 
 
 def test_script_mix_counts_vietnamese_and_nfd_equal():
     s = "Tiếng Việt rất khó, you know."
-    assert T.script_mix(s)["latin"] == 22
-    assert T.script_mix(_nfd(s)) == T.script_mix(s)
-    assert T.script_mix("ế")["latin"] == 1
-    assert T.detect_lang("ế") == "en"
+    assert t.script_mix(s)["latin"] == 22
+    assert t.script_mix(_nfd(s)) == t.script_mix(s)
+    assert t.script_mix("ế")["latin"] == 1
+    assert t.detect_lang("ế") == "en"
 
 
 # ──── mosaic_split_glued_dot ──────────────────────────────────────
-
-"""SentenceCalibratedMosaic: 英数字に密着した . ! ? (1.2.3 / $3.50 / example.com / ?q=) で文を分割しない。
-
-分割すると expand が区切りを空白で戻すため ``1. 2. 3`` のように意味が変わる。
-"""
 
 
 @pytest.mark.parametrize(

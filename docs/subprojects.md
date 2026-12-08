@@ -5,7 +5,7 @@ TalkCompress は A–E（+ 共有推定器 TokenCostHeuristic）の**親**です
 | ID | 表示名（旧名） | ディレクトリ / モジュール | 役割 |
 | --- | --- | --- | --- |
 | A | **RulePeerCodec**（旧 Zipilogue） | `RulePeerCodec/rule_peer_codec.py` | 1 機械同士: 動的共有ルール（observe / `--peer` / `encode_with_rules`・`decode_with_rules`）+ 任意封筒 |
-| B | **SentenceCalibratedMosaic**（旧 TesseraTalk） | `SentenceCalibratedMosaic/sentence_calibrated_mosaic.py` | 2 文単位の言語モザイク + 翻訳候補選択（TranslationSelector は B 内部の関数群で、独立した表示名ではない） |
+| B | **SentenceCalibratedMosaic** | `SentenceCalibratedMosaic/sentence_calibrated_mosaic.py` | 2 文単位の言語モザイク + 翻訳候補選択（TranslationSelector は B 内部の関数群で、独立した表示名ではない） |
 | — | **TokenCostHeuristic**（新設） | `TokenCostHeuristic/token_cost_heuristic.py` | 共有トークン推定器 `estimate_tokens` と `fixtures/o200k_calib.json`・`fixtures/en_wordlist.txt`。全ユニットはここから import する（旧来の B 本体への逆依存を解消） |
 | C | **ShorthandSessionEdge**（旧 ShorthandEdge） | `ShorthandSessionEdge/shorthand_session_edge.py` | 3 人間ギリギリ: 登録済み lex（合意台帳はここ）+ Session |
 | D | **DensityFacadeRoute**（旧 DensityZip） | `DensityFacadeRoute/density_facade_route.py` | 入口・配線・会話 I/O + **density** 指標ファサード（圧縮層ではない） |

@@ -151,7 +151,7 @@ Python 中心で、基本ランタイムの必須依存は現在ありません�
 | ID | 名前 | 主な担当 |
 | --- | --- | --- |
 | A | [RulePeerCodec](RulePeerCodec/)（旧 Zipilogue） | 層1 — 共有ルール台帳＋任意の鍵付き封筒 |
-| B | [SentenceCalibratedMosaic](SentenceCalibratedMosaic/)（旧 TesseraTalk） | 層2 — 文単位モザイク + 翻訳トークン最短（Romance/Germanic/Greek + JA/ZH）+ 最終トークン削減（複合形/ZH・ES/FR 時制・zh\|de） |
+| B | [SentenceCalibratedMosaic](SentenceCalibratedMosaic/) | 層2 — 文単位モザイク + 翻訳トークン最短（Romance/Germanic/Greek + JA/ZH）+ 最終トークン削減（複合形/ZH・ES/FR 時制・zh\|de） |
 | C | [ShorthandSessionEdge](ShorthandSessionEdge/)（旧 ShorthandEdge） | 層3 — スラング・略語・絵文字・規約・FILLER・UNIQUE_COMPACT・I'll・スペル数字・**合意台帳** |
 | D | [DensityFacadeRoute](DensityFacadeRoute/)（旧 DensityZip） | 横断 — 入出力・層切替・共通CLI + **density** 指標ファサード（台帳は持たない; RulePeerCodec/MorphoGrammarMinimal とは別） |
 | E | [MorphoGrammarMinimal](MorphoGrammarMinimal/)（旧 MorphoZip） | 層4 — 文内多言語・文法最小・語源寄せ・冠詞・助数詞（ℹ️ は C；フィラー除去は既定オフ） |

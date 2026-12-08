@@ -1,6 +1,6 @@
 # SentenceCalibratedMosaic（B）
 
-旧名 TesseraTalk。トークン推定 `estimate_tokens` は共有推定器 [TokenCostHeuristic](../TokenCostHeuristic/) へ移設（本モジュールは互換のため再エクスポート）。
+トークン推定は共有推定器 [TokenCostHeuristic](../TokenCostHeuristic/) の `estimate_tokens` を使う（呼び出し側もそこから import する）。
 
 **層2 — 機械 + 高度な人間。** 文ごとに言語が切り替わるモザイク。LTR + 。！？ を当面の前提。
 
