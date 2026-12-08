@@ -2782,12 +2782,10 @@ _EXPAND_SUBS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"(?<![\w:])1:1(?![\w:])"), "one-on-one"),
     (_ci_compile(r"(?<![\w])d\.f\.(?![\w])", re.I), "de facto"),
     (_ci_compile(r"(?<![\w])adhoc(?![\w])", re.I), "ad hoc"),
-    (re.compile(r"∈there"), "therein"),  # legacy; compress now emits ∈it
     (re.compile(r"∈it"), "therein"),
     (re.compile(r"⇄"), "vice versa"),
     (re.compile(r"\b∀who\b"), "whoever"),
     (re.compile(r"\b∀opt\b"), "whichever"),
-    (re.compile(r"\b∀which\b"), "whichever"),  # legacy
     (re.compile(r"\b∀loc\b"), "wherever"),
     (re.compile(r"\b∀when\b"), "whenever"),
     (re.compile(r"\b∀\b"), "whatever"),
