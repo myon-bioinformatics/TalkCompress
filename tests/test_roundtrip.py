@@ -213,25 +213,12 @@ def test_latest_mixed_timeout_not_pass(monkeypatch):
 def test_legacy_reads_unchanged():
     rec={'trials':10,'restored':9,'timeouts':0}
     before=copy.deepcopy(rec);assert rt.rate(rec)==.9;assert rec==before
-    for rec in [{'trials':10,'restored':9,'timeouts':3,'pending_timeouts':0,'accounting_version':2},
-                {'trials':10,'restored':9,'timeouts':3,'pending_trials':[],'legacy_pending':False,'accounting_version':3}]:
+    assert rt.rate({'trials':10,'restored':9,'timeouts':3}) is None
+    for version in (2, 3, 5):  # no such layout exists: never read as verified
+        rec={'trials':10,'restored':9,'accounting_version':version}
         before=copy.deepcopy(rec);assert rt.rate(rec) is None;assert rec==before
         d=data();d['records']['nl:ik at']=rec
         assert not rt.gate_for(d,'all')('ik at','nl')
-    assert rt.rate({'trials':10,'restored':9,'timeouts':3}) is None
-    assert rt.rate({'trials':10,'restored':9,'timeouts':3,'accounting_version':3,'pending_trials':['x']}) is None
-    assert rt.rate({'trials':10,'restored':9,'timeouts':3,'accounting_version':3}) is None
-
-
-def test_retry_layout_v3_is_snapshotted_not_reinterpreted(monkeypatch):
-    d=data();old={'accounting_version':3,'trials':10,'restored':9,'timeouts':3,'failures':['old'],
-                 'pending_trials':['old-source/seed'],'legacy_pending':True}
-    d['records']['nl:ik at']=copy.deepcopy(old)
-    assert rt.rate(d['records']['nl:ik at']) is None
-    fake(monkeypatch,{1:False,2:False,3:False});rt.run(d,'fake',entries=ENTRY)
-    rec=d['records']['nl:ik at']
-    assert rec['legacy_snapshot']==old and rec['pending_trials']==old['pending_trials']
-    assert rec['accounting_version']==4 and rt.rate(rec)==0
 
 
 def test_latest_retries_do_not_rewrite_previous_outcomes(monkeypatch):

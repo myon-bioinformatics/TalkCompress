@@ -259,21 +259,12 @@ def unresolved_timeouts(rec: dict | None) -> int:
         return current["timeouts"]
     if not rec:
         return 0
-    if rec.get("accounting_version") == 4:
-        return 1  # malformed or missing current cohort is never verified
+    if rec.get("accounting_version") is not None:
+        return 1  # a v4 record without a current cohort, or any other layout, is never verified
     historical = [rec.get("timeouts", 0), rec.get("execution_errors", 0)]
     if any(type(n) is not int or n < 0 for n in historical):
         return 1
-    if any(historical):
-        return sum(historical)  # clearing a legacy flag is not cohort evidence
-    if (rec.get("accounting_version") == 3
-            and isinstance(rec.get("pending_trials"), list)
-            and type(rec.get("legacy_pending")) is bool):
-        return len(rec.get("pending_trials", [])) + int(bool(rec.get("legacy_pending")))
-    if rec.get("accounting_version") == 3:
-        return 1  # unknown v3 layout must not silently become a verified record
-    pending = rec.get("pending_timeouts", 0)
-    return pending if type(pending) is int and pending >= 0 else 1
+    return sum(historical)
 
 
 def rate(rec: dict | None) -> float | None:
