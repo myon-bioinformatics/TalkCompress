@@ -198,27 +198,45 @@ _MODAL_SHORTS = sorted(
 )
 
 
-def _head_modal_infinitive_guard(s, m):
-    return f"{s}{m}" if m.startswith("'") else f"{s} {m}"
-
-
 def test_modal_shorts_discovered():
     assert {"debo", "pude"} <= set(_MODAL_SHORTS)  # pude reversal undone (reaudit_b_4bot)
 
 
 def test_no_converted_modal_with_english_verb():
-    bad = []
+    """Preserve both guard predicates while converting each shared input once."""
+    aux_tail = re.compile(
+        r"(?:"
+        + t._MODAL_TAIL_RE.pattern
+        + r"|(?:\b(?:had|have|has)|'ve|'s)$)", re.I
+    )
+    shorts = {
+        r.lower()
+        for p, r, _ in t._merge_phrase_pair_banks(
+            t.es_fr_tense_pairs(), t.pt_el_latin_tense_pairs(), t.tense_matrix_pairs()
+        )
+        if aux_tail.search(p) and " " not in r
+    }
+    pps = ("gone", "done", "seen", "been", "walked", "taken")
+    bad, general_bad = [], []
     for s in _SUBJECTS:
-        for m in _MODALS:
-            for v in _VERBS_modal_infinitive_guard:
-                for tail in ("", " it", " home"):
-                    src = f"{_head_modal_infinitive_guard(s, m)} {v}{tail}"
+        for a in _MODALS + ("had", "have", "has", "'ve", "'s"):
+            modal = a in _MODALS
+            nexts = _VERBS_modal_infinitive_guard + tuple("have " + p for p in pps) if modal else pps
+            for v in nexts:
+                modal_input = modal and v in _VERBS_modal_infinitive_guard
+                first = v.split()[0]
+                for tail in ("", " it", " home") if modal_input else ("",):
+                    src = f"{_head(s, a)} {v}{tail}"
                     out = t.apply_es_fr_tense(src)
                     words = out.lower().split()
-                    for i, w in enumerate(words[:-1]):
-                        if w in _MODAL_SHORTS and words[i + 1] == v.split()[0]:
-                            bad.append((src, out))
+                    if modal_input:
+                        for i, w in enumerate(words[:-1]):
+                            if w in _MODAL_SHORTS and words[i + 1] == first:
+                                bad.append((src, out))
+                    if not tail and len(words) >= 2 and words[0] in shorts and words[1] == first:
+                        general_bad.append((src, out))
     assert not bad, bad[:10]
+    assert not general_bad, general_bad[:10]
 
 
 @pytest.mark.parametrize(
@@ -234,33 +252,6 @@ def test_modal_plus_bare_infinitive_stays_english(src):
 )
 def test_full_modal_phrases_still_compress(src, want):
     assert t.apply_es_fr_tense(src) == want
-
-
-def test_no_converted_aux_or_modal_before_english_verb_general():
-    """General sweep: no short of a phrase-final aux/modal row is followed by the EN verb."""
-    aux_tail = re.compile(
-        r"(?:" + t._MODAL_TAIL_RE.pattern + r"|(?:\b(?:had|have|has)|'ve|'s)$)", re.I
-    )
-    shorts = {
-        r.lower()
-        for p, r, _ in t._merge_phrase_pair_banks(
-            t.es_fr_tense_pairs(), t.pt_el_latin_tense_pairs(), t.tense_matrix_pairs()
-        )
-        if aux_tail.search(p) and " " not in r
-    }
-    pps = ("gone", "done", "seen", "been", "walked", "taken")
-    bad = []
-    for s in _SUBJECTS:
-        for a in _MODALS + ("had", "have", "has", "'ve", "'s"):
-            # modals govern a bare infinitive; have-auxes govern a participle.
-            nexts = _VERBS_modal_infinitive_guard + tuple("have " + p for p in pps) if a in _MODALS else pps
-            for v in nexts:
-                src = f"{_head_modal_infinitive_guard(s, a)} {v}"
-                out = t.apply_es_fr_tense(src)
-                w = out.lower().split()
-                if len(w) >= 2 and w[0] in shorts and w[1] == v.split()[0]:
-                    bad.append((src, out))
-    assert not bad, bad[:10]
 
 
 # ──── embedded_subject_guard ──────────────────────────────────────
