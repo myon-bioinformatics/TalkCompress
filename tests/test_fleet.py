@@ -23,6 +23,7 @@ class VendorLock(unittest.TestCase):
             "vendor/xprobe.py": ("myon-bioinformatics/xprobe", "xprobe.py"),
             "vendor/xprobe-LICENSE": ("myon-bioinformatics/xprobe", "LICENSE"),
             "formal/lean-toolchain": (fleet.PARENT, "tests/fixtures/lean/lean-toolchain"),
+            "AGENTS.md": (fleet.PARENT, "templates/agents/TalkCompress.md"),  # 📜 written for this repository in the parent
         })
 
 

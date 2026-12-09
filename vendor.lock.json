@@ -81,6 +81,15 @@
       "destination": "shared/l3_templates/minicpm5_nonthinking.jinja",
       "blob_sha": "b8e25153fc2c0d1a7d1f2c66d0ff24ef8c7efa00",
       "sha256": "b413f01c660b8cb53bfbba43d003917fd558f641d725895ed33a194328af6d3c"
+    },
+    {
+      "repository": "myon-bioinformatics/myon-bioinformatics",
+      "ref": "main",
+      "commit": "5c2e011771d75ba7473381bb606bce4d7e88fce4",
+      "source": "templates/agents/TalkCompress.md",
+      "destination": "AGENTS.md",
+      "blob_sha": "9eecf80449fe2a5b4b44147099d4f3baaa73bc05",
+      "sha256": "548959f07cfcae2b12231233d61378bcf9f9465f2f02d6a51711d8d82ce14fa6"
     }
   ]
 }
