@@ -93,13 +93,9 @@ def measure_context(data: dict) -> dict:
     that fails keeps its reversal; its cohort is stored under ``context_studies`` only, so
     ``status()`` stays consistent with the reversal. Meaning match is reference only.
     """
-    for name, sha in (("remaining_20261110_ctx_blind.json", CTX_JUDGE_SHA256),
-                      ("remaining_20261110_ctx_meaning.json", CTX_MEANING_SHA256)):
-        if hashlib.sha256((FIX / name).read_bytes()).hexdigest() != sha:
-            raise ValueError(f"immutable {name} hash mismatch")
+    judge = rt.load_verified_json(FIX / "remaining_20261110_ctx_blind.json", CTX_JUDGE_SHA256)
+    meaning = rt.load_verified_json(FIX / "remaining_20261110_ctx_meaning.json", CTX_MEANING_SHA256)["by_converted"]
     src = json.loads((FIX / "remaining_20261110_ctx_sources.json").read_text(encoding="utf-8"))
-    judge = json.loads((FIX / "remaining_20261110_ctx_blind.json").read_text(encoding="utf-8"))
-    meaning = json.loads((FIX / "remaining_20261110_ctx_meaning.json").read_text(encoding="utf-8"))["by_converted"]
     if list(src["forms"]) != CTX_KEYS or src["official_templates"] != data["templates"] or data["seeds"] != [1, 2, 3]:
         raise ValueError("unexpected context configuration")
     if set(judge) != {s["converted"] for s in src["sentences"]} or len(judge) != 36:

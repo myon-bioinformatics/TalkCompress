@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import argparse
 import copy
-import hashlib
 import json
 import os
 import sys
@@ -47,15 +46,9 @@ METHOD = {
 }
 
 
-def _load(name: str):
-    path = FIX / f"{NAME}_{name}.json"
-    if hashlib.sha256(path.read_bytes()).hexdigest() != SHA256[name]:
-        raise ValueError(f"immutable {path.name} hash mismatch")
-    return json.loads(path.read_text(encoding="utf-8"))
-
-
 def measure(data: dict) -> dict:
-    src, blind, raw, meaning = (_load(n) for n in ("sources", "blind", "raw", "meaning"))
+    src, blind, raw, meaning = (rt.load_verified_json(FIX / f"{NAME}_{n}.json", SHA256[n])
+                                for n in ("sources", "blind", "raw", "meaning"))
     if src["official_templates"] != data["templates"] or data["seeds"] != [1, 2, 3] or data["min_trials"] != 9:
         raise ValueError("unexpected cohort configuration")
     if set(blind) != {s["converted"] for s in src["sentences"]} or len(blind) != 270:
