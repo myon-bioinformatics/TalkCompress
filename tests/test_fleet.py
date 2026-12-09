@@ -22,6 +22,7 @@ class VendorLock(unittest.TestCase):
             "vendor/fleet_check.py": (fleet.PARENT, "tools/fleet_check.py"),
             "vendor/xprobe.py": ("myon-bioinformatics/xprobe", "xprobe.py"),
             "vendor/xprobe-LICENSE": ("myon-bioinformatics/xprobe", "LICENSE"),
+            "formal/lean-toolchain": (fleet.PARENT, "tests/fixtures/lean/lean-toolchain"),
         })
 
 
