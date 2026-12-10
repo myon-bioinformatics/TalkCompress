@@ -31,7 +31,7 @@
     {
       "repository": "myon-bioinformatics/ONTO",
       "ref": "main",
-      "commit": "50096b19e4064c30759e205984a6520cb6d0d1a0",
+      "commit": "274093cfb8b41735f99215bf20ee9db18057277b",
       "source": "onto.py",
       "destination": "vendor/onto.py",
       "blob_sha": "2418d840383bc5067091f97bf40585733724129b",
