@@ -225,7 +225,11 @@ def _bracket_relocation_cases():
         pytest.param((), id="root-only"),
         pytest.param(("local",), id="local"),
         pytest.param(("stale-reference",), id="stale-reference"),
-    ]
+    ] + [
+        pytest.param(tuple(case["factors"]), id=case["id"])
+        for case in xp.relocation_factor_cases(
+            ["delete-noun", "delete-quote"], seed=42, max_order=2, combination_count=1)["cases"]
+    ] + [pytest.param(("delete-asset",), id="delete-asset")]
 
 
 @pytest.mark.parametrize("factors", _bracket_relocation_cases())
@@ -243,6 +247,18 @@ def test_relocation_bracket_dependency(factors, record_property):
     asset = "tests/fixtures/pd_corpus/nasa-apollo-11-transcript.txt"
     files = {provider: provider, consumer: consumer, corpus_provider: corpus_provider, asset: asset}
     options = {}
+    removal_targets = {
+        "delete-noun": "scripts/noun_case.py",
+        "delete-quote": "scripts/quote_roundtrip.py",
+        "delete-asset": asset,
+    }
+    deleted = [removal_targets[factor] for factor in factors if factor in removal_targets]
+    if deleted:
+        # Both sibling experiments are live elsewhere, not dependencies of
+        # this pure bracket measurement. Include them in the baseline and
+        # remove only the declared subset from the candidate workspace.
+        files.update({path: path for path in removal_targets.values()})
+        options["delete_files"] = deleted
     if "package" in factors:
         files = {name: name.replace("talklib/", "probe_pkg/") for name in files}
     if "asset" in factors:
@@ -284,7 +300,13 @@ except AttributeError as exc:
     raise SystemExit(3)
 assert observed == "in(possession) of({good fortune}), for(Paris), must"
 assert roles.apply("in Zu\\u0308rich for Paris, now", "P1") == "in Zürich for(Paris), now"
-corpus = roles.text_corpus.load_text_corpus(asset.parent)
+try:
+    corpus = roles.text_corpus.load_text_corpus(asset.parent)
+except FileNotFoundError as exc:
+    if asset.exists() or exc.args != (asset.parent,):
+        raise
+    print("missing-declared-corpus")
+    raise SystemExit(4)
 assert corpus == {asset.name: asset.read_text(encoding="utf-8")}
 rows = roles.measure(corpus, lambda s: s, len)
 print(json.dumps({"rows": rows, "corpus": corpus}, sort_keys=True, ensure_ascii=True))
@@ -298,12 +320,14 @@ print(json.dumps({"rows": rows, "corpus": corpus}, sort_keys=True, ensure_ascii=
         result = cli.run_command_bytes(
             cli.Command((sys.executable, "-I", "-S", "-B", "-c", code,
                          str(workspace), str(placements[consumer]), str(placements[provider]),
-                         str(placements[corpus_provider]), str(placements[asset]))),
+                         str(placements[corpus_provider]), str(placements.get(asset, workspace / asset)))),
             cwd=cwd, env=cli.build_env(env, inherit=False), stdin=b"",
-            timeout=15, max_output_bytes=64 * 1024, allowed_codes=(0, 3),
+            timeout=15, max_output_bytes=64 * 1024, allowed_codes=(0, 3, 4),
         )
         if result.returncode == 3 and result.stdout != b"stale-provider-reference:chunks\n":
             raise RuntimeError("unexpected stale-reference receipt")
+        if result.returncode == 4 and result.stdout != b"missing-declared-corpus\n":
+            raise RuntimeError("unexpected corpus-removal receipt")
         return result.stdout
 
     before = {name: (ROOT / name).read_bytes() for name in files}
@@ -321,9 +345,21 @@ print(json.dumps({"rows": rows, "corpus": corpus}, sort_keys=True, ensure_ascii=
         "workspace_root_changed": True,
         "relative_paths_changed": paths,
         "contents_changed": contents,
-        "files_removed": 0,
+        "files_removed": len(deleted),
     }, report
-    if "stale-reference" in factors:
+    if deleted:
+        assert report["schema"] == "xprobe-deletion/1", report
+        assert report["deleted_files"] == sorted(deleted), report
+        assert report["error_type"] is None, report
+        if "delete-asset" in factors:
+            from hashlib import sha256
+
+            assert report["status"] == "output_changed", report
+            assert report["candidate_sha256"] == sha256(b"missing-declared-corpus\n").hexdigest(), report
+        else:
+            assert report["status"] == "pass", report
+            assert report["candidate_sha256"] == report["baseline_sha256"], report
+    elif "stale-reference" in factors:
         from hashlib import sha256
 
         assert report["status"] == "output_changed", report
