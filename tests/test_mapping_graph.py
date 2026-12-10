@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
-import subprocess
+import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -15,9 +17,6 @@ from scripts import roundtrip as rt  # noqa: E402
 
 
 from shared import load_vendored
-
-
-run_cli = load_vendored("talkcompress_cli_args", "vendor/cli_args.py").run_cli
 
 
 @pytest.fixture(scope="module")
@@ -113,13 +112,57 @@ def test_collisions_report(g):
     assert {"id": "form:pt:fiz", "meanings": ["do:past", "do:perf"]} in col["tense_merge"]
 
 
-def test_cli_check_is_read_only():
-    before = {p: p.stat().st_mtime_ns for p in (ROOT / "SentenceCalibratedMosaic/fixtures").glob("*.json")}
-    out = run_cli(ROOT / "scripts/mapping_graph.py", "--check", "--json")
-    assert out.returncode == 0, out.stderr
-    res = json.loads(out.stdout)
-    assert res["enforced_langs"] == ["nl"]
-    assert {p: p.stat().st_mtime_ns for p in before} == before
+def test_cli_check_is_read_only(record_property):
+    """Observe the actual mapping CLI without the provider's unrelated CLI entry."""
+    probe = load_vendored("talkcompress_xprobe", "vendor/xprobe.py")
+    cli = load_vendored("talkcompress_cli_args", "vendor/cli_args.py")
+    entry = "scripts/mapping_graph.py"
+    provider = "vendor/onto.py"
+    files = (
+        entry, "scripts/roundtrip.py", "scripts/tense_matrix.py",
+        "shared/__init__.py", "vendor/cli_args.py", provider,
+        "docs/tense_matrix_report.json",
+        *(f"SentenceCalibratedMosaic/fixtures/{name}.json"
+          for name in (*mg.BANKS, "roundtrip")),
+    )
+
+    def snapshot(paths):
+        return {name: (path.stat().st_mtime_ns, hashlib.sha256(path.read_bytes()).hexdigest())
+                for name, path in paths.items()}
+
+    originals = {name: ROOT / name for name in files}
+    before = snapshot(originals)
+
+    def observe(workspace, paths):
+        cwd = workspace / "別 作業"
+        cwd.mkdir()
+        staged = snapshot(paths)
+        base = {k: v for k, v in os.environ.items()
+                if k.upper() in {"SYSTEMROOT", "WINDIR", "PATH", "TEMP", "TMP"}}
+        env = cli.build_env({"HOME": str(cwd), "USERPROFILE": str(cwd),
+                             "XDG_CACHE_HOME": str(cwd / "cache")}, base=base)
+        out = cli.run_command(
+            cli.Command((sys.executable, "-I", "-S", "-B", "-X", "utf8",
+                         str(paths[entry]), "--check", "--json")),
+            cwd=cwd, env=env, timeout=60, max_output_bytes=1_000_000, check=True)
+        assert out.executed and not out.timed_out and not out.output_limited
+        res = json.loads(out.stdout)
+        assert res["enforced_langs"] == ["nl"]
+        assert res["edges"] > 0 and res["nodes"]
+        assert snapshot(paths) == staged
+        assert set(p for p in workspace.rglob("*") if p.is_file()) == set(paths.values())
+        return json.dumps(res, sort_keys=True, ensure_ascii=False).encode("utf-8")
+
+    # Change only the CLI main definition in the temporary copy; the public
+    # CLI remains part of the canonical provider and must not be removed there.
+    report = probe.relocation_probe(ROOT, {name: name for name in files},
+                                    observe=observe, python_deletions={provider: ["main"]})
+    record_property("onto_cli_removal", json.dumps(report, sort_keys=True))
+    assert report["schema"] == "xprobe-deletion/1"
+    assert report["candidate_attempted"] and report["status"] == "pass", report
+    assert report["mutation_plan"]["contents_changed"] == 1
+    assert report["baseline_sha256"] == report["candidate_sha256"]
+    assert snapshot(originals) == before
 
 
 def test_parity_order_puts_bases_first(g):
