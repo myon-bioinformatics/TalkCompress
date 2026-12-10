@@ -1635,6 +1635,89 @@ def test_c_chat_pack_and_map_growth():
     assert "FYR" in out2
 
 
+# Chat-UI / conversation terms for exported chat logs (speaker + time per message).
+CHAT_CONVERSATION_ABBREVIATIONS = {
+    "typing indicator": "TI",
+    "timestamp": "TS",
+    "chat message": "MSG",
+    "chat reply": "RPLY",
+    "thread": "THR",
+    "attachment": "ATT",
+    "quoted message": "QT",
+    "emoji reaction": "RXN",
+    "unread messages": "UNR",
+    "speaker": "SPKR",
+    "conversation history": "CONV",
+}
+
+
+def _existing_shorthand_pairs() -> list[tuple[str, str, str]]:
+    """(source, long, short) over every pack, DEFAULT_MAP and every ledger lex row."""
+    s = _load("ShorthandSessionEdge.shorthand_session_edge")
+    pairs: list[tuple[str, str, str]] = []
+    for path in sorted((ROOT / "ShorthandSessionEdge" / "packs").glob("*.json")):
+        for long, short in json.loads(path.read_text(encoding="utf-8"))["map"].items():
+            pairs.append((path.stem, long, short))
+    pairs.extend(("DEFAULT_MAP", long, short) for long, short in s.DEFAULT_MAP.items())
+    ledger = json.loads((ROOT / "ShorthandSessionEdge" / "ledger" / "conventions.json").read_text(encoding="utf-8"))
+    for row in ledger["conventions"]:
+        if row.get("kind") == "lex":
+            pairs.extend((row["id"], form, row["to"]) for form in row["from"])
+    return pairs
+
+
+def test_c_chat_pack_conversation_abbreviations():
+    s = _load("ShorthandSessionEdge.shorthand_session_edge")
+    chat = s.load_pack("chat")
+    for long, short in CHAT_CONVERSATION_ABBREVIATIONS.items():
+        assert chat[long] == short
+
+    sess = s.Session()
+    sess.load_packs(["chat"])
+    # JSON export: keys are quoted, so the word edges still match
+    exported = '{"speaker": "me", "timestamp": "2026-12-10T09:00:00+09:00", "text": "typing indicator"}'
+    packed = s.compress(exported, session=sess)
+    assert packed == '{"SPKR": "me", "TS": "2026-12-10T09:00:00+09:00", "text": "TI"}'
+    assert s.expand(packed, session=sess) == exported
+    # Markdown export
+    markdown = "- **speaker:** bot\n- quoted message in the thread, attachment, unread messages"
+    packed_md = s.compress(markdown, session=sess)
+    assert packed_md == "- **SPKR:** bot\n- QT in the THR, ATT, UNR"
+    assert s.expand(packed_md, session=sess) == markdown
+    for long, short in CHAT_CONVERSATION_ABBREVIATIONS.items():
+        assert s.compress(f"a {long} b", session=sess) == f"a {short} b"
+        assert s.expand(f"a {short} b", session=sess) == f"a {long} b"
+    # snake_case identifiers are single words and stay as written
+    assert s.compress("speaker_id thread_id", session=sess) == "speaker_id thread_id"
+
+
+def test_c_chat_pack_abbreviations_do_not_collide():
+    s = _load("ShorthandSessionEdge.shorthand_session_edge")
+    new = CHAT_CONVERSATION_ABBREVIATIONS
+    new_shorts = {short.lower() for short in new.values()}
+    assert len(new_shorts) == len(new)
+
+    existing_shorts: set[str] = set()
+    existing_longs: dict[str, set[str]] = {}
+    for source, long, short in _existing_shorthand_pairs():
+        if source == "chat" and new.get(long) == short:
+            continue
+        existing_shorts.add(short.lower())
+        existing_longs.setdefault(long.lower(), set()).add(short)
+
+    # a new short is not an existing short, and not an existing long form (which expand would rewrite)
+    assert not (new_shorts & existing_shorts)
+    assert not (new_shorts & set(existing_longs))
+    # a new long form is not already shortened to something else elsewhere
+    for long, short in new.items():
+        assert existing_longs.get(long.lower(), {short}) == {short}
+    # new shorts survive compress unchanged (fillers such as "um" are deleted)
+    sess = s.Session()
+    sess.load_packs(["chat"])
+    for short in new.values():
+        assert s.compress(f"a {short} b", session=sess) == f"a {short} b"
+
+
 # --- E: counters / grammar / smart quotes ---
 
 
