@@ -4,8 +4,8 @@ SentenceCalibratedMosaic の対応表（英語 → 短い他言語形）につ�
 いまのデータからその意味に沿って **具体的な知識をつないだグラフ（ナレッジグラフ）** を組み立てる。
 
 - 実装: `scripts/mapping_graph.py`（標準ライブラリのみ。tiktoken も tense_matrix の import も不要）
-- グラフ核: [ONTO](https://github.com/myon-bioinformatics/ONTO) の `graph.py` が正規実装（固定SHA `516381d0377da62bb8a34993eb35df54112ba873`）。
-  利用側は同一内容の `vendor/onto_graph.py` を固定配布し、`shared/kgraph.py` は削除済み。
+- グラフ核: [ONTO](https://github.com/myon-bioinformatics/ONTO) の `onto.py` が正規実装（固定SHA `50096b19e4064c30759e205984a6520cb6d0d1a0`）。
+  利用側は同一内容の `vendor/onto.py` を固定配布し、`shared/kgraph.py` は削除済み。
   型付き隣接リスト・逆引き索引・関係種別で絞った探索・status 集計を再利用する。
   数一致追従の判定順（追従元が先）と循環検出は標準の `graphlib.TopologicalSorter`（`CycleError`）を使う。
 - テスト: `tests/test_mapping_graph.py`、`tests/test_onto_graph.py`

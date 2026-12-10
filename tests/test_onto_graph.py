@@ -6,7 +6,7 @@ import pytest
 
 from shared import load_vendored
 
-_graph = load_vendored("talkcompress_onto_graph", "vendor/onto_graph.py")
+_graph = load_vendored("talkcompress_onto", "vendor/onto.py")
 CycleError, Graph, GraphError, aggregate, dependency_order = (
     _graph.CycleError, _graph.Graph, _graph.GraphError,
     _graph.aggregate, _graph.dependency_order,
@@ -80,10 +80,11 @@ def test_pinned_onto_graph_runs_alone_on_the_standard_library(tmp_path):
     import subprocess, sys
     from pathlib import Path
 
-    (tmp_path / "graph.py").write_bytes((Path(__file__).resolve().parents[1] / "vendor/onto_graph.py").read_bytes())
+    (tmp_path / "onto.py").write_bytes((Path(__file__).resolve().parents[1] / "vendor/onto.py").read_bytes())
     code = (
         "import sys; sys.path.insert(0, '.')\n"
-        "import graph as k\n"
+        "import onto as k\n"
+        "assert 'ontolib' not in sys.modules\n"
         "g = k.Graph(); g.add('a','Form'); g.add('b','Form'); g.link('a','follows','b')\n"
         "assert g.traverse('a', ['follows']) == ['b']\n"
         "assert k.dependency_order({'f': {'b'}}) == ['b', 'f']\n"
@@ -101,13 +102,14 @@ def test_onto_is_the_owner_of_typed_graph():
     root = Path(__file__).resolve().parents[1]
     assert not (root / "shared/kgraph.py").exists()
     assert not (root / "vendor/onto_typed_graph.py").exists()
+    assert not (root / "vendor/onto_graph.py").exists()
     lock = json.loads((root / "vendor.lock.json").read_text(encoding="utf-8"))
     rows = [row for row in lock["files"]
-            if row["destination"] == "vendor/onto_graph.py"]
+            if row["destination"] == "vendor/onto.py"]
     assert len(rows) == 1
     row = rows[0]
     assert row["repository"] == "myon-bioinformatics/ONTO"
     assert row["ref"] == "main"  # 🔁 own sources follow main
-    assert row["source"] == "ontolib/graph.py"
+    assert row["source"] == "onto.py"
     raw = (root / row["destination"]).read_bytes()
     assert hashlib.sha256(raw).hexdigest() == row["sha256"]

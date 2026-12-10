@@ -31,11 +31,11 @@
     {
       "repository": "myon-bioinformatics/ONTO",
       "ref": "main",
-      "commit": "516381d0377da62bb8a34993eb35df54112ba873",
-      "source": "ontolib/graph.py",
-      "destination": "vendor/onto_graph.py",
-      "blob_sha": "aa97228b8dab64e5187ae3b5ff3b5ecbd3afa5ae",
-      "sha256": "86b217adec7730aa289617411c27cbad8c3bede8f0975566d6beacc174706174"
+      "commit": "50096b19e4064c30759e205984a6520cb6d0d1a0",
+      "source": "onto.py",
+      "destination": "vendor/onto.py",
+      "blob_sha": "2418d840383bc5067091f97bf40585733724129b",
+      "sha256": "c4c7538a0cfa954a99505caa568b20239e05a85b21febb8865bba4d538fee998"
     },
     {
       "repository": "myon-bioinformatics/ONTO",

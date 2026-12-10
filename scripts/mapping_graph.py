@@ -55,7 +55,7 @@ if not __package__:
 from scripts import roundtrip as rt  # noqa: E402  (stdlib only; status() is the single source of truth)
 from shared import load_vendored
 
-_graph = load_vendored("talkcompress_onto_graph", "vendor/onto_graph.py")
+_graph = load_vendored("talkcompress_onto", "vendor/onto.py")
 CycleError, Graph, GraphError, aggregate, dependency_order = (
     _graph.CycleError, _graph.Graph, _graph.GraphError,
     _graph.aggregate, _graph.dependency_order,
