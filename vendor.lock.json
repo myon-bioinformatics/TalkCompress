@@ -31,9 +31,9 @@
     {
       "repository": "myon-bioinformatics/ONTO",
       "ref": "main",
-      "commit": "f3d54f0bbb241d96d53abe4dd47876e85efe52e8",
-      "source": "ontolib/typed_graph.py",
-      "destination": "vendor/onto_typed_graph.py",
+      "commit": "516381d0377da62bb8a34993eb35df54112ba873",
+      "source": "ontolib/graph.py",
+      "destination": "vendor/onto_graph.py",
       "blob_sha": "aa97228b8dab64e5187ae3b5ff3b5ecbd3afa5ae",
       "sha256": "86b217adec7730aa289617411c27cbad8c3bede8f0975566d6beacc174706174"
     },

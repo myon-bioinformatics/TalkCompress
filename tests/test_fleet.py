@@ -38,8 +38,8 @@ class ScriptsDescribeThemselves(unittest.TestCase):
         # ⏱ push limited to branches, superseded PR runs cancelled, every job timed (fleet_check.check_ci)
         fleet.check_ci(fleet.repo_root(__file__))
 
-    def test_onto_typed_graph_imports_only_the_standard_library(self):
-        fleet.check_imports(fleet.repo_root(__file__), "vendor/onto_typed_graph.py")
+    def test_onto_graph_imports_only_the_standard_library(self):
+        fleet.check_imports(fleet.repo_root(__file__), "vendor/onto_graph.py")
 
     def test_no_top_level_vendor_package_imports(self):
         # 📦 vendored modules load by path under a repo-unique name (cli_args README: Loading a vendored copy)
