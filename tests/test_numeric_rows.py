@@ -3,7 +3,8 @@ import math
 import struct
 import unittest
 
-from talkcompress import pack_numeric_rows, unpack_numeric_rows
+from talkcompress import (pack_numeric_rows, unpack_numeric_rows,
+                          select_integer_transform, unpack_integer_rows)
 
 
 class NumericRowsTests(unittest.TestCase):
@@ -199,3 +200,69 @@ class IntegerResourcesTests(unittest.TestCase):
                     check=lambda result: result == expected,
                     input_bytes=total*8, max_peak_bytes=budget)
                 self.assertTrue(receipt['passed'], receipt)
+
+
+class IntegerTransformSelectionTests(unittest.TestCase):
+    @staticmethod
+    def _measure(parts, *, receipt):
+        n = sum(map(len, parts.values()))
+        return dict(ccz_bytes=n, receipt_bytes=len(receipt), total_bytes=n+len(receipt))
+
+    @staticmethod
+    def _receipt(method, encoding, original, packet):
+        return b'fixed receipt'
+
+    def test_selects_smallest_verified_candidate_and_bit_width(self):
+        values = [1000]*100
+        def forward(xs):
+            return [xs[0], *[b-a for a,b in zip(xs,xs[1:])]]
+        def inverse(ds):
+            from itertools import accumulate
+            return list(accumulate(ds))
+        result = select_integer_transform(iter(values), transforms={'delta': (forward, inverse)},
+                                          measure=self._measure, receipt_for=self._receipt)
+        self.assertEqual(len(result['candidates']), 4)
+        self.assertEqual(result['selected']['total_bytes'], min(r['total_bytes'] for r in result['candidates']))
+        self.assertEqual(result['selected']['method'], 'identity')
+        self.assertEqual(result['selected']['encoding'], 'TNB1')
+        self.assertEqual(result['selected']['bits'], 11)
+        self.assertEqual(unpack_integer_rows(result['selected']['packet']), (1, [[x] for x in values]))
+        neg = lambda xs: [-x for x in xs]
+        row = select_integer_transform([0,1]*100, transforms={'negate': (neg,neg)},
+                                       measure=self._measure, receipt_for=self._receipt)['selected']
+        self.assertEqual((row['method'],row['encoding'],row['bits']), ('negate','TNB1',1))
+        self.assertEqual([row[0] for row in unpack_integer_rows(row['packet'])[1]], [0,-1]*100)
+        # Exact signed bit boundaries and identity tie for a small packet.
+        for values, bits in (([-1,0]*100,1), ([-2,1]*100,2), ([-4,3]*100,3), ([-8,7]*100,4)):
+            row = select_integer_transform(values, transforms={}, measure=self._measure,
+                                           receipt_for=self._receipt)['selected']
+            self.assertEqual(row['bits'], bits)
+        row = select_integer_transform([], transforms={'same': (tuple,tuple)}, measure=self._measure,
+                                       receipt_for=self._receipt)['selected']
+        self.assertEqual((row['method'],row['encoding']), ('identity','TNI1'))
+
+    def test_receipt_overhead_and_unavailable_transform(self):
+        def wide(xs):
+            return [x+(1<<100) for x in xs]
+        def narrow(xs):
+            return [x-(1<<100) for x in xs]
+        def receipt(method, encoding, original, packet):
+            return b'x'*10000 if encoding == 'TNB1' else b''
+        result = select_integer_transform([-(1<<63),(1<<63)-1], transforms={'wide':(wide,narrow)},
+                                          measure=self._measure, receipt_for=receipt)
+        self.assertEqual(result['selected']['encoding'], 'TNI1')
+        self.assertEqual(result['candidates'][-1], dict(method='wide',status='unavailable',reason='signed-int64-overflow'))
+
+    def test_broken_inverse_and_invalid_controls_raise(self):
+        for pair in ((lambda xs: [0]*len(xs),tuple), (lambda xs: [True]*len(xs),tuple),
+                     (lambda xs: list(xs)+[0],tuple), (tuple,lambda xs: [False]*len(xs))):
+            with self.assertRaises(ValueError):
+                select_integer_transform([1,2], transforms={'bad':pair}, measure=self._measure,
+                                         receipt_for=self._receipt)
+        for transforms in ({'identity': (tuple,tuple)}, {'bad': (tuple,)}, {'': (tuple,tuple)}):
+            with self.assertRaises(ValueError):
+                select_integer_transform([1], transforms=transforms, measure=self._measure,
+                                         receipt_for=self._receipt)
+        with self.assertRaises(ValueError):
+            select_integer_transform([1], transforms={}, measure=lambda *a,**kw: dict(ccz_bytes=1,receipt_bytes=0,total_bytes=0),
+                                     receipt_for=self._receipt)
