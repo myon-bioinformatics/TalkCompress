@@ -537,6 +537,18 @@ def experiment(*, codec, packer=None, tokenizer=None, tokenizer_name="none", rep
                                         if wire_tokenizer is not None else None)
                 if not row["framed_utf8"]["exact_roundtrip"]:
                     raise ValueError("framed lossless verification failed")
+                # Actual separately transmitted frames: retained grammar versus resend.
+                row["request_costs"] = {}
+                for mode in ("reuse", "resend"):
+                    costs = {
+                        "utf8": frame(request_mode=mode),
+                        "tokens": (frame(request_mode=mode, count=wire_tokenizer, unit="tokens")
+                                   if wire_tokenizer is not None else None),
+                    }
+                    if any(value is not None and not value["exact_roundtrip"]
+                           for value in costs.values()):
+                        raise ValueError("request lossless verification failed")
+                    row["request_costs"][mode] = costs
             if reuse_curve:
                 if charset == "json-lexeme":
                     row["grammar_entries"] = len(grammar["steps"][0]["entries"])
