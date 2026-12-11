@@ -71,7 +71,7 @@ python -S talkcompress.py experiment --cccc-root ../CaChereCyCle --input-json '{
 | 人と機械が読める省略 | SentenceCalibratedMosaic の文単位多言語化、ShorthandSessionEdge の略語・合意台帳、MorphoGrammarMinimal の文内多言語・文法最小化 | 読み手の知識や文脈に依存する。語彙置換や省略のテスト成功だけでは、人間・LLM の理解を保証しない |
 | 条件に応じた選択 | DensityFacadeRoute の pipeline / auto / budget / profile / compare | 各方式を組み合わせる入口。予算達成と意味保持は別に確認する |
 | 意味の保持と往復 | keep-check、QA fidelity、語形・文型の往復実験 | 識別子・数値などの保持、質問への回答、原文復元は異なる評価。どれか一つの成功を全般的な理解の証明にしない |
-| 図を表現するテキスト | SVG DSL の正規化、描画、説明→SVG→質問回答の L3 検証 | 制限された SVG 部分集合。汎用画像の符号化ではなく、L3 の未完了結果も品質成功に数えない |
+| 図を表現するテキスト | SVG DSL の描画、説明→SVG→質問回答の L3 検証（🏷 DSL の構造・正規化・検証は Ironmate の `ironlib/svg_dsl.py` を固定SHAで `shared/svg_dsl.py` に受け取る） | 制限された SVG 部分集合。汎用画像の符号化ではなく、L3 の未完了結果も品質成功に数えない |
 
 ### 「短さ」と「戻せる」の測り方
 
