@@ -17,7 +17,7 @@ def test_uv_python_is_bound_to_315_for_test_job():
     assert '${{ matrix.' not in test_job and 'if: ${{ !cancelled() }}' in test_job
     assert 'uv sync' not in test_job
     assert '$GITHUB_PATH' not in test_job
-    assert 'python -S -m scripts.ci_checks run-tests --junitxml build/test-results/pytest-3.15.xml' in test_job
+    assert 'uv run --locked --python 3.15 python -S -m scripts.ci_checks run-tests --junitxml build/test-results/pytest-3.15.xml' in test_job
     assert 'uv run --locked pytest ' not in test_job
 
 
@@ -107,7 +107,6 @@ def test_ci_uses_same_locked_provider_and_canonical_module_entry():
     assert ci_checks._cli_args is cli
     assert ci_checks.Command is cli.Command
     assert ci_checks.run_command is cli.run_command
-    assert ci_checks.uv_python_command is cli.uv_python_command
 
     root = WORKFLOW.parents[2]
     result = cli.run_command(
@@ -116,11 +115,12 @@ def test_ci_uses_same_locked_provider_and_canonical_module_entry():
     )
     assert result.returncode == 0, result.stderr
     assert "run-tests" in result.stdout
+    assert "check-python" not in result.stdout
     for path in (root / ".github/workflows").glob("*.yml"):
         assert "scripts/ci_checks.py " not in path.read_text(encoding="utf-8"), path
 
 
-def test_ci_python_version_check_uses_module_entry(monkeypatch, tmp_path):
+def test_ci_python_version_check_and_pytest_share_interpreter(monkeypatch, tmp_path):
     from scripts import ci_checks
     from types import SimpleNamespace
 
@@ -132,20 +132,22 @@ def test_ci_python_version_check_uses_module_entry(monkeypatch, tmp_path):
 
     monkeypatch.setattr(ci_checks, "ROOT", tmp_path)
     monkeypatch.setattr(ci_checks, "run_command", observe)
-    # The first command is the nested runtime-version guard, not a second
-    # independent loader or a path derived from the CI script's location.
+    version = f"{sys.version_info.major}.{sys.version_info.minor}"
     assert ci_checks.cmd_run_tests(
-        run_all="true", selected_suites="[]", junitxml=tmp_path / "test.xml",
-        uv_python="3.15",
+        run_all="true", selected_suites="[]", junitxml=Path("reports/test.xml"),
+        uv_python=version,
     ) == 0
-    assert calls[0][0] == ci_checks.uv_python_command(
-        "3.15", "-m", "scripts.ci_checks", "check-python", "--uv-python", "3.15", locked=True,
-    ).argv
-    assert calls[1][0] == ci_checks.uv_python_command(
-        "3.15", "-m", "pytest", "-q", f"--junitxml={tmp_path / 'test.xml'}", locked=True,
-    ).argv
-    assert all(options["check"] and not options["capture"] for _, options in calls)
-
+    assert calls == [(ci_checks.Command([
+        sys.executable, "-m", "pytest", "-q", f"--junitxml={tmp_path / 'reports/test.xml'}",
+    ]).argv, {"check": True, "capture": False, "cwd": tmp_path})]
+    assert (tmp_path / "reports").is_dir()
+    with pytest.raises(AssertionError):
+        ci_checks.cmd_run_tests(
+            run_all="true", selected_suites="[]", junitxml=Path("wrong/test.xml"),
+            uv_python=f"{sys.version_info.major}.{sys.version_info.minor + 1}",
+        )
+    assert len(calls) == 1
+    assert not (tmp_path / "wrong").exists()
 
 
 def test_single_command_steps_use_native_providers_without_local_wrappers():
