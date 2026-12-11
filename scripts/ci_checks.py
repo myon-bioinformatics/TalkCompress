@@ -20,7 +20,7 @@ uv_python_command = _cli_args.uv_python_command
 
 ROUTE_SOURCE = (
     "https://raw.githubusercontent.com/myon-bioinformatics/CaChereCyCle/"
-    "df746c7339e70b1ab2bdd0e9f8c62e6afab1278f/store.jsonl"
+    "80fcde1e6d52522ee0f254684c5cff7425dedd42/store.jsonl"
 )
 
 
