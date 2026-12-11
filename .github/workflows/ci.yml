@@ -100,7 +100,7 @@ jobs:
           TALKCOMPRESS_ONTO_HISTORY_REPORT: build/measurements/onto-snapshot-history.json
           RUN_ALL: ${{ needs.changes.outputs.run_all }}
           SELECTED_SUITES: ${{ needs.changes.outputs.selected_suites }}
-        run: python -S -m scripts.ci_checks run-tests --junitxml build/test-results/pytest-3.15.xml
+        run: uv run --locked --python 3.15 python -S -m scripts.ci_checks run-tests --junitxml build/test-results/pytest-3.15.xml
       - name: Preserve raw JUnit
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
