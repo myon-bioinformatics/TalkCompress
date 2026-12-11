@@ -45,6 +45,8 @@ class CompressionXrayTests(unittest.TestCase):
         self.assertTrue(changed["anomaly_detected"])
         self.assertEqual(changed["low_retention_sections"], [])
         self.assertEqual(changed["mismatch_sections"], list(range(len(before))))
+        self.assertEqual(changed["integrity_wave"], [1] * len(before))
+        self.assertEqual(baseline["integrity_wave"], [0] * len(before))
 
     def test_whitespace_and_unicode_are_not_normalized(self) -> None:
         before = [" a ", "\r\n", "x y", "é", "😀", ""]
@@ -62,7 +64,7 @@ class CompressionXrayTests(unittest.TestCase):
         base = original.replace("limit=10", "limit=90", 1)
         wire = make_update(base, original)
         self.assertEqual(json.loads(wire)["kind"], "delta")
-        res = compression_xray([original], [wire], restore=lambda i, w: apply_update(base, w))
+        res = compression_xray([original], [wire], bases=[base])
         self.assertLess(res["retention_wave"][0], 0.25)
         self.assertLess(res["utf8_retention_wave"][0], 0.25)
         self.assertEqual(res["low_retention_sections"], [0])
@@ -71,9 +73,10 @@ class CompressionXrayTests(unittest.TestCase):
         self.assertTrue(res["complete_restoration"])
         self.assertEqual(res["sections"][0]["restoration_status"], "verified")
         # Existing byte-returning decoders can be used without a second codec.
-        byte_result = compression_xray([original], [wire],
-                                       restore=lambda i, w: apply_update(base, w).encode("utf-8"))
+        byte_result = compression_xray([original], [original], restore=str.encode)
         self.assertTrue(byte_result["complete_restoration"])
+        self.assertEqual(byte_result["sections"][0]["restoration_status"], "verified")
+        self.assertEqual(res["integrity_wave"], [0])
 
     def test_valid_wrong_packet_and_corrupted_packet_are_rejected(self) -> None:
         original = "limit=10 " * 500
@@ -81,7 +84,7 @@ class CompressionXrayTests(unittest.TestCase):
         base = original + "x"
         wire = make_update(base, wrong)
         self.assertEqual(apply_update(base, wire), wrong)
-        res = compression_xray([original], [wire], restore=lambda i, w: apply_update(base, w))
+        res = compression_xray([original], [wire], bases=[base])
         self.assertEqual(res["sections"][0]["restoration_status"], "mismatch")
         self.assertEqual(res["mismatch_sections"], [0])
         self.assertTrue(res["anomaly_detected"])
@@ -91,20 +94,27 @@ class CompressionXrayTests(unittest.TestCase):
         for wire, receiver_base in ((json.dumps(packet), base), (valid, "wrong"), ("{}", base)):
             with self.subTest(wire=wire[:60], base=receiver_base[:20]):
                 res = compression_xray([original], [wire],
-                                       restore=lambda i, w: apply_update(receiver_base, w))
+                                       bases=[receiver_base])
                 self.assertFalse(res["complete_restoration"])
                 self.assertEqual(res["sections"][0]["restoration_status"], "decode_error")
                 self.assertTrue(res["sections"][0]["restoration_error"])
 
-    def test_restore_uses_section_index_and_actual_wire(self) -> None:
+    def test_bases_use_section_index_and_actual_wire(self) -> None:
         originals = ["a " * 500, "b " * 500]
         bases = [s + "x" for s in originals]
         wires = [make_update(base, original) for base, original in zip(bases, originals)]
         res = compression_xray(iter(originals), iter(wires),
-                               restore=lambda i, w: apply_update(bases[i], w))
+                               bases=iter(bases))
         self.assertTrue(res["complete_restoration"])
         self.assertFalse(compression_xray(originals, wires[::-1],
-                                          restore=lambda i, w: apply_update(bases[i], w))["complete_restoration"])
+                                          bases=bases)["complete_restoration"])
+
+    def test_integrity_wave_localizes_mixed_normal_and_failed_sections(self) -> None:
+        originals = ["same", "limit=10", "有効", "same", "unchanged", "tail "]
+        wires = ["same", "limit=90", "無効", "same", "unchanged", "tail"]
+        report = compression_xray(originals, wires)
+        self.assertEqual(report["integrity_wave"], [0, 1, 1, 0, 0, 1])
+        self.assertEqual(report["mismatch_sections"], [1, 2, 5])
 
     def test_undefined_tokens_are_not_estimated(self) -> None:
         res = compression_xray(["日本語"], ["日本語"])
@@ -161,7 +171,18 @@ class CompressionXrayTests(unittest.TestCase):
             compression_xray(["a"], ["a"], restore=42)
         with self.assertRaises(ValueError):
             compression_xray(["a"], ["a"], tokenizer="")
-        invalid = compression_xray(["a"], ["a"], restore=lambda i, w: None)
+        for bases in ([], ["a", "b"], [123], "a"):
+            with self.subTest(bases=bases), self.assertRaises(ValueError):
+                compression_xray(["a"], ["a"], bases=bases)
+        with self.assertRaises(ValueError):
+            compression_xray(["a"], ["a"], bases=[None], restore=str.encode)
+        packet = make_update(None, "a")
+        self.assertTrue(compression_xray(["a"], [packet], bases=[None])["complete_restoration"])
+
+        def invalid_decoder(wire):
+            return None
+
+        invalid = compression_xray(["a"], ["a"], restore=invalid_decoder)
         self.assertFalse(invalid["complete_restoration"])
         self.assertEqual(invalid["sections"][0]["restoration_status"], "decode_error")
 

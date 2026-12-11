@@ -22,14 +22,16 @@ def compression_xray(
     *,
     min_retention: float = 0.25,
     tokenizer: str = "none",
-    restore: Callable[[int, str], str | bytes] | None = None,
+    restore: Callable[[str], str | bytes] | None = None,
+    bases: Iterable[str | None] | None = None,
 ) -> dict[str, Any]:
     """Compare aligned original texts and actual transmitted section strings.
 
     The retention waves are size ratios, not information/meaning measures.
     Compare exact UTF-8 bytes, without stripping or normalizing. With no
-    decoder the after text itself is the restoration (identity). Otherwise
-    call the caller's existing decoder with (section_index, transmitted_text).
+    decoder the after text itself is the restoration (identity). Pass bases
+    to use RulePeerCodec.apply_update with one receiver snapshot per section
+    (None for a full packet), or pass a unary decoder such as CCCC unspell.
     The decoder must use the actual wire and caller-owned receiver state;
     a verified decoder packet for a different original is still a mismatch.
 
@@ -60,6 +62,17 @@ def compression_xray(
     if any(not isinstance(s, str) for s in before + after):
         raise ValueError("every section must be a string")
 
+    receiver_bases = None
+    if bases is not None:
+        if restore is not None:
+            raise ValueError("choose bases (snapshot codec) or restore (unary decoder), not both")
+        if isinstance(bases, (str, bytes)) or not hasattr(bases, "__iter__"):
+            raise ValueError("bases must be an iterable of receiver snapshots")
+        receiver_bases = list(bases)
+        if len(receiver_bases) != len(before) or any(b is not None and type(b) is not str for b in receiver_bases):
+            raise ValueError("bases must contain one string or None per section")
+        from RulePeerCodec.snapshot_delta import apply_update
+
     count, tokenizer_error = token_provider.load_counter(tokenizer, exact_wire=True)
     provenance = None
     if count is not None:
@@ -86,13 +99,16 @@ def compression_xray(
 
         restoration_error = None
         try:
-            restored = wire if restore is None else restore(idx, wire)
+            if receiver_bases is not None:
+                restored = apply_update(receiver_bases[idx], wire)
+            else:
+                restored = wire if restore is None else restore(wire)
             if isinstance(restored, str):
                 restored = restored.encode("utf-8")
             if not isinstance(restored, bytes):
                 raise TypeError("restore must return str or bytes")
             exact = restored == original_bytes
-            status = ("identical" if restore is None else "verified") if exact else "mismatch"
+            status = ("identical" if restore is None and receiver_bases is None else "verified") if exact else "mismatch"
         except (ValueError, TypeError) as exc:
             exact = False
             status = "decode_error"
@@ -126,6 +142,9 @@ def compression_xray(
         "retention_wave": [s["character_retention"] for s in sections],
         "utf8_retention_wave": [s["utf8_retention"] for s in sections],
         "token_retention_wave": [s["token_retention"] for s in sections],
+        # Zero is exact; one is mismatch or decoder rejection. Unlike size
+        # waves this is derived from strict evidence, not a signal heuristic.
+        "integrity_wave": [int(not s["exact_restoration"]) for s in sections],
         "low_retention_sections": low_retention_sections,
         "shadowed_sections": shadowed_sections,
         "mismatch_sections": mismatch_sections,
