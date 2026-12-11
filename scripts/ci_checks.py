@@ -16,7 +16,6 @@ from shared import load_vendored
 ROOT = Path(__file__).resolve().parents[1]
 _cli_args = load_vendored("talkcompress_cli_args", "vendor/cli_args.py")
 Command, run_command = _cli_args.Command, _cli_args.run_command
-uv_python_command = _cli_args.uv_python_command
 
 ROUTE_SOURCE = (
     "https://raw.githubusercontent.com/myon-bioinformatics/CaChereCyCle/"
@@ -52,18 +51,13 @@ def select_pytest_targets(run_all: str, selected_suites: str) -> list[str]:
     return list(suite_map.get(selected_suites, []))
 
 
-def cmd_check_python(*, uv_python: str) -> int:
-    check_runtime_python(uv_python)
-    return 0
-
-
 def cmd_run_tests(*, run_all: str, selected_suites: str, junitxml: Path, uv_python: str) -> int:
+    # uv has already selected the locked interpreter for this entry point.
+    check_runtime_python(uv_python)
+    junitxml = ROOT / junitxml
     junitxml.parent.mkdir(parents=True, exist_ok=True)
-    run_command(uv_python_command(uv_python, "-m", "scripts.ci_checks", "check-python",
-                                  "--uv-python", uv_python, locked=True),
-                check=True, capture=False, cwd=ROOT)
     targets = select_pytest_targets(run_all, selected_suites)
-    run_command(uv_python_command(uv_python, "-m", "pytest", "-q", *targets, f"--junitxml={junitxml}", locked=True),
+    run_command(Command([sys.executable, "-m", "pytest", "-q", *targets, f"--junitxml={junitxml}"]),
                 check=True, capture=False, cwd=ROOT)
     return 0
 
@@ -232,9 +226,6 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
 
-    cp = sub.add_parser("check-python", help="Verify running interpreter matches UV_PYTHON.")
-    cp.add_argument("--uv-python", default=os.environ.get("UV_PYTHON", "3.15"), help="Expected major.minor version.")
-
     rt = sub.add_parser("run-tests", help="Run affected pytest targets or full suite with JUnit output.")
     rt.add_argument("--run-all", default=os.environ.get("RUN_ALL", "true"), help="Change-detection run_all flag.")
     rt.add_argument("--selected-suites", default=os.environ.get("SELECTED_SUITES", "[]"), help="Selected suites JSON.")
@@ -289,8 +280,6 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("svg-l3-stop", help="Remove SVG L3 container if present.")
 
     args = parser.parse_args(argv)
-    if args.command == "check-python":
-        return cmd_check_python(uv_python=args.uv_python)
     if args.command == "run-tests":
         return cmd_run_tests(run_all=args.run_all, selected_suites=args.selected_suites,
                              junitxml=args.junitxml, uv_python=args.uv_python)
