@@ -32,6 +32,7 @@ on:
       - uv.lock
   schedule:
     - cron: "17 18 * * 6" # Sunday 03:17 JST, weekly full run
+    - cron: "47 20 * * *" # 🔁 follow-main daily (05:47 JST); the readability run stays weekly
 
 permissions:
   contents: read
@@ -42,6 +43,7 @@ concurrency:
 
 jobs:
   plan:
+    if: github.event.schedule != '47 20 * * *'
     timeout-minutes: 30
     runs-on: ubuntu-24.04
     outputs:
@@ -164,7 +166,7 @@ jobs:
   merge:
     timeout-minutes: 30
     needs: [plan, restore]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && github.event.schedule != '47 20 * * *' }}
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -288,7 +290,7 @@ jobs:
 
   # 🔁 own sources follow main: on schedule / manual run, take main of own repositories and push to main
   follow-main:
-    if: github.event_name == 'schedule'
+    if: github.event.schedule == '47 20 * * *'
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-follow-main.yml@main
     permissions:
       contents: write
