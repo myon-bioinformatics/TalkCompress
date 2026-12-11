@@ -372,12 +372,13 @@ def test_fetch_rechecks_cached_files(tmp_path, monkeypatch):
 
 
 def test_route_cohort_rejects_wrong_id_and_corruption(route_store):
+    assert route_benchmark.ENTRY == "MAKIMONO.route-judgments"
     spec, sha = route_benchmark.load_cohort(str(route_store), route_benchmark.ENTRY)
     assert len(spec["questions"]) == 3
     row = json.loads(route_store.read_text(encoding="utf-8").splitlines()[-1])
     assert sha == row["sha256"]
     with pytest.raises(ValueError, match="entry not found"):
-        route_benchmark.load_cohort(str(route_store), "unregistered.route-judgments")
+        route_benchmark.load_cohort(str(route_store), "mcp-toolcall-lab.route-judgments")
     row["sha256"] = "0" * 64
     route_store.write_text(json.dumps(row) + "\n", encoding="utf-8")
     with pytest.raises(ValueError, match="checksum mismatch"):

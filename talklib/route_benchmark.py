@@ -20,7 +20,7 @@ import urllib.request
 from pathlib import Path
 from statistics import fmean
 
-ENTRY = "mcp-toolcall-lab.route-judgments"
+ENTRY = "MAKIMONO.route-judgments"
 METHODS = ("all", "keyword", "ngram")
 KINDS = ("cue", "paraphrase", "plain")
 NGRAM_SIZES = (2, 3)
