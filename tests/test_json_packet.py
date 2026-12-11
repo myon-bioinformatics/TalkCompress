@@ -93,6 +93,11 @@ def test_sparse_public_cli_roundtrip_and_no_unprofitable_packet(record_property)
                    cwd / "invalid", "--fine-grained", check=False).returncode == 2
         assert run("pack-json", "--mode", "decode", "--input", packet, "--output",
                    source, check=False).returncode == 2
+        # The fresh CLI process must still decode after removal of the source.
+        source.unlink()
+        restored.unlink()
+        run("pack-json", "--mode", "decode", "--input", packet, "--output", restored)
+        assert restored.read_bytes() == example()
         small, unused = cwd / "small", cwd / "unused"
         small.write_bytes(b"{}")
         result = run("pack-json", "--mode", "encode", "--input", small, "--output", unused)
