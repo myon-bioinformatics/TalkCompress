@@ -399,6 +399,26 @@ and compresses the resulting bytes. No claim about post-DEFLATE savings.
 Explicit bit-packed integers use the same API: `pack_integer_rows(rows, columns=..., bits=6, signed=False)` stores values 0..63 in TNB1. Widths 1..64 are supported, including 3/4/5/6/7/12, with signed two's-complement or unsigned values. Row shape, width, signedness and zero terminal padding are validated; no floats are quantized, no bit width is guessed when `bits` is explicit, and the default TNI1 byte-aligned path remains unchanged. The 14-byte header is included in any size comparison; actual compressed/UTF-8/token size is not guaranteed smaller. CCCC stores or spells these bytes unchanged; SSIS keeps SQS1 for sequence semantics.
 
 
+### Measured selection of reversible integer transforms
+
+`select_integer_transform(values, transforms=..., measure=..., receipt_for=...)`
+compares identity and up to eight caller-supplied (forward, inverse) pairs
+on one-dimensional signed-64-bit integer sequences. Both existing TNI1 and
+minimum signed-width TNB1 packets are considered. Every encoded packet is
+decoded and inverse-transformed before measurement. A mathematically
+reversible transform whose coefficients exceed signed 64-bit storage is
+reported unavailable; a broken inverse raises. No loss of information.
+The caller supplies e.g. CaChereCyCle's `measure_binary_cache` as measure
+and `receipt_for(method, encoding, original, packet)` to bind method,
+version, source and packet identities and any additional decoding metadata.
+Selection minimizes complete measured storage bytes including the receipt,
+with deterministic identity-first ties. It returns the selected packet and
+receipt plus all candidate measurements; not a new packet or persistence
+format. SSIS owns wavelet transforms, and no float quantization is performed.
+The measurement provider is responsible for verified storage and the caller
+for provenance/receipt authenticity. A synthetic cost test is not an
+actual compressed size measurement.
+
 ### Relocation regression (xprobe / cli_args)
 
 The existing two-file snapshot and four-file JSON packet regression tests

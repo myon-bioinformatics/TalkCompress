@@ -202,6 +202,74 @@ def unpack_integer_rows(packet):
         '>' + _INTEGER_FORMATS[width]*columns, memoryview(packet)[_INTEGER_HEADER.size:])]
 
 
+def select_integer_transform(values, *, transforms, measure, receipt_for):
+    """Compare verified signed-integer representations by caller storage cost.
+
+    transforms maps up to eight nonempty method IDs to (forward, inverse)
+    callables on immutable 1-D tuples. Include identity automatically. Each
+    transform must preserve count and integer type; signed-64-bit overflow is
+    an unavailable candidate, not truncation. Compare existing TNI1 and
+    minimum signed-width TNB1 packets through measure(parts, receipt=bytes),
+    e.g. CCCC.measure_binary_cache. receipt_for(method, encoding, original,
+    packet) supplies the caller's metadata, including any required bindings.
+    Return the best packet/receipt and all measured or unavailable candidates.
+    Ties prefer identity, then lexicographic method ID, then TNI1. A broken
+    inverse or failed measurement raises instead of masquerading as overflow.
+    No new wire format, implicit transform registry, or storage engine.
+    """
+    if (type(transforms) is not dict or len(transforms) > 8 or 'identity' in transforms
+            or any(type(k) is not str or not k.strip() or not isinstance(v, (tuple, list))
+                   or len(v) != 2 or not all(callable(f) for f in v)
+                   for k, v in transforms.items())):
+        raise ValueError('expected up to eight named reversible transforms')
+    if not callable(measure) or not callable(receipt_for):
+        raise ValueError('expected measurement and receipt callables')
+    if isinstance(values, (str, bytes, bytearray)):
+        raise ValueError('expected signed integer values')
+    original = pack_integer_rows(([x] for x in values), columns=1)
+    _, rows = unpack_integer_rows(original)
+    source = tuple(row[0] for row in rows)
+    del rows
+    candidates, best = [], None
+
+    def exact_sequence(result):
+        result = tuple(islice(result, len(source) + 1))
+        if len(result) != len(source) or any(type(x) is not int for x in result):
+            raise ValueError('transform must preserve integer count and type')
+        return result
+
+    for method, (forward, inverse) in [('identity', (tuple, tuple)), *sorted(transforms.items())]:
+        coeff = exact_sequence(forward(source))
+        if exact_sequence(inverse(coeff)) != source:
+            raise ValueError(f'nonreversible integer transform: {method}')
+        bits = max(1, max(((x if x >= 0 else ~x).bit_length() + 1 for x in coeff), default=1))
+        if bits > 64:
+            candidates.append({'method': method, 'status': 'unavailable', 'reason': 'signed-int64-overflow'})
+            continue
+        for encoding, width in (('TNI1', None), ('TNB1', bits)):
+            packet = pack_integer_rows(([x] for x in coeff), columns=1, bits=width)
+            columns, packed = unpack_integer_rows(packet)
+            restored = exact_sequence(inverse(tuple(row[0] for row in packed)))
+            if columns != 1 or restored != source:
+                raise ValueError(f'integer packet roundtrip mismatch: {method}/{encoding}')
+            del packed
+            receipt = receipt_for(method, encoding, original, packet)
+            if type(receipt) is not bytes:
+                raise ValueError('receipt must be bytes')
+            measured = measure({'coefficients': packet}, receipt=receipt)
+            ccz, overhead, total = (measured[k] for k in ('ccz_bytes', 'receipt_bytes', 'total_bytes'))
+            if (any(type(x) is not int or x < 0 for x in (ccz, overhead, total))
+                    or overhead != len(receipt) or total != ccz + overhead):
+                raise ValueError('invalid storage measurement')
+            candidate = {'method': method, 'encoding': encoding, 'bits': width,
+                         'status': 'verified', 'packet_bytes': len(packet),
+                         'ccz_bytes': ccz, 'receipt_bytes': overhead, 'total_bytes': total}
+            candidates.append(candidate)
+            if best is None or total < best['total_bytes']:
+                best = {**candidate, 'packet': packet, 'receipt': receipt}
+    return {'selected': best, 'candidates': candidates}
+
+
 def pack_numeric_dictionary_rows(rows, *, columns):
     """Return existing TNR1 dictionary and unsigned TNB1 index packets.
 
