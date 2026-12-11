@@ -90,12 +90,18 @@ def measure_framed_session(
     count: Callable[[str], int] = utf8_bytes,
     unit: str = "utf8_bytes",
     max_wire_bytes: int = 8 * 1024 * 1024,
+    request_mode: str = "batch",
 ) -> dict:
     """Count complete JSON frames, including escaping, setup and delimiters.
 
     The receiver's decode callable must use the transmitted setup. No chat
-    template or model interpretation is implied.
+    template or model interpretation is implied. Batch sends a single frame;
+    reuse sends setup in the first request only; resend sends it every request.
+    Reuse assumes retained setup; decoder state is caller-owned in all modes.
+    The wire byte limit is per frame.
     """
+    if request_mode not in ("batch", "reuse", "resend"):
+        raise ValueError("unknown request mode")
     if type(max_wire_bytes) is not int or max_wire_bytes <= 0:
         raise ValueError("max_wire_bytes must be positive")
     if type(setup_wire) is not str:
@@ -120,18 +126,60 @@ def measure_framed_session(
             parts.append(part)
         return prefix + ",".join(parts) + suffix
 
+    def cost(text: str) -> int:
+        value = count(text)
+        if type(value) is not int or value < 0:
+            raise ValueError("count must return a nonnegative integer")
+        return value
+
+    if request_mode != "batch":
+        turns = []
+        original_total = compressed_total = 0
+        original_bytes = compressed_bytes = 0
+        exact = True
+        first_saving_turn = None
+        for index, message in enumerate(messages, 1):
+            raw = frame([message], '{"messages":[')
+            send_setup = index == 1 or request_mode == "resend"
+            prefix = ('{"grammar":' + quoted(setup_wire) + ',"messages":['
+                      if send_setup else '{"messages":[')
+            compressed = frame([encode(message)], prefix)
+            received = json.loads(compressed)
+            restored = decode(received["messages"][0])
+            turn_exact = (restored == message and
+                          ("grammar" not in received or received["grammar"] == setup_wire))
+            a, b = cost(raw), cost(compressed)
+            raw_bytes, wire_bytes = utf8_bytes(raw), utf8_bytes(compressed)
+            original_total += a
+            compressed_total += b
+            original_bytes += raw_bytes
+            compressed_bytes += wire_bytes
+            exact = exact and turn_exact
+            if first_saving_turn is None and exact and compressed_total < original_total:
+                first_saving_turn = index
+            turns.append({"original": a, "encoded": b, "setup_sent": send_setup,
+                          "original_wire_utf8_bytes": raw_bytes,
+                          "compressed_wire_utf8_bytes": wire_bytes,
+                          "exact_roundtrip": turn_exact})
+        return {
+            "unit": unit, "request_mode": request_mode, "request_count": len(turns),
+            "setup_transmissions": sum(turn["setup_sent"] for turn in turns),
+            "turns": turns, "original_total": original_total,
+            "compressed_total": compressed_total,
+            "original_wire_utf8_bytes": original_bytes,
+            "compressed_wire_utf8_bytes": compressed_bytes,
+            "net_saved": original_total - compressed_total,
+            "exact_roundtrip": exact,
+            "beneficial": exact and compressed_total < original_total,
+            "first_saving_turn": first_saving_turn if exact else None,
+        }
+
     raw = frame(messages, '{"messages":[')
     compressed = frame((encode(message) for message in messages),
                        '{"grammar":' + quoted(setup_wire) + ',"messages":[')
     received = json.loads(compressed)
     exact = (received["grammar"] == setup_wire
              and [decode(item) for item in received["messages"]] == list(messages))
-
-    def cost(text: str) -> int:
-        value = count(text)
-        if type(value) is not int or value < 0:
-            raise ValueError("count must return a nonnegative integer")
-        return value
 
     original_total, compressed_total = cost(raw), cost(compressed)
     return {
