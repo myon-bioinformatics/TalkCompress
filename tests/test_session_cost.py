@@ -81,3 +81,82 @@ class FramedSessionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "nonnegative"):
             measure_framed_session(["x"], setup_wire="", encode=str, decode=str,
                                    count=lambda _: True)
+
+
+    def test_actual_request_frames_charge_setup_once_or_every_time(self):
+        import json
+        from RulePeerCodec.session_cost import measure_framed_session
+
+        message = 'ひらがなカタカナ漢字 A1 👩\u200d💻\r\n"'
+        setup = json.dumps({"X": message}, ensure_ascii=False)
+        for mode, setup_count in (("reuse", 1), ("resend", 3)):
+            calls = []
+
+            def count(text):
+                calls.append(text)
+                return len(text.encode("utf-8"))
+
+            result = measure_framed_session(
+                [message] * 3, setup_wire=setup, encode=lambda _: "X",
+                decode=lambda _: message, count=count, request_mode=mode,
+            )
+            assert len(calls) == 6
+            raw, compressed = calls[::2], calls[1::2]
+            assert all(json.loads(wire) == {"messages": [message]} for wire in raw)
+            assert [json.loads(wire) for wire in compressed] == [
+                {"messages": ["X"], **({"grammar": setup} if i == 0 or mode == "resend" else {})}
+                for i in range(3)
+            ]
+            assert result["request_count"] == 3
+            assert result["setup_transmissions"] == setup_count
+            assert result["original_total"] == sum(len(wire.encode()) for wire in raw)
+            assert result["compressed_total"] == sum(len(wire.encode()) for wire in compressed)
+            assert result["exact_roundtrip"]
+            assert result["beneficial"] is (mode == "reuse")
+            assert result["first_saving_turn"] == (2 if mode == "reuse" else None)
+
+
+    def test_reuses_validated_frame_byte_lengths(self):
+        from unittest.mock import patch
+        from RulePeerCodec.session_cost import measure_framed_session, utf8_bytes
+
+        messages = ['日本語 👩\u200d💻\r\n"\\', "", "e\u0301"]
+        for mode in ("batch", "reuse", "resend"):
+            for payloads in (messages, []):
+                with self.subTest(mode=mode, payloads=payloads):
+                    full_frames = []
+
+                    def reference_count(text):
+                        full_frames.append(text)
+                        return len(text.encode("utf-8"))
+
+                    kwargs = dict(setup_wire='{"rule":"🧬"}', encode=str,
+                                  decode=str, request_mode=mode)
+                    expected = measure_framed_session(payloads, count=reference_count, **kwargs)
+                    self.assertEqual(measure_framed_session(payloads, **kwargs), expected)
+                    with patch("RulePeerCodec.session_cost.utf8_bytes", wraps=utf8_bytes) as counter:
+                        actual = measure_framed_session(payloads, count=counter, **kwargs)
+                    self.assertEqual(actual, expected)
+                    scanned = [call.args[0] for call in counter.call_args_list]
+                    self.assertFalse(set(scanned).intersection(full_frames))
+                    if full_frames:
+                        limit = max(map(utf8_bytes, full_frames))
+                        self.assertEqual(measure_framed_session(
+                            payloads, max_wire_bytes=limit, **kwargs), expected)
+                        with self.assertRaisesRegex(ValueError, "wire byte limit"):
+                            measure_framed_session(payloads, max_wire_bytes=limit - 1, **kwargs)
+
+    def test_request_mode_late_loss_invalidates_break_even(self):
+        from RulePeerCodec.session_cost import measure_framed_session
+
+        messages = ["日本語" * 30, "が"]
+        answers = iter([messages[0], "か\u3099"])
+        result = measure_framed_session(
+            messages, setup_wire="rule", encode=lambda _: "X",
+            decode=lambda _: next(answers), request_mode="reuse",
+        )
+        assert result["net_saved"] > 0
+        assert not result["exact_roundtrip"] and not result["beneficial"]
+        assert result["first_saving_turn"] is None
+        with self.assertRaisesRegex(ValueError, "unknown request mode"):
+            measure_framed_session([], setup_wire="", encode=str, decode=str, request_mode="unknown")

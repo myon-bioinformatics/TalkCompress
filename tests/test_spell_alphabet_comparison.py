@@ -642,7 +642,31 @@ def test_framed_experiment_with_mixed_text_and_distinct_token_counter():
     rows = [r for r in result["results"] if r["status"] == "measured"]
     assert rows and all(r["framed_tokens"]["exact_roundtrip"] for r in rows)
     assert all(r["original_utf8_bytes"] == len(source.encode()) for r in rows)
-    assert len(wire_calls) == 2 * len(rows)
+    # Batch counts two frames; reuse and resend count two actual frames
+    # per request. Check each transmitted frame, not only the call count.
+    repeats = 3
+    frames_per_row = 2 + 4 * repeats
+    assert len(wire_calls) == frames_per_row * len(rows)
+    for i, row in enumerate(rows):
+        frames = wire_calls[i * frames_per_row:(i + 1) * frames_per_row]
+        raw, encoded = map(json.loads, frames[:2])
+        assert raw == {"messages": [source] * repeats}
+        assert "grammar" in encoded and len(encoded["messages"]) == repeats
+        assert row["framed_tokens"]["original_total"] == len(frames[0])
+        assert row["framed_tokens"]["compressed_total"] == len(frames[1])
+        for mode, start in (("reuse", 2), ("resend", 2 + 2 * repeats)):
+            requests = frames[start:start + 2 * repeats]
+            costs = row["request_costs"][mode]["tokens"]
+            assert costs["request_count"] == repeats
+            assert costs["exact_roundtrip"]
+            assert costs["original_total"] == sum(map(len, requests[::2]))
+            assert costs["compressed_total"] == sum(map(len, requests[1::2]))
+            for turn in range(repeats):
+                raw, encoded = map(json.loads, requests[2 * turn:2 * turn + 2])
+                assert raw == {"messages": [source]}
+                assert len(encoded["messages"]) == 1
+                assert ("grammar" in encoded) == (turn == 0 or mode == "resend")
+            assert costs["setup_transmissions"] == (1 if mode == "reuse" else repeats)
     chosen = result["selections"]["text"]
     for key in ("separate_tokens", "framed_tokens", "framed_utf8"):
         assert chosen[key]["selected_total"] <= chosen[key]["original_total"]
