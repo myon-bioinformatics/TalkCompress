@@ -115,6 +115,37 @@ class FramedSessionTests(unittest.TestCase):
             assert result["beneficial"] is (mode == "reuse")
             assert result["first_saving_turn"] == (2 if mode == "reuse" else None)
 
+
+    def test_reuses_validated_frame_byte_lengths(self):
+        from unittest.mock import patch
+        from RulePeerCodec.session_cost import measure_framed_session, utf8_bytes
+
+        messages = ['日本語 👩\u200d💻\r\n"\\', "", "e\u0301"]
+        for mode in ("batch", "reuse", "resend"):
+            for payloads in (messages, []):
+                with self.subTest(mode=mode, payloads=payloads):
+                    full_frames = []
+
+                    def reference_count(text):
+                        full_frames.append(text)
+                        return len(text.encode("utf-8"))
+
+                    kwargs = dict(setup_wire='{"rule":"🧬"}', encode=str,
+                                  decode=str, request_mode=mode)
+                    expected = measure_framed_session(payloads, count=reference_count, **kwargs)
+                    self.assertEqual(measure_framed_session(payloads, **kwargs), expected)
+                    with patch("RulePeerCodec.session_cost.utf8_bytes", wraps=utf8_bytes) as counter:
+                        actual = measure_framed_session(payloads, count=counter, **kwargs)
+                    self.assertEqual(actual, expected)
+                    scanned = [call.args[0] for call in counter.call_args_list]
+                    self.assertFalse(set(scanned).intersection(full_frames))
+                    if full_frames:
+                        limit = max(map(utf8_bytes, full_frames))
+                        self.assertEqual(measure_framed_session(
+                            payloads, max_wire_bytes=limit, **kwargs), expected)
+                        with self.assertRaisesRegex(ValueError, "wire byte limit"):
+                            measure_framed_session(payloads, max_wire_bytes=limit - 1, **kwargs)
+
     def test_request_mode_late_loss_invalidates_break_even(self):
         from RulePeerCodec.session_cost import measure_framed_session
 

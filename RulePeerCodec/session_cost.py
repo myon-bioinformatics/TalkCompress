@@ -112,7 +112,7 @@ def measure_framed_session(
             raise TypeError("frame items must be text")
         return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
-    def frame(items, prefix: str) -> str:
+    def frame(items, prefix: str) -> tuple[str, int]:
         suffix = "]}"
         size = utf8_bytes(prefix) + utf8_bytes(suffix)
         if size > max_wire_bytes:
@@ -124,10 +124,10 @@ def measure_framed_session(
             if size > max_wire_bytes:
                 raise ValueError("framed session exceeds wire byte limit")
             parts.append(part)
-        return prefix + ",".join(parts) + suffix
+        return prefix + ",".join(parts) + suffix, size
 
-    def cost(text: str) -> int:
-        value = count(text)
+    def cost(text: str, size: int) -> int:
+        value = size if count is utf8_bytes else count(text)
         if type(value) is not int or value < 0:
             raise ValueError("count must return a nonnegative integer")
         return value
@@ -139,17 +139,16 @@ def measure_framed_session(
         exact = True
         first_saving_turn = None
         for index, message in enumerate(messages, 1):
-            raw = frame([message], '{"messages":[')
+            raw, raw_bytes = frame([message], '{"messages":[')
             send_setup = index == 1 or request_mode == "resend"
             prefix = ('{"grammar":' + quoted(setup_wire) + ',"messages":['
                       if send_setup else '{"messages":[')
-            compressed = frame([encode(message)], prefix)
+            compressed, wire_bytes = frame([encode(message)], prefix)
             received = json.loads(compressed)
             restored = decode(received["messages"][0])
             turn_exact = (restored == message and
                           ("grammar" not in received or received["grammar"] == setup_wire))
-            a, b = cost(raw), cost(compressed)
-            raw_bytes, wire_bytes = utf8_bytes(raw), utf8_bytes(compressed)
+            a, b = cost(raw, raw_bytes), cost(compressed, wire_bytes)
             original_total += a
             compressed_total += b
             original_bytes += raw_bytes
@@ -174,19 +173,19 @@ def measure_framed_session(
             "first_saving_turn": first_saving_turn if exact else None,
         }
 
-    raw = frame(messages, '{"messages":[')
-    compressed = frame((encode(message) for message in messages),
-                       '{"grammar":' + quoted(setup_wire) + ',"messages":[')
+    raw, raw_bytes = frame(messages, '{"messages":[')
+    compressed, wire_bytes = frame((encode(message) for message in messages),
+                                   '{"grammar":' + quoted(setup_wire) + ',"messages":[')
     received = json.loads(compressed)
     exact = (received["grammar"] == setup_wire
              and [decode(item) for item in received["messages"]] == list(messages))
 
-    original_total, compressed_total = cost(raw), cost(compressed)
+    original_total, compressed_total = cost(raw, raw_bytes), cost(compressed, wire_bytes)
     return {
         "unit": unit, "original_total": original_total,
         "compressed_total": compressed_total,
-        "original_wire_utf8_bytes": utf8_bytes(raw),
-        "compressed_wire_utf8_bytes": utf8_bytes(compressed),
+        "original_wire_utf8_bytes": raw_bytes,
+        "compressed_wire_utf8_bytes": wire_bytes,
         "net_saved": original_total - compressed_total,
         "exact_roundtrip": exact,
         "beneficial": exact and compressed_total < original_total,
