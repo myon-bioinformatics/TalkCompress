@@ -28,12 +28,13 @@
 ## Validation and delivery
 
 - Run the smallest relevant checks already supported by the repository.
-- Work on a feature branch and open a pull request; do not merge without explicit approval.
+- Push to `main`, or merge your pull request, once its checks pass; no separate approval is needed.
+- Keep one open pull request toward `main` per repository: merge the others into its branch, then merge it once.
 - In each PR, summarize the change, verification performed, and any known limitations.
 
 ## Fleet rules
 
-The parent's [AGENTS.md](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/AGENTS.md) and [small-runtime principles](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/docs/small-runtime-principles.md) bind every repository: declarative CI (宣言型CI以外NG), specialist reuse, CI composition and delegation, Python import order, queue and worker boundaries, acquisition and evidence handoff, bounded parallelism. Read the relevant section before changing CI, placement or tests. Each repository's role is one row of the [30-repository responsibility table](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/docs/fleet-records.md#30リポジトリの役割と適用条件).
+The parent's [AGENTS.md](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/AGENTS.md) and [small-runtime principles](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/docs/small-runtime-principles.md) bind every repository: declarative CI (宣言型CI以外NG), specialist reuse, CI composition and delegation, Python import order, queue and worker boundaries, acquisition and evidence handoff, bounded parallelism. Read the relevant section before changing CI, placement or tests. Each repository's role is one row of the [30-repository responsibility table](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/docs/fleet-records.md#30%E3%83%AA%E3%83%9D%E3%82%B8%E3%83%88%E3%83%AA%E3%81%AE%E5%BD%B9%E5%89%B2%E3%81%A8%E9%81%A9%E7%94%A8%E6%9D%A1%E4%BB%B6).
 
 ## RFP: cross-repository capability reuse and handoff
 
@@ -57,4 +58,5 @@ For every feature PR, include a concise **RFP / responsibility placement** note:
   - `RulePeerCodec/session_cost.py`: setup, framing, resend and message cost. `talklib/snapshot_session.py` evaluates snapshot sequences through the existing codecs and accounting. `talklib/tokenizer.py` is the real tokenizer provider; estimates stay in TokenCostHeuristic.
   - `shared/hist_state.py` and `shared/keep_check.py` are natural-language summary/retention checks. They cannot certify original-byte recovery.
 - 📏 Before moving or renaming a source, inventory live imports, CLI, sparse vendor file lists, locks, docs, tests and workflows; move the consumers to the single canonical implementation with reviewed pins, then remove superseded implementations, launchers, aliases and old contract tests. Keep original research evidence and verified historical pins. Reuse xprobe's relocation and fault-detection machinery in tests. Require isolated imports, exact roundtrip, negative tests and Python 3.12/3.15 parity.
-- 🚫 Not here: graph structure and conformance (ONTO), fleet history, identity and manifests (parent), execution receipts (NagoyAction), cache and storage (CaChereCyCle), retrieval (QueRyu), generic negative probes (xprobe), failure diagnosis (Err-o-RoadRunner).
+- 🏷 `shared/svg_dsl.py` is a fixed-SHA vendor copy of Ironmate's `ironlib/svg_dsl.py` (DSL structure, normalization, validation); TalkCompress keeps SVG rendering, L3 and fidelity on top of it.
+- 🚫 Not here: generic markup structure (Ironmate), graph structure and conformance (ONTO), fleet history, identity and manifests (parent), execution receipts (NagoyAction), cache and storage (CaChereCyCle), retrieval (QueRyu), generic negative probes (xprobe), failure diagnosis (Err-o-RoadRunner).
