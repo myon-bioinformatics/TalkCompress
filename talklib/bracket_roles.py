@@ -79,7 +79,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--corpus", type=Path, required=True)
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
-    from talklib import tokenizer
+    from . import tokenizer
 
     from MorphoGrammarMinimal import morpho_grammar_minimal as mz
     count = tokenizer.tiktoken_counter("o200k_base", leading_space=False)
