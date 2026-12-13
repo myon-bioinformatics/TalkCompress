@@ -432,3 +432,84 @@ def test_relocation_rejects_compiler_invalid_real_bracket_local_before_observati
         )
     assert not observations
     assert (ROOT / source).read_bytes() == before
+
+
+def test_relocation_bracket_dependency_cli(record_property):
+    """Exercise lazy CLI imports, not only the pure bracket functions."""
+    import json
+    import os
+    from shared import load_vendored
+
+    xp = load_vendored("talkcompress_xprobe", "vendor/xprobe.py")
+    cli = load_vendored("talkcompress_cli_args", "vendor/cli_args.py")
+    asset = "tests/fixtures/pd_corpus/nasa-apollo-11-transcript.txt"
+    paths = (
+        "talklib/bracket_chunk.py", "talklib/bracket_roles.py",
+        "talklib/corpus.py", "talklib/tokenizer.py",
+        "MorphoGrammarMinimal/morpho_grammar_minimal.py", "shared/__init__.py",
+        "shared/romance_gate.py", "shared/unicode_boundary.py", "shared/lex_policy.py",
+        asset,
+    )
+    files = {path: path.replace("talklib/", "probe_pkg/") for path in paths}
+    code = """
+import contextlib, importlib, io, json, pathlib, sys
+from unittest.mock import patch
+root, package_dir, asset = map(pathlib.Path, sys.argv[1:])
+sys.path.insert(0, str(root))
+package = package_dir.name
+chunk = importlib.import_module(package + ".bracket_chunk")
+roles = importlib.import_module(package + ".bracket_roles")
+tokenizer = importlib.import_module(package + ".tokenizer")
+assert pathlib.Path(chunk.__file__).resolve() == package_dir / "bracket_chunk.py"
+assert pathlib.Path(roles.__file__).resolve() == package_dir / "bracket_roles.py"
+assert pathlib.Path(tokenizer.__file__).resolve() == package_dir / "tokenizer.py"
+assert roles.bc is chunk
+outputs = []
+# Use an explicit synthetic byte counter: this is a routing/relocation
+# regression, not a real tokenizer measurement. No model downloads.
+with patch.object(tokenizer, "tiktoken_counter", return_value=lambda s: len(s.encode("utf-8"))) as counter:
+    for entry in (chunk, roles):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            assert entry.main(["--corpus", str(asset.parent), "--json"]) == 0
+        outputs.append(json.loads(out.getvalue()))
+    assert counter.call_count == 2
+    assert all(call.args == ("o200k_base",) and call.kwargs == {"leading_space": False}
+               for call in counter.call_args_list)
+from MorphoGrammarMinimal import morpho_grammar_minimal as mz
+assert pathlib.Path(mz.__file__).resolve() == root / "MorphoGrammarMinimal/morpho_grammar_minimal.py"
+assert outputs[0]["rows"]["raw:base"]["bytes"] == len(asset.read_text(encoding="utf-8").encode("utf-8"))
+assert outputs[0]["rows"]["comp:base"] == outputs[1]["A"]
+if package != "talklib":
+    assert not any(name == "talklib" or name.startswith("talklib.") for name in sys.modules)
+print(json.dumps(outputs, sort_keys=True, ensure_ascii=True))
+"""
+    observations = []
+
+    def observe(workspace, placements):
+        cwd = workspace / "empty"
+        cwd.mkdir()
+        env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ}
+        env.update({key: str(cwd) for key in ("HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR")})
+        result = cli.run_command_bytes(
+            cli.Command((sys.executable, "-I", "-S", "-B", "-c", code, str(workspace),
+                         str(placements["talklib/bracket_chunk.py"].parent), str(placements[asset]))),
+            cwd=cwd, env=cli.build_env(env, inherit=False), stdin=b"",
+            timeout=30, max_output_bytes=64 * 1024, allowed_codes=(0,),
+        )
+        observations.append(result.stdout)
+        return result.stdout
+
+    before = {name: (ROOT / name).read_bytes() for name in files}
+    report = xp.relocation_probe(ROOT, files, observe=observe)
+    record_property("relocation_report", json.dumps(report, sort_keys=True))
+    record_property("measurement_policy", "synthetic UTF-8 byte counter, not measured tokens")
+    assert report["status"] == "pass", report
+    assert report["candidate_attempted"] is True, report
+    assert report["mutation_plan"] == {
+        "workspace_root_changed": True, "relative_paths_changed": 4,
+        "contents_changed": 0, "files_removed": 0,
+    }, report
+    assert len(observations) == 2 and observations[0] == observations[1]
+    assert report["baseline_sha256"] == report["relocated_sha256"], report
+    assert before == {name: (ROOT / name).read_bytes() for name in files}
