@@ -4,7 +4,7 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "5913e123582d1f2d6bc95c031a432495c1587d45",
+      "commit": "ad06637fa52366d806e6ee9068b619ef782065a9",
       "source": "tools/fleet_check.py",
       "destination": "vendor/fleet_check.py",
       "blob_sha": "56fca8e7c0b4b6f865c6c000a7e39254528938b5",
@@ -67,7 +67,7 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "f5d7f92534dbd88715c96457129fde23ab1c7ab6",
+      "commit": "ad06637fa52366d806e6ee9068b619ef782065a9",
       "source": "tests/fixtures/lean/lean-toolchain",
       "destination": "formal/lean-toolchain",
       "blob_sha": "00f848359b1cdaf7c12cd6b7acc5b4364752e154",
@@ -85,11 +85,11 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "afa99d645c68802fd31c135e59b66777a13c946d",
+      "commit": "ad06637fa52366d806e6ee9068b619ef782065a9",
       "source": "templates/agents/TalkCompress.md",
       "destination": "AGENTS.md",
-      "blob_sha": "34c7a6b4112157d4178c357bb9293bf90f5772c1",
-      "sha256": "5cc42c052f566daedbe8a8aa840a866c1fa43ef2aa717adaea4716a168f0880d"
+      "blob_sha": "551361b6d88abfeadb22ba379b7da4a178445479",
+      "sha256": "b456bf54ab31b33cd28e7816c839e3277cdc90c833dabd1738a6adb134b2b647"
     },
     {
       "repository": "myon-bioinformatics/Ironmate",
