@@ -131,6 +131,100 @@ def test_grammar_and_session_without_experiment_scripts(record_property):
     assert report["status"] == "pass", report
 
 
+
+def test_relocation_snapshot_session_package(record_property):
+    """Rename internal package, not the public talkcompress.py entry contract."""
+    from shared import load_vendored
+
+    probe = load_vendored("talkcompress_xprobe", "vendor/xprobe.py")
+    cli = load_vendored("talkcompress_cli_args", "vendor/cli_args.py")
+    files = (
+        "talklib/compare_spell_alphabets.py", "talklib/snapshot_session.py",
+        "talklib/tokenizer.py", "talklib/compression_xray.py",
+        "RulePeerCodec/snapshot_delta.py", "RulePeerCodec/json_lexicon.py",
+        "RulePeerCodec/session_cost.py", "RulePeerCodec/rulebook.py",
+    )
+    entry = files[0]
+    layout = {name: name.replace("talklib/", "probe_pkg/") for name in files}
+    program = r"""
+import contextlib, importlib, io, json, pathlib, sys
+from unittest.mock import patch
+root, package_dir, cwd = map(pathlib.Path, sys.argv[1:])
+sys.path.insert(0, str(root))
+package = package_dir.name
+bench = importlib.import_module(package + ".compare_spell_alphabets")
+tokenizer = importlib.import_module(package + ".tokenizer")
+assert bench.tokenizer is tokenizer
+assert pathlib.Path(tokenizer.__file__).resolve() == package_dir / "tokenizer.py"
+assert package + ".snapshot_session" not in sys.modules
+raw = '[{"key":"東京 repeated value"},{"key":"東京 repeated value"}]'
+target = raw.replace("東京", "大阪", 1)
+first, second = cwd / "before.json", cwd / "after.json"
+first.write_bytes(raw.encode("utf-8"))
+second.write_bytes(target.encode("utf-8"))
+out = io.StringIO()
+with contextlib.redirect_stdout(out):
+    assert bench.main(["session", "--input", str(first), "--input", str(second),
+                       "--json-lexicon", "--tokenizer", "none"]) == 0
+session = json.loads(out.getvalue())
+assert session["schema"] == "talkcompress-snapshot-session/1"
+assert session["tokenizer"] is None
+assert session["results"]
+assert all(row["session_utf8"]["exact_roundtrip"] and
+           row["framed_utf8"]["exact_roundtrip"] for row in session["results"])
+snapshot = importlib.import_module(package + ".snapshot_session")
+assert pathlib.Path(snapshot.__file__).resolve() == package_dir / "snapshot_session.py"
+# Explicitly unavailable counters: exercise the real matrix routing, not
+# real token measurements or backend downloads.
+with patch.object(tokenizer, "load_counter", return_value=(None, "test unavailable")) as load:
+    matrix = snapshot.evaluate_matrix([raw, target], lexicon=True)
+assert [call.args for call in load.call_args_list] == [
+    ("o200k_base",), ("cl100k_base",), ("qwen3",)]
+assert all(call.kwargs == {"exact_wire": True} for call in load.call_args_list)
+assert not matrix["complete_tokenizer_measurement"]
+assert all(row["tokenizer"] is None for row in matrix["tokenizers"].values())
+from RulePeerCodec.snapshot_delta import make_update
+xray = importlib.import_module(package + ".compression_xray")
+assert xray.token_provider is tokenizer
+wire = make_update(raw, target)
+restored = xray.compression_xray([target], [wire], bases=[raw])
+rejected = xray.compression_xray([raw], [wire], bases=[raw])
+assert restored["complete_restoration"] and restored["integrity_wave"] == [0]
+assert not rejected["complete_restoration"] and rejected["integrity_wave"] == [1]
+if package != "talklib":
+    assert not any(n == "talklib" or n.startswith("talklib.") for n in sys.modules)
+print(json.dumps([session, matrix, restored, rejected], sort_keys=True, ensure_ascii=True))
+"""
+
+    def observe(workspace, placements):
+        import os
+
+        cwd = workspace / "empty"
+        cwd.mkdir()
+        env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ}
+        env.update({key: str(cwd) for key in ("HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR")})
+        result = cli.run_command_bytes(
+            cli.Command((sys.executable, "-I", "-S", "-B", "-c", program,
+                         str(workspace), str(placements[entry].parent), str(cwd))),
+            cwd=cwd, env=cli.build_env(env, inherit=False), stdin=b"",
+            timeout=30, max_output_bytes=256 * 1024, allowed_codes=(0,),
+        )
+        return result.stdout
+
+    before = {name: (ROOT / name).read_bytes() for name in files}
+    report = probe.relocation_probe(ROOT, layout, observe=observe)
+    record_property("snapshot_package_relocation", json.dumps(report, sort_keys=True))
+    record_property("measurement_policy", "unavailable backend; exact UTF-8 only")
+    assert report["status"] == "pass", report
+    assert report["candidate_attempted"] is True, report
+    assert report["mutation_plan"] == {
+        "workspace_root_changed": True, "relative_paths_changed": 4,
+        "contents_changed": 0, "files_removed": 0,
+    }, report
+    assert report["baseline_sha256"] == report["relocated_sha256"], report
+    assert before == {name: (ROOT / name).read_bytes() for name in files}
+
+
 def test_relocation_detects_missing_declared_import_without_legacy_alias(record_property):
     files = ("talkcompress.py", "RulePeerCodec/snapshot_delta.py")
     observed = []

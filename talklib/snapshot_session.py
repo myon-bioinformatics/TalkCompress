@@ -36,7 +36,7 @@ def _delta_pair(count):
 
 
 def evaluate(snapshots, *, tokenizer=None, tokenizer_name=None, lexicon=False, training=None):
-    from talklib.compare_spell_alphabets import MAX_BYTES, _message_codec, _select_session
+    from .compare_spell_alphabets import MAX_BYTES, _message_codec, _select_session
 
     if not 2 <= len(snapshots) <= MAX_SNAPSHOTS:
         raise ValueError("session needs 2..16 snapshots")
@@ -121,7 +121,7 @@ def evaluate_matrix(snapshots, *, lexicon=False, training=None):
     Missing backends remain missing, with a reason. No heuristic or fallback
     tokenizer is substituted. The independent UTF-8 result is always measured.
     """
-    from talklib import tokenizer
+    from . import tokenizer
 
     names = ("o200k_base", "cl100k_base", "qwen3")
     reports = {}

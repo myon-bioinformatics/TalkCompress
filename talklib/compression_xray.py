@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from typing import Any
 
-from talklib import tokenizer as token_provider
+from . import tokenizer as token_provider
 
 
 def _ratio(before: int | None, after: int | None) -> float | None:
