@@ -434,7 +434,8 @@ def test_relocation_rejects_compiler_invalid_real_bracket_local_before_observati
     assert (ROOT / source).read_bytes() == before
 
 
-def test_relocation_bracket_dependency_cli(record_property):
+@pytest.mark.parametrize("delete_tokenizer", [False, True], ids=["package", "delete-tokenizer"])
+def test_relocation_bracket_dependency_cli(delete_tokenizer, record_property):
     """Exercise lazy CLI imports, not only the pure bracket functions."""
     import json
     import os
@@ -450,7 +451,10 @@ def test_relocation_bracket_dependency_cli(record_property):
         "shared/romance_gate.py", "shared/unicode_boundary.py", "shared/lex_policy.py",
         asset,
     )
-    files = {path: path.replace("talklib/", "probe_pkg/") for path in paths}
+    tokenizer_source = "talklib/tokenizer.py"
+    files = {path: path if delete_tokenizer else path.replace("talklib/", "probe_pkg/")
+             for path in paths}
+    options = {"delete_files": [tokenizer_source]} if delete_tokenizer else {}
     code = """
 import contextlib, importlib, io, json, pathlib, sys
 from unittest.mock import patch
@@ -459,11 +463,29 @@ sys.path.insert(0, str(root))
 package = package_dir.name
 chunk = importlib.import_module(package + ".bracket_chunk")
 roles = importlib.import_module(package + ".bracket_roles")
-tokenizer = importlib.import_module(package + ".tokenizer")
 assert pathlib.Path(chunk.__file__).resolve() == package_dir / "bracket_chunk.py"
 assert pathlib.Path(roles.__file__).resolve() == package_dir / "bracket_roles.py"
-assert pathlib.Path(tokenizer.__file__).resolve() == package_dir / "tokenizer.py"
 assert roles.bc is chunk
+# Unlike the pure-function observer, both real entry points require this
+# lazy provider. Absence must be witnessed at main(), not by a setup import.
+if not (package_dir / "tokenizer.py").is_file():
+    assert package + ".tokenizer" not in sys.modules
+    for entry in (chunk, roles):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            try:
+                entry.main(["--corpus", str(asset.parent), "--json"])
+            except ImportError as exc:
+                assert exc.name in (package, package + ".tokenizer"), exc
+                assert "tokenizer" in str(exc), exc
+            else:
+                raise AssertionError("missing lazy tokenizer was not detected")
+        assert out.getvalue() == ""
+        assert package + ".tokenizer" not in sys.modules
+    print("missing-declared-cli-tokenizer:bracket_chunk,bracket_roles")
+    raise SystemExit(6)
+tokenizer = importlib.import_module(package + ".tokenizer")
+assert pathlib.Path(tokenizer.__file__).resolve() == package_dir / "tokenizer.py"
 outputs = []
 # Use an explicit synthetic byte counter: this is a routing/relocation
 # regression, not a real tokenizer measurement. No model downloads.
@@ -485,6 +507,8 @@ if package != "talklib":
 print(json.dumps(outputs, sort_keys=True, ensure_ascii=True))
 """
     observations = []
+    observed_codes = []
+    missing_receipt = b"missing-declared-cli-tokenizer:bracket_chunk,bracket_roles\n"
 
     def observe(workspace, placements):
         cwd = workspace / "empty"
@@ -495,21 +519,40 @@ print(json.dumps(outputs, sort_keys=True, ensure_ascii=True))
             cli.Command((sys.executable, "-I", "-S", "-B", "-c", code, str(workspace),
                          str(placements["talklib/bracket_chunk.py"].parent), str(placements[asset]))),
             cwd=cwd, env=cli.build_env(env, inherit=False), stdin=b"",
-            timeout=30, max_output_bytes=64 * 1024, allowed_codes=(0,),
+            timeout=30, max_output_bytes=64 * 1024,
+            allowed_codes=(0, 6) if observed_codes else (0,),
         )
+        observed_codes.append(result.returncode)
+        if result.returncode == 6 and result.stdout != missing_receipt:
+            raise RuntimeError("unexpected lazy-provider removal receipt")
         observations.append(result.stdout)
         return result.stdout
 
     before = {name: (ROOT / name).read_bytes() for name in files}
-    report = xp.relocation_probe(ROOT, files, observe=observe)
+    report = xp.relocation_probe(ROOT, files, observe=observe, **options)
     record_property("relocation_report", json.dumps(report, sort_keys=True))
     record_property("measurement_policy", "synthetic UTF-8 byte counter, not measured tokens")
-    assert report["status"] == "pass", report
+    record_property("relocation_exit_codes", json.dumps(observed_codes))
+    assert observed_codes == [0, 6 if delete_tokenizer else 0], report
     assert report["candidate_attempted"] is True, report
+    assert report["error_type"] is None, report
     assert report["mutation_plan"] == {
-        "workspace_root_changed": True, "relative_paths_changed": 4,
-        "contents_changed": 0, "files_removed": 0,
+        "workspace_root_changed": True, "relative_paths_changed": 0 if delete_tokenizer else 4,
+        "contents_changed": 0, "files_removed": int(delete_tokenizer),
     }, report
-    assert len(observations) == 2 and observations[0] == observations[1]
-    assert report["baseline_sha256"] == report["relocated_sha256"], report
+    assert len(observations) == 2
+    if delete_tokenizer:
+        from hashlib import sha256
+
+        assert report["schema"] == "xprobe-deletion/1", report
+        assert report["deleted_files"] == [tokenizer_source], report
+        assert report["status"] == "output_changed", report
+        assert observations[1] == missing_receipt
+        assert report["candidate_sha256"] == sha256(missing_receipt).hexdigest(), report
+        assert report["baseline_sha256"] != report["candidate_sha256"], report
+    else:
+        assert report["schema"] == "xprobe-relocation/1", report
+        assert report["status"] == "pass", report
+        assert observations[0] == observations[1]
+        assert report["baseline_sha256"] == report["relocated_sha256"], report
     assert before == {name: (ROOT / name).read_bytes() for name in files}
