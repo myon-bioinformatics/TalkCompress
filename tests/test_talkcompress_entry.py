@@ -225,6 +225,77 @@ print(json.dumps([session, matrix, restored, rejected], sort_keys=True, ensure_a
     assert before == {name: (ROOT / name).read_bytes() for name in files}
 
 
+def test_relocation_ai_readability_package(record_property):
+    """The offline plan must use the relocated real siblings and pinned inputs."""
+    import os
+    from shared import load_vendored
+
+    probe = load_vendored("talkcompress_xprobe", "vendor/xprobe.py")
+    cli = load_vendored("talkcompress_cli_args", "vendor/cli_args.py")
+    entry = "talklib/ai_readability.py"
+    files = (
+        entry, "talklib/paragraph_roundtrip.py", "talklib/route_benchmark.py",
+        "talklib/tokenizer.py", "scripts/roundtrip.py", "scripts/fetch_l3_model.py",
+        "shared/l3_models.json",
+        "SentenceCalibratedMosaic/fixtures/paragraph_judge/sources.json",
+        "SentenceCalibratedMosaic/fixtures/paragraph_judge/para20261113_seed1_pack.json",
+    )
+    layout = {name: name.replace("talklib/", "probe_pkg/") for name in files}
+    program = r"""
+import importlib, pathlib, sys
+root, package_dir = map(pathlib.Path, sys.argv[1:])
+sys.path.insert(0, str(root))
+package = package_dir.name
+ar = importlib.import_module(package + ".ai_readability")
+for attr, name in ((ar.pr, "paragraph_roundtrip"), (ar.route_benchmark, "route_benchmark"),
+                   (ar.pr.tokenizer, "tokenizer")):
+    assert attr is importlib.import_module(package + "." + name)
+    assert pathlib.Path(attr.__file__).resolve() == package_dir / (name + ".py")
+from scripts import fetch_l3_model, roundtrip
+assert ar.model_files is fetch_l3_model
+assert ar.pr.norm is roundtrip.norm
+if package != "talklib":
+    assert not any(n == "talklib" or n.startswith("talklib.") for n in sys.modules)
+assert ar.main(["plan", "--event", "pull_request"]) == 0
+"""
+
+    def observe(workspace, placements):
+        cwd = workspace / "empty"
+        cwd.mkdir()
+        env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ}
+        env.update({key: str(cwd) for key in ("HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR")})
+        env = cli.build_env(env, inherit=False)
+
+        def run(*args):
+            return cli.run_command_bytes(
+                cli.Command((sys.executable, "-I", "-S", "-B", *args)),
+                cwd=cwd, env=env, stdin=b"", timeout=30,
+                max_output_bytes=256 * 1024, allowed_codes=(0,),
+            ).stdout
+
+        module = run("-c", program, str(workspace), str(placements[entry].parent))
+        direct = run(str(placements[entry]), "plan", "--event", "pull_request")
+        assert module == direct
+        plan = json.loads(module)
+        assert plan["preset"] == "pr-smoke" and plan["items_per_restorer"] == 39
+        assert len(json.loads(plan["restore_matrix"])["include"]) == 4
+        assert len(json.loads(plan["judge_matrix"])["include"]) == 3
+        return module
+
+    before = {name: (ROOT / name).read_bytes() for name in files}
+    report = probe.relocation_probe(ROOT, layout, observe=observe)
+    record_property("ai_readability_package_relocation", json.dumps(report, sort_keys=True))
+    record_property("measurement_policy", "offline plan only; no model download or inference")
+    assert report["status"] == "pass", report
+    assert report["candidate_attempted"] is True, report
+    assert report["mutation_plan"] == {
+        "workspace_root_changed": True, "relative_paths_changed": 4,
+        "contents_changed": 0, "files_removed": 0,
+    }, report
+    assert report["baseline_sha256"] == report["relocated_sha256"], report
+    assert before == {name: (ROOT / name).read_bytes() for name in files}
+
+
 def test_relocation_detects_missing_declared_import_without_legacy_alias(record_property):
     files = ("talkcompress.py", "RulePeerCodec/snapshot_delta.py")
     observed = []
