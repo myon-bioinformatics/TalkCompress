@@ -334,6 +334,8 @@ rows = roles.measure(corpus, lambda s: s, len)
 print(json.dumps({"rows": rows, "corpus": corpus}, sort_keys=True, ensure_ascii=True))
 """
 
+    observed_codes = []
+
     def observe(workspace, placements):
         cwd = workspace / "empty"
         cwd.mkdir()
@@ -344,8 +346,10 @@ print(json.dumps({"rows": rows, "corpus": corpus}, sort_keys=True, ensure_ascii=
                          str(workspace), str(placements[consumer]), str(placements[provider]),
                          str(placements[corpus_provider]), str(placements.get(asset, workspace / asset)))),
             cwd=cwd, env=cli.build_env(env, inherit=False), stdin=b"",
-            timeout=15, max_output_bytes=64 * 1024, allowed_codes=(0, 3, 4, 5),
+            timeout=15, max_output_bytes=64 * 1024,
+            allowed_codes=(0, 3, 4, 5) if observed_codes else (0,),
         )
+        observed_codes.append(result.returncode)
         if result.returncode == 3 and result.stdout != b"stale-provider-reference:chunks\n":
             raise RuntimeError("unexpected stale-reference receipt")
         if result.returncode == 4 and result.stdout != b"missing-declared-corpus\n":
@@ -359,6 +363,10 @@ print(json.dumps({"rows": rows, "corpus": corpus}, sort_keys=True, ensure_ascii=
     report = xp.relocation_probe(ROOT, files, observe=observe, **options)
     record_property("relocation_report", json.dumps(report, sort_keys=True))
     record_property("relocation_factors", json.dumps(list(factors)))
+    record_property("relocation_exit_codes", json.dumps(observed_codes))
+    expected_code = (5 if bindings else 4 if "delete-asset" in factors else
+                     3 if "stale-reference" in factors else 0)
+    assert observed_codes == [0, expected_code], report
     # A package move changes the three module paths. Scoped local renames and
     # the deliberately uncoordinated fault remain isolated from global renames.
     paths = (3 if "package" in factors else int("module" in factors)) + int("asset" in factors)
