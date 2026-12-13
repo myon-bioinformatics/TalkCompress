@@ -23,7 +23,7 @@ import random
 import unicodedata
 import zlib
 
-from talklib import tokenizer
+from . import tokenizer
 
 MAX_BYTES = 8192
 MAX_INTERMEDIATE = 65536
@@ -752,7 +752,7 @@ def _experiment(args, parser):
 
 def _snapshot_session(args, parser):
     from RulePeerCodec.snapshot_delta import MAX_SNAPSHOT_BYTES, read_utf8
-    from talklib.snapshot_session import MAX_SNAPSHOTS, evaluate, evaluate_matrix
+    from .snapshot_session import MAX_SNAPSHOTS, evaluate, evaluate_matrix
 
     def read(paths):
         if len(paths) > MAX_SNAPSHOTS:
