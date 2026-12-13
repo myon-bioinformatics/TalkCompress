@@ -209,6 +209,9 @@ def test_corpus_rejects_duplicate_basenames_and_invalid_utf8(tmp_path):
 def test_old_bracket_entry_files_are_removed():
     assert (ROOT / "talklib/bracket_chunk.py").is_file()
     assert (ROOT / "talklib/bracket_roles.py").is_file()
+    for name in ("bracket_chunk.py", "bracket_roles.py"):
+        old = ROOT / "scripts" / name
+        assert not old.exists() and not old.is_symlink(), old
 
 
 def _bracket_relocation_cases():
@@ -229,7 +232,12 @@ def _bracket_relocation_cases():
         pytest.param(tuple(case["factors"]), id=case["id"])
         for case in xp.relocation_factor_cases(
             ["delete-noun", "delete-quote"], seed=42, max_order=2, combination_count=1)["cases"]
-    ] + [pytest.param(("delete-asset",), id="delete-asset")]
+    ] + [
+        pytest.param(("delete-asset",), id="delete-asset"),
+        pytest.param(("delete-import-bc",), id="delete-import-bc"),
+        pytest.param(("delete-import-corpus",), id="delete-import-corpus"),
+        pytest.param(("delete-noun", "delete-quote", "delete-import-bc"), id="delete-siblings-and-import"),
+    ]
 
 
 @pytest.mark.parametrize("factors", _bracket_relocation_cases())
@@ -259,6 +267,10 @@ def test_relocation_bracket_dependency(factors, record_property):
         # remove only the declared subset from the candidate workspace.
         files.update({path: path for path in removal_targets.values()})
         options["delete_files"] = deleted
+    removed_imports = {"delete-import-bc": "bc", "delete-import-corpus": "text_corpus"}
+    bindings = [binding for factor, binding in removed_imports.items() if factor in factors]
+    if bindings:
+        options["python_import_deletions"] = {consumer: bindings}
     if "package" in factors:
         files = {name: name.replace("talklib/", "probe_pkg/") for name in files}
     if "asset" in factors:
@@ -285,12 +297,14 @@ sys.path.insert(0, str(root))
 module = ".".join(entry.relative_to(root).with_suffix("").parts)
 roles = importlib.import_module(module)
 assert pathlib.Path(roles.__file__).resolve() == entry.resolve()
-assert pathlib.Path(roles.bc.__file__).resolve() == provider.resolve()
-assert pathlib.Path(roles.text_corpus.__file__).resolve() == corpus_provider.resolve()
-assert roles.bc.text_corpus is roles.text_corpus
 sample = "in possession of good fortune, for Paris, must"
 try:
     observed = roles.apply(sample, "P2")
+except NameError as exc:
+    if exc.name != "bc" or hasattr(roles, "bc"):
+        raise
+    print("missing-declared-import:bc")
+    raise SystemExit(5)
 except AttributeError as exc:
     # Only this exact internal stale-reference fault counts as detected.
     # A broken import, timeout, assertion or unrelated AttributeError does not.
@@ -298,19 +312,29 @@ except AttributeError as exc:
         raise
     print("stale-provider-reference:chunks")
     raise SystemExit(3)
+assert pathlib.Path(roles.bc.__file__).resolve() == provider.resolve()
 assert observed == "in(possession) of({good fortune}), for(Paris), must"
 assert roles.apply("in Zu\\u0308rich for Paris, now", "P1") == "in Zürich for(Paris), now"
 try:
     corpus = roles.text_corpus.load_text_corpus(asset.parent)
+except AttributeError as exc:
+    if exc.name != "text_corpus" or exc.obj is not roles:
+        raise
+    print("missing-declared-import:text_corpus")
+    raise SystemExit(5)
 except FileNotFoundError as exc:
     if asset.exists() or exc.args != (asset.parent,):
         raise
     print("missing-declared-corpus")
     raise SystemExit(4)
+assert pathlib.Path(roles.text_corpus.__file__).resolve() == corpus_provider.resolve()
+assert roles.bc.text_corpus is roles.text_corpus
 assert corpus == {asset.name: asset.read_text(encoding="utf-8")}
 rows = roles.measure(corpus, lambda s: s, len)
 print(json.dumps({"rows": rows, "corpus": corpus}, sort_keys=True, ensure_ascii=True))
 """
+
+    observed_codes = []
 
     def observe(workspace, placements):
         cwd = workspace / "empty"
@@ -322,23 +346,32 @@ print(json.dumps({"rows": rows, "corpus": corpus}, sort_keys=True, ensure_ascii=
                          str(workspace), str(placements[consumer]), str(placements[provider]),
                          str(placements[corpus_provider]), str(placements.get(asset, workspace / asset)))),
             cwd=cwd, env=cli.build_env(env, inherit=False), stdin=b"",
-            timeout=15, max_output_bytes=64 * 1024, allowed_codes=(0, 3, 4),
+            timeout=15, max_output_bytes=64 * 1024,
+            allowed_codes=(0, 3, 4, 5) if observed_codes else (0,),
         )
+        observed_codes.append(result.returncode)
         if result.returncode == 3 and result.stdout != b"stale-provider-reference:chunks\n":
             raise RuntimeError("unexpected stale-reference receipt")
         if result.returncode == 4 and result.stdout != b"missing-declared-corpus\n":
             raise RuntimeError("unexpected corpus-removal receipt")
+        if result.returncode == 5 and result.stdout not in (
+                b"missing-declared-import:bc\n", b"missing-declared-import:text_corpus\n"):
+            raise RuntimeError("unexpected import-removal receipt")
         return result.stdout
 
     before = {name: (ROOT / name).read_bytes() for name in files}
     report = xp.relocation_probe(ROOT, files, observe=observe, **options)
     record_property("relocation_report", json.dumps(report, sort_keys=True))
     record_property("relocation_factors", json.dumps(list(factors)))
+    record_property("relocation_exit_codes", json.dumps(observed_codes))
+    expected_code = (5 if bindings else 4 if "delete-asset" in factors else
+                     3 if "stale-reference" in factors else 0)
+    assert observed_codes == [0, expected_code], report
     # A package move changes the three module paths. Scoped local renames and
     # the deliberately uncoordinated fault remain isolated from global renames.
     paths = (3 if "package" in factors else int("module" in factors)) + int("asset" in factors)
     contents = (2 if "function" in factors else
-                int(any(name in factors for name in ("module", "local", "stale-reference"))))
+                int(bool(bindings) or any(name in factors for name in ("module", "local", "stale-reference"))))
     assert report["baseline_sha256"], report
     assert report["candidate_attempted"] is True, report
     assert report["mutation_plan"] == {
@@ -347,11 +380,18 @@ print(json.dumps({"rows": rows, "corpus": corpus}, sort_keys=True, ensure_ascii=
         "contents_changed": contents,
         "files_removed": len(deleted),
     }, report
-    if deleted:
+    if deleted or bindings:
         assert report["schema"] == "xprobe-deletion/1", report
         assert report["deleted_files"] == sorted(deleted), report
         assert report["error_type"] is None, report
-        if "delete-asset" in factors:
+        if bindings:
+            from hashlib import sha256
+
+            assert report["deleted_imports"] == {consumer: sorted(bindings)}, report
+            assert report["status"] == "output_changed", report
+            receipt = f"missing-declared-import:{bindings[0]}\n".encode("ascii")
+            assert report["candidate_sha256"] == sha256(receipt).hexdigest(), report
+        elif "delete-asset" in factors:
             from hashlib import sha256
 
             assert report["status"] == "output_changed", report
