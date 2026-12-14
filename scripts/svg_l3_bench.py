@@ -78,6 +78,8 @@ def summarize(report: dict | None, requests: list[dict], expected: list[str]) ->
         problems.append(f"figures measured {names} != expected {sorted(expected)}")
     if not requests:
         problems.append("no model requests were recorded")
+    if expected and any(q.get("figure") not in expected for q in requests):
+        problems.append("model requests reference undeclared SVG figures")
     figures = []
     for r in reports:
         fig = r.get("figure", "")
@@ -88,13 +90,18 @@ def summarize(report: dict | None, requests: list[dict], expected: list[str]) ->
         for q in rows:
             if not q.get("answer_completed"):
                 tokens["unfinished_answers"] += 1
-            if "response" in q:  # the server answered; it must report token counts
-                usage = q.get("usage") or {}
-                if not isinstance(usage.get("prompt_tokens"), int) or not isinstance(usage.get("completion_tokens"), int):
-                    problems.append(f"{fig}: tokenizer counts missing in a server response")
-                    continue
-                tokens["prompt"] += usage["prompt_tokens"]
-                tokens["completion"] += usage["completion_tokens"]
+            if not isinstance(q.get("response"), dict):
+                problems.append(f"{fig}: model response missing or invalid")
+                continue
+            usage = q.get("usage")
+            if not isinstance(usage, dict) or any(
+                type(usage.get(key)) is not int or usage[key] < 0
+                for key in ("prompt_tokens", "completion_tokens")
+            ):
+                problems.append(f"{fig}: tokenizer counts missing or invalid in a server response")
+                continue
+            tokens["prompt"] += usage["prompt_tokens"]
+            tokens["completion"] += usage["completion_tokens"]
         execution = dict(r.get("execution_errors") or {})
         execution.update({f"source_control.{k}": v for k, v in
                           ((r.get("source_control") or {}).get("execution_errors") or {}).items()})
