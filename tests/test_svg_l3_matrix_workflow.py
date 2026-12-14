@@ -275,15 +275,20 @@ def test_actions_pinned_to_full_sha():
         assert re.fullmatch(r"[\w.-]+/[\w.-]+@[0-9a-f]{40}", ref), ref
 
 
-@pytest.mark.parametrize("extra", [[], [_req("wrong.svg")], [{"response": {}, "usage": {"prompt_tokens": 1, "completion_tokens": 1}}]])
-def test_each_figure_requires_its_own_request_evidence(extra):
+@pytest.mark.parametrize("extra,expected_problems", [
+    ([], ["b.svg: no model requests were recorded"]),
+    ([_req("wrong.svg")], ["model requests reference undeclared SVG figures", "b.svg: no model requests were recorded"]),
+    ([{"response": {}, "usage": {"prompt_tokens": 1, "completion_tokens": 1}}],
+     ["model requests reference undeclared SVG figures", "b.svg: no model requests were recorded"]),
+])
+def test_each_figure_requires_its_own_request_evidence(extra, expected_problems):
     report = {"reports": [
         {"figure": "a.svg", "dsl_ok": False},
         {"figure": "b.svg", "dsl_ok": True, "status": "scored"},
     ]}
     result = bench.summarize(report, [_req("a.svg")] + extra, ["a.svg", "b.svg"])
     assert result["measurement_complete"] is False
-    assert result["problems"] == ["b.svg: no model requests were recorded"]
+    assert result["problems"] == expected_problems
     assert result["figures"][0]["completed"] is True  # DSL failure is still a measured result.
     missing = result["figures"][1]
     assert missing["completed"] is False
