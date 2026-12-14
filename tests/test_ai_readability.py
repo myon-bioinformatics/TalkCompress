@@ -6,6 +6,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
+from scripts import fetch_l3_model as model_files
 from talklib import ai_readability as ar, route_benchmark
 
 
@@ -47,12 +48,12 @@ def test_presets_are_catalog_driven_and_shards_cover_once():
         ("qwen3-0.6b", "mdeberta-xnli-onnx-int8", "nli-onnx", 0, 1), ("qwen3-0.6b", "minilm-l6-xnli-onnx", "nli-onnx", 0, 1)]
     llm = json.loads(ar.plan("pr-smoke", judges=["lfm2.5-1.2b-qad"])["judge_matrix"])["include"]
     assert [(x["backend"], x["shard"], x["shards"]) for x in llm] == [("llm-logprob", s, 4) for s in range(4)]
-    assert all(x["sha256"] == ar.catalog()[x["model"]]["sha256"] for x in json.loads(p["models"])["include"])
+    assert all(x["sha256"] == model_files.load()[x["model"]]["sha256"] for x in json.loads(p["models"])["include"])
     pair = ar.plan("full-pair", shards=2, judges=["qwen-0.5b"])
     assert pair["items_per_restorer"] == 180 and len(json.loads(pair["restore_matrix"])["include"]) == 4
     assert json.loads(pair["restorer_matrix"]) == {"restorer": ["qwen3-0.6b", "qwen3-1.7b"]}
     for name, cfg in ar.PRESETS.items():  # every preset resolves against the catalog
-        assert all(k in ar.catalog() for k in [*cfg["restorers"], *ar.DEFAULTS["judges"]]), name
+        assert all(k in model_files.load() for k in [*cfg["restorers"], *ar.DEFAULTS["judges"]]), name
     items = ar.select(ar.pr.load_json(ar.pr.path("pack", 1)), 1)
     ids = [x["id"] for s in range(4) for x in ar.shard_of(items, s, 4)]
     assert sorted(ids) == sorted(x["id"] for x in items) and len(set(ids)) == len(ids)
@@ -103,7 +104,7 @@ def test_restore_merge_judge_report_end_to_end(tmp_path, url):
     r = json.loads((tmp_path / "r.json").read_text(encoding="utf-8"))
     assert r["ai_readability"] == {"status": "measured", "restorer": "qwen3-0.6b", "judges": ["rule", "lfm2.5-1.2b-qad"]}
     j = r["judges"]["lfm2.5-1.2b-qad"]
-    assert j["shards"] == 2 and j["pins"]["sha256"] == ar.catalog()["lfm2.5-1.2b-qad"]["sha256"] and j["threshold"] == 0.5
+    assert j["shards"] == 2 and j["pins"]["sha256"] == model_files.load()["lfm2.5-1.2b-qad"]["sha256"] and j["threshold"] == 0.5
     for meth, s in j["summary"].items():
         assert s["sentences"] == r["rule"][meth]["sentences"]
         assert s["rule_pass_judge_yes"] + s["rule_pass_judge_no"] == r["rule"][meth]["notation_tolerant"]
@@ -309,7 +310,7 @@ def test_report_separates_model_coverage_from_failed_recovery(tmp_path, numeric_
 # --- judge weights from GitHub Release assets (t1246u / t1247u) -----------------------------------
 
 def test_judges_come_from_this_repos_prereleases_and_cache_keys_name_the_source():
-    cat, base = ar.catalog(), "https://github.com/myon-bioinformatics/TalkCompress/releases/download/"
+    cat, base = model_files.load(), "https://github.com/myon-bioinformatics/TalkCompress/releases/download/"
     judges = [*ar.DEFAULTS["judges"], *ar.DEFAULTS["judge_candidates"]]
     assert ar.DEFAULTS["judges"] == ["mdeberta-xnli-onnx"]  # candidates never replace the default
     for k in judges:
@@ -339,7 +340,7 @@ def _release(tmp_path, monkeypatch, onnx: bytes, tok: bytes = b"{}"):
              "sha256": hashlib.sha256(onnx).hexdigest(), "url": "https://example.invalid/o/r/onnx/model.onnx",
              "backend": "nli-onnx", "release_url": rel.as_uri() + "/",
              "files": [{"filename": "onnx/tokenizer.json", "bytes": 2, "sha256": hashlib.sha256(b"{}").hexdigest()}]}
-    monkeypatch.setattr(ar, "catalog", lambda: {"j": entry})
+    monkeypatch.setattr(model_files, "load", lambda: {"j": entry})
     return rel
 
 
