@@ -93,6 +93,64 @@ def test_incomplete_measurement_fails(report, requests, expected):
     assert any(expected in p for p in s["problems"])
 
 
+@pytest.mark.parametrize("mutation,reason", [
+    ("foreign", "undeclared SVG"),
+    ("missing_figure", "undeclared SVG"),
+    ("missing_response", "response missing or invalid"),
+    ("null_response", "response missing or invalid"),
+    ("bool_prompt", "tokenizer counts"),
+    ("negative_completion", "tokenizer counts"),
+    ("invalid_usage", "tokenizer counts"),
+    ("missing_counts", "tokenizer counts"),
+    ("bool_completion", "tokenizer counts"),
+])
+def test_relocation_svg_l3_benchmark_request_evidence(mutation, reason):
+    # The declared figure inventory is independent of the observed request log.
+    report = {"reports": [{"figure": "a.svg", "dsl_ok": False}]}
+    original = _req("a.svg")
+    assert bench.summarize(report, [original], ["a.svg"])["measurement_complete"] is True
+    row = _req("a.svg")
+    if mutation == "foreign":
+        row["figure"] = "renamed.svg"
+    elif mutation == "missing_figure":
+        del row["figure"]
+    elif mutation == "missing_response":
+        del row["response"]
+        row["answer_completed"] = False
+        row["error"] = "TimeoutError"
+    elif mutation == "null_response":
+        row["response"] = None
+    elif mutation == "bool_prompt":
+        row["usage"]["prompt_tokens"] = True
+    elif mutation == "negative_completion":
+        row["usage"]["completion_tokens"] = -1
+    elif mutation == "invalid_usage":
+        row["usage"] = [10, 5]
+    elif mutation == "missing_counts":
+        row["usage"] = {}
+    elif mutation == "bool_completion":
+        row["usage"]["completion_tokens"] = False
+
+    rows = [original, row]
+    frozen = json.dumps([report, rows], sort_keys=True)
+    summary = bench.summarize(report, rows, ["a.svg"])
+    assert summary["measurement_complete"] is False
+    assert any(reason in p for p in summary["problems"])
+    assert summary["figures"][0]["tokens"]["prompt"] == 10
+    assert summary["figures"][0]["tokens"]["completion"] == 5
+    assert json.dumps([report, rows], sort_keys=True) == frozen
+
+
+def test_relocation_svg_l3_benchmark_zero_and_unfinished_are_measurements():
+    report = {"reports": [{"figure": "a.svg", "dsl_ok": False, "status": "incomplete"}]}
+    result = bench.summarize(report, [_req("a.svg", completed=False, usage=(0, 0))], ["a.svg"])
+    assert result["measurement_complete"] is True
+    assert result["figures"][0]["completed"] is False
+    assert result["figures"][0]["tokens"] == {
+        "prompt": 0, "completion": 0, "requests": 1, "unfinished_answers": 1,
+    }
+
+
 def test_summarize_cli_exit_codes(tmp_path):
     figs = tmp_path / "figs"; figs.mkdir(); (figs / "a.svg").write_text("<svg/>")
     rep = tmp_path / "r.json"; req = tmp_path / "q.jsonl"
