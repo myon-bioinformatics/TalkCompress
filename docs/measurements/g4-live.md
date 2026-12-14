@@ -5,7 +5,7 @@ The November 22 run used all Czech (8), Dutch (8) and Polish (2) winners from th
 The [per-trial report](g4-live-20261122.json) records the model revision, weight checksum, llama.cpp build, policy, input, seed, answer and score. To reproduce on Linux, download and verify the weights with the existing fetcher, then start llama.cpp b12004. Run the scorer from the repository root with the server running.
 
 ```sh
-python scripts/fetch_l3_model.py qwen-1.5b models/model.gguf
+python talklib/fetch_l3_model.py qwen-1.5b models/model.gguf
 llama-server -m models/model.gguf --host 127.0.0.1 --port 8080 --parallel 2 -t 4 -tb 4 -c 4096 -ngl 0
 # In another terminal
 uv run --locked --group session-test python scripts/live_roundtrip.py \

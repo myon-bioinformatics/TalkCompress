@@ -8,7 +8,7 @@ from __future__ import annotations
 import argparse, hashlib, json, urllib.request
 from pathlib import Path
 
-from scripts.fetch_l3_model import prepare
+from talklib.fetch_l3_model import prepare
 from shared.llama_tokenizer import token_ids
 from .rulebook import RuleBook
 from .session_cost import measure_session

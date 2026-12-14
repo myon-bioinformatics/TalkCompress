@@ -46,11 +46,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 if __spec__ is None:
     sys.path.insert(0, str(ROOT))
-from scripts import fetch_l3_model as model_files
 
 # Both the documented module CLI and the tested direct-file CLI resolve the
 # same sibling package; neither needs the original directory name.
 _package = __spec__.parent if __spec__ is not None else Path(__file__).resolve().parent.name
+model_files = import_module(".fetch_l3_model", _package)
 pr = import_module(".paragraph_roundtrip", _package)
 route_benchmark = import_module(".route_benchmark", _package)
 
@@ -258,7 +258,7 @@ def serve(model: str, models_dir: Path, llama_bin: Path | None, log: Path) -> di
     """Start llama-server on the verified GGUF (``fetch_l3_model.py``) and wait for /health."""
     entry, gguf = model_files.load()[model], models_dir / "model.gguf"
     if not gguf.is_file():
-        raise SystemExit(f"{gguf} missing; run scripts/fetch_l3_model.py {model} {gguf} first")
+        raise SystemExit(f"{gguf} missing; run talklib/fetch_l3_model.py {model} {gguf} first")
     threads, port = str(os.cpu_count() or 2), DEFAULTS["port"]
     args = ["-c", str(DEFAULTS["context"]), "-t", threads, "-tb", threads, "-ngl", "0", "--parallel", "1",
             "--jinja", "--reasoning-format", "none", "--reasoning", "off"]

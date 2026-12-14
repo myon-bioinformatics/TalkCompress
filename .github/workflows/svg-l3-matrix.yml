@@ -10,7 +10,7 @@ on:
     paths:
       - .github/workflows/svg-l3-matrix.yml
       - scripts/svg_l3_bench.py
-      - scripts/fetch_l3_model.py
+      - talklib/fetch_l3_model.py
       - shared/svg_l3.py
       - shared/svg_dsl.py
       - shared/llama_cmd.py
@@ -78,7 +78,7 @@ jobs:
       - name: Fetch or verify pinned weights (revision, bytes, SHA-256)
         env:
           MODEL: ${{ matrix.model }}
-        run: python scripts/fetch_l3_model.py "$MODEL" models/model.gguf
+        run: python talklib/fetch_l3_model.py "$MODEL" models/model.gguf
       - name: Start pinned llama.cpp (CPU, context 4096)
         env:
           MODEL: ${{ matrix.model }}

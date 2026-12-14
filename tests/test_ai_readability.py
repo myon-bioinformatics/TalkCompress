@@ -6,7 +6,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
-from scripts import fetch_l3_model as model_files
+from talklib import fetch_l3_model as model_files
 from talklib import ai_readability as ar, route_benchmark
 
 
