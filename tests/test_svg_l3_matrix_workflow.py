@@ -55,7 +55,11 @@ def test_matrix_cli_writes_github_output(tmp_path):
     assert json.loads(out.read_text().split("=", 1)[1]) == {"model": list(bench.svg_models(MODELS))}
 
 
-@pytest.mark.parametrize("mode", ["cwd", "coordinated", "shadow", "missing-catalog", "missing-provider"])
+@pytest.mark.parametrize("mode", [
+    "cwd", "coordinated", "shadow", "missing-catalog", "missing-provider",
+    "provider-package", "provider-module", "provider-function",
+    "provider-combined", "provider-uncoordinated",
+])
 def test_relocation_svg_l3_benchmark_matrix_uses_provider(tmp_path, record_property, mode):
     import os
 
@@ -76,11 +80,30 @@ def test_relocation_svg_l3_benchmark_matrix_uses_provider(tmp_path, record_prope
     if mode == "coordinated":
         layout = {name: "移設 コード/" + name for name in inputs}
         layout[entry] = "移設 コード/probe_pkg/renamed.py"
+    # Change a declared provider identifier and its known references together.
+    # Keep cwd relative to the entry root for the single-factor name trials.
+    provider_modes = {"provider-package", "provider-module", "provider-function",
+                      "provider-combined", "provider-uncoordinated"}
+    renames = {}
+    if mode in {"provider-package", "provider-combined"}:
+        layout[provider] = layout[provider].replace("talklib/", "probe_lib/")
+        renames.setdefault(entry, {})["talklib"] = "probe_lib"
+    if mode in {"provider-module", "provider-combined", "provider-uncoordinated"}:
+        layout[provider] = layout[provider].replace("fetch_l3_model.py", "probe_model.py")
+        if mode != "provider-uncoordinated":
+            renames.setdefault(entry, {})["fetch_l3_model"] = "probe_model"
+    if mode in {"provider-function", "provider-combined"}:
+        renames.setdefault(entry, {})["load"] = "probe_load"
+        renames[provider] = {"load": "probe_load"}
+    if mode == "provider-combined":
+        layout = {name: "移設 コード/" + target for name, target in layout.items()}
+        layout[entry] = "移設 コード/probe_pkg/renamed.py"
     attempts = []
 
     def observe(workspace, placements):
         candidate = bool(attempts)
-        cwd = workspace / "別 作業" if candidate else placements[entry].parent.parent
+        change_cwd = candidate and (mode not in provider_modes or mode == "provider-combined")
+        cwd = workspace / "別 作業" if change_cwd else placements[entry].parent.parent
         cwd.mkdir(exist_ok=True)
         if candidate and mode in ("shadow", "missing-catalog", "missing-provider"):
             fake = cwd / catalog
@@ -104,7 +127,8 @@ def test_relocation_svg_l3_benchmark_matrix_uses_provider(tmp_path, record_prope
 
     deleted = {"missing-catalog": catalog, "missing-provider": provider}.get(mode)
     report = probe.relocation_probe(root, layout, observe=observe,
-                                    **({"delete_files": [deleted]} if deleted else {}))
+                                    **({"delete_files": [deleted]} if deleted else {}),
+                                    **({"python_renames": renames} if renames else {}))
     record_property("svg_l3_matrix_provider_relocation", json.dumps(report, sort_keys=True))
     assert report["candidate_attempted"] is True and len(attempts) == 2, report
     assert attempts[0][1:] == (0, b"", True)
@@ -113,10 +137,22 @@ def test_relocation_svg_l3_benchmark_matrix_uses_provider(tmp_path, record_prope
         assert attempts[1][1] == 1 and attempts[1][3] is False
         error = b"FileNotFoundError" if deleted == catalog else b"ModuleNotFoundError"
         assert error in attempts[1][2]
+    elif mode == "provider-uncoordinated":
+        assert report["status"] == "relocated_failed", report
+        assert attempts[1][1] == 1 and attempts[1][3] is False
+        assert b"ModuleNotFoundError" in attempts[1][2]
     else:
         assert report["status"] == "pass", report
         assert attempts[1][1:] == (0, b"", True)
         assert report["baseline_sha256"] == report["relocated_sha256"]
+    if mode in provider_modes:
+        assert report["mutation_plan"] == {
+            "workspace_root_changed": True,
+            "relative_paths_changed": sum(name != target for name, target in layout.items()),
+            "contents_changed": len(renames),
+            "files_removed": 0,
+        }, report
+        assert report["baseline_snapshot_sha256"] != report["candidate_snapshot_sha256"]
     assert all(not workspace.exists() for workspace, *_ in attempts)
     assert inputs == {name: (root / name).read_bytes() for name in inputs}
     assert (ROOT / entry).read_bytes() == inputs[entry]
