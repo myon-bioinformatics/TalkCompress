@@ -296,6 +296,84 @@ assert ar.main(["plan", "--event", "pull_request"]) == 0
     assert before == {name: (ROOT / name).read_bytes() for name in files}
 
 
+@pytest.mark.parametrize("mode", ["cwd", "coordinated", "shadow", "missing-template"])
+def test_relocation_ai_readability_package_model_fetcher(tmp_path, record_property, mode):
+    """Exercise the real model-fetch CLI offline; a cwd shadow is not a provider asset."""
+    import os
+    from hashlib import sha256
+    from shared import load_vendored
+
+    probe = load_vendored("talkcompress_xprobe", "vendor/xprobe.py")
+    cli = load_vendored("talkcompress_cli_args", "vendor/cli_args.py")
+    entry = "scripts/fetch_l3_model.py"
+    catalog = "shared/l3_models.json"
+    template = "shared/l3_templates/probe.jinja"
+    weights, authored = b"GOOD", b"canonical template\n"
+    model = {"url": "https://example.invalid/never", "bytes": len(weights),
+             "sha256": sha256(weights).hexdigest(), "template": template}
+    inputs = {entry: (ROOT / entry).read_bytes(),
+              catalog: json.dumps({"test": model}).encode("utf-8"), template: authored}
+    root = tmp_path / "declared"
+    for name, content in inputs.items():
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
+    layout = {name: name for name in inputs}
+    if mode == "coordinated":
+        layout = {name: "移設 コード/" + name for name in inputs}
+        layout[entry] = "移設 コード/probe_pkg/model_fetch.py"
+    attempts = []
+
+    def observe(workspace, placements):
+        candidate = bool(attempts)
+        cwd = workspace / "別 作業" if candidate else placements[entry].parent.parent
+        cwd.mkdir(exist_ok=True)
+        if candidate and mode in ("shadow", "missing-template"):
+            for name, data in ((catalog, json.dumps({"test": dict(model, marker="shadow")}).encode()),
+                               (template, b"wrong template\n")):
+                path = cwd / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(data)
+        # A verified cache hit avoids all network access, while a relative
+        # destination must still be resolved against the caller's cwd.
+        (cwd / "model.gguf").write_bytes(weights)
+        env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ}
+        env.update({key: str(cwd) for key in ("HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR")})
+        result = cli.run_command_bytes(
+            cli.Command((sys.executable, "-I", "-S", "-B", str(placements[entry]), "test", "model.gguf")),
+            cwd=cwd, env=cli.build_env(env, inherit=False), stdin=b"", timeout=20,
+            max_output_bytes=16384, allowed_codes=(0, 1),
+        )
+        receipt = cwd / "model.gguf.provenance.json"
+        attempts.append((workspace, result.returncode, result.stderr, receipt.is_file()))
+        assert (cwd / "model.gguf").read_bytes() == weights
+        if result.returncode:
+            raise RuntimeError("model-fetch CLI failed")
+        assert json.loads(result.stdout) == {"model_id": "test", "bytes": 4}
+        observed = json.loads(receipt.read_bytes())
+        assert observed == dict(model, model_id="test", sha256_verified=True,
+                                template_sha256=sha256(authored).hexdigest(), reasoning="off")
+        return json.dumps(observed, sort_keys=True).encode()
+
+    report = probe.relocation_probe(root, layout, observe=observe,
+                                    **({"delete_files": [template]} if mode == "missing-template" else {}))
+    record_property("model_fetcher_relocation", json.dumps(report, sort_keys=True))
+    assert report["candidate_attempted"] is True and len(attempts) == 2, report
+    assert attempts[0][1:] == (0, b"", True)
+    if mode == "missing-template":
+        assert report["status"] == "deletion_failed", report
+        assert attempts[1][1] == 1 and b"FileNotFoundError" in attempts[1][2]
+        assert attempts[1][3] is False
+    else:
+        assert report["status"] == "pass", report
+        assert attempts[1][1:] == (0, b"", True)
+        assert report["baseline_sha256"] == report["relocated_sha256"]
+        assert report["mutation_plan"]["relative_paths_changed"] == (3 if mode == "coordinated" else 0)
+    assert all(not workspace.exists() for workspace, *_ in attempts)
+    assert inputs == {name: (root / name).read_bytes() for name in inputs}
+    assert (ROOT / entry).read_bytes() == inputs[entry]
+
+
 def test_relocation_detects_missing_declared_import_without_legacy_alias(record_property):
     files = ("talkcompress.py", "RulePeerCodec/snapshot_delta.py")
     observed = []
