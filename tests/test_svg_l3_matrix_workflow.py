@@ -105,6 +105,94 @@ def test_summarize_cli_exit_codes(tmp_path):
     assert run_command(Command(cmd), cwd=ROOT).returncode == 1
 
 
+
+@pytest.mark.parametrize("mode", ["cwd", "coordinated", "shadow"])
+def test_relocation_svg_l3_benchmark_uses_declared_figures(tmp_path, record_property, mode):
+    import os
+
+    probe = load_vendored("talkcompress_xprobe", "vendor/xprobe.py")
+    entry = "scripts/svg_l3_bench.py"
+    figure = (bench.FIGURES / "a.svg").as_posix()
+    inputs = {
+        entry: (ROOT / entry).read_bytes(),
+        figure: b"<svg/>",
+        "report.json": json.dumps({"reports": [{"figure": "a.svg", "dsl_ok": False}]}).encode(),
+        "requests.jsonl": (json.dumps(_req("a.svg")) + "\n").encode(),
+    }
+    root = tmp_path / "declared"
+    for name, data in inputs.items():
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+    layout = {name: name for name in inputs}
+    if mode == "coordinated":
+        layout = {name: "移設 コード/" + name for name in inputs}
+        layout[entry] = "移設 コード/probe_pkg/renamed.py"
+    attempts = []
+
+    def observe(workspace, placements):
+        cwd = workspace / "別 作業" if attempts else placements[entry].parent.parent
+        cwd.mkdir(exist_ok=True)
+        if attempts and mode == "shadow":
+            fake = cwd / bench.FIGURES / "b.svg"
+            fake.parent.mkdir(parents=True)
+            fake.write_text("<svg/>", encoding="utf-8")
+        env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ}
+        env.update({key: str(cwd) for key in ("HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR")})
+        attempts.append(workspace)
+        result = _cli_args.run_command_bytes(
+            Command((sys.executable, "-I", "-S", "-B", str(placements[entry]), "summarize",
+                     str(placements["report.json"]), str(placements["requests.jsonl"]), "--out-dir", "out")),
+            cwd=cwd, env=_cli_args.build_env(env, inherit=False), stdin=b"", timeout=20,
+            max_output_bytes=16384, allowed_codes=(0, 1),
+        )
+        assert result.returncode == 0, result.stderr
+        summary = json.loads((cwd / "out/summary.json").read_bytes())
+        assert summary["measurement_complete"] is True and summary["problems"] == []
+        assert [(f["figure"], f["dsl_ok"]) for f in summary["figures"]] == [("a.svg", False)]
+        assert (cwd / "out/summary.md").read_bytes() == result.stdout
+        return json.dumps(summary, sort_keys=True).encode()
+
+    report = probe.relocation_probe(root, layout, observe=observe)
+    record_property("svg_l3_benchmark_relocation", json.dumps(report, sort_keys=True))
+    assert report["status"] == "pass" and report["candidate_attempted"] is True, report
+    assert report["baseline_sha256"] == report["relocated_sha256"]
+    assert len(attempts) == 2 and all(not workspace.exists() for workspace in attempts)
+    assert inputs == {name: (root / name).read_bytes() for name in inputs}
+    assert (ROOT / entry).read_bytes() == inputs[entry]
+
+
+@pytest.mark.parametrize("directory", ["missing", "empty", "populated"])
+def test_relocation_svg_l3_benchmark_explicit_figures(tmp_path, directory):
+    import os
+
+    figures = tmp_path / "figures"
+    if directory != "missing":
+        figures.mkdir()
+    populated = directory == "populated"
+    if populated:
+        (figures / "a.svg").write_text("<svg/>", encoding="utf-8")
+    report = tmp_path / "report.json"
+    report.write_text(json.dumps({"reports": [{"figure": "a.svg", "dsl_ok": False}] if populated else []}),
+                      encoding="utf-8")
+    requests = tmp_path / "requests.jsonl"
+    requests.write_text(json.dumps(_req("a.svg")) + "\n", encoding="utf-8")
+    env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ}
+    env.update({key: str(tmp_path) for key in ("HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR")})
+    result = _cli_args.run_command_bytes(
+        Command((sys.executable, "-I", "-S", "-B", str(ROOT / "scripts/svg_l3_bench.py"),
+                 "summarize", str(report), str(requests), "--out-dir", "out", "--figures", "figures")),
+        cwd=tmp_path, env=_cli_args.build_env(env, inherit=False), stdin=b"", timeout=20,
+        max_output_bytes=16384, allowed_codes=(0, 1),
+    )
+    summary = json.loads((tmp_path / "out/summary.json").read_bytes())
+    assert result.returncode == (0 if populated else 1)
+    assert summary["measurement_complete"] is populated
+    assert summary["problems"] == ([] if populated else ["no expected SVG figures were declared"])
+    if not populated:
+        assert bench.summarize({"reports": []}, [_req("a.svg")], [])["measurement_complete"] is False
+
+
 def test_workflow_matches_issue_87_decisions():
     text = WORKFLOW.read_text(encoding="utf-8")
     assert 'LLAMA_MAX_TOKENS: "2048"' in text and 'LLAMA_CONTEXT: "4096"' in text

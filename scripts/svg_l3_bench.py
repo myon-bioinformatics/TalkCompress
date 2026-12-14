@@ -69,6 +69,8 @@ def _probe(block: dict | None) -> dict | None:
 def summarize(report: dict | None, requests: list[dict], expected: list[str]) -> dict:
     problems: list[str] = []
     reports = (report or {}).get("reports", [])
+    if not expected:
+        problems.append("no expected SVG figures were declared")
     if report is None:
         problems.append("svg_l3 report missing")
     names = sorted(r.get("figure", "") for r in reports)
@@ -146,7 +148,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("report", type=Path)
     s.add_argument("requests", type=Path)
     s.add_argument("--out-dir", type=Path, required=True)
-    s.add_argument("--figures", type=Path, default=FIGURES)
+    s.add_argument("--figures", type=Path, default=Path(__file__).resolve().parents[1] / FIGURES)
     args = parser.parse_args(argv)
     if args.cmd == "matrix":
         try:
