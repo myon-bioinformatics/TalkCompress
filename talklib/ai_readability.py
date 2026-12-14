@@ -54,7 +54,6 @@ _package = __spec__.parent if __spec__ is not None else Path(__file__).resolve()
 pr = import_module(".paragraph_roundtrip", _package)
 route_benchmark = import_module(".route_benchmark", _package)
 
-CATALOG = ROOT / "shared/l3_models.json"
 DEFAULTS = {
     # 暫定 (provisional) judge, not decided by myon: mDeBERTa-v3-base XNLI (fp32 ONNX, bidirectional entailment,
     # min of both directions, threshold 0.5): 88.2% vs 3bot's reference labels, 0 output tokens (judge-model/3bot
@@ -125,10 +124,6 @@ def out(obj) -> int:
     return 0
 
 
-def catalog() -> dict:
-    return json.loads(CATALOG.read_text(encoding="utf-8"))
-
-
 def write(path: Path, obj) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(obj, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
@@ -164,7 +159,7 @@ def plan(preset: str = DEFAULT_PRESET, *, restorers: list[str] | None = None, ju
     for k, v in {"restorers": restorers, "judges": judges, "per_lang": per_lang, "shards": shards, "llama": llama}.items():
         if v not in (None, [], ""):
             cfg[k] = v
-    cat = catalog()
+    cat = model_files.load()
     unknown = [k for k in [*cfg["restorers"], *cfg["judges"]] if k not in cat]
     if unknown or cfg["shards"] < 1 or not cfg["judges"] or not cfg["restorers"] or cfg["llama"] not in ("image", "build"):
         raise SystemExit(f"bad plan {cfg}; unknown catalog keys={unknown}")
@@ -195,7 +190,7 @@ def local_name(entry: dict, filename: str) -> str:
 
 def cache_key(key: str) -> str:
     """actions/cache key: the source is part of it, so switching HF -> Release really downloads once."""
-    e = catalog()[key]
+    e = model_files.load()[key]
     tag = e["release_url"].rstrip("/").rsplit("/", 1)[1] if e.get("release_url") else ""
     return "-".join(x for x in ("model", key, e["sha256"], tag) if x)
 
@@ -206,7 +201,7 @@ def fetch(key: str, dest: Path) -> dict:
     A GGUF lands as ``dest/model.gguf`` (what ``serve`` expects); multi-file entries (``files``, e.g. an ONNX
     model with its tokenizer) keep their repository paths under ``dest``.
     """
-    entry = catalog()[key]
+    entry = model_files.load()[key]
     gguf = entry["filename"].endswith(".gguf")
     # Judge weights come from this repository's prerelease assets (catalog "release_url", t1246u), so CI does
     # not depend on the HF CDN; "url" stays the HF source of the same bytes (provenance, same SHA-256).
@@ -261,7 +256,7 @@ def llama_pin(llama_bin: Path | None) -> dict:
 
 def serve(model: str, models_dir: Path, llama_bin: Path | None, log: Path) -> dict:
     """Start llama-server on the verified GGUF (``fetch_l3_model.py``) and wait for /health."""
-    entry, gguf = catalog()[model], models_dir / "model.gguf"
+    entry, gguf = model_files.load()[model], models_dir / "model.gguf"
     if not gguf.is_file():
         raise SystemExit(f"{gguf} missing; run scripts/fetch_l3_model.py {model} {gguf} first")
     threads, port = str(os.cpu_count() or 2), DEFAULTS["port"]
@@ -363,7 +358,7 @@ def head_sha() -> str | None:
 
 
 def provenance(model: str, llama: dict) -> dict:
-    entry = catalog()[model]
+    entry = model_files.load()[model]
     inputs = {p.name: model_files.file_sha(p) for p in (pr.SOURCES, pr.path("items"), pr.path("pack", DEFAULTS["seed"]))}
     return {"model": model, **{k: entry[k] for k in ("repository", "revision", "filename", "bytes", "sha256")},
             **{k: llama[k] for k in llama if k.startswith(("llama", "binary"))},
@@ -541,13 +536,13 @@ JUDGE_BACKENDS = {"nli-onnx": _nli_onnx, "llm-logprob": _llm_logprob}
 
 
 def backend_of(key: str) -> str:
-    return catalog()[key].get("backend", "llm-logprob")
+    return model_files.load()[key].get("backend", "llm-logprob")
 
 
 def judge(merged: dict, model: str, url: str, llama: dict, shard: int = 0, shards: int = 1,
           model_dir: Path | None = None) -> dict:
     """Score every aligned (gold, restored) sentence pair with a confidence in [0, 1]."""
-    entry, backend = catalog()[model], backend_of(model)
+    entry, backend = model_files.load()[model], backend_of(model)
     todo = shard_of([p for p in merged["pairs"] if p["gold_index"] and p["got_index"]], shard, shards)
     t0 = time.monotonic()
     rows = JUDGE_BACKENDS[backend](todo, entry, model_dir or ROOT / "models" / model, url)
