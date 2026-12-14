@@ -40,14 +40,19 @@ from __future__ import annotations
 import argparse, glob, json, math, os, platform, re, shutil, subprocess, sys, time, urllib.error, urllib.request
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from importlib import import_module
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-if __package__ in (None, ""):
+if __spec__ is None:
     sys.path.insert(0, str(ROOT))
-from talklib import paragraph_roundtrip as pr  # noqa: E402  (pack, prompt, rule scoring: shared, not copied)
 from scripts import fetch_l3_model as model_files
-from talklib import route_benchmark
+
+# Both the documented module CLI and the tested direct-file CLI resolve the
+# same sibling package; neither needs the original directory name.
+_package = __spec__.parent if __spec__ is not None else Path(__file__).resolve().parent.name
+pr = import_module(".paragraph_roundtrip", _package)
+route_benchmark = import_module(".route_benchmark", _package)
 
 CATALOG = ROOT / "shared/l3_models.json"
 DEFAULTS = {

@@ -48,6 +48,7 @@ import argparse, difflib, hashlib, json, os, random, re, subprocess, sys, unicod
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from importlib import import_module
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -56,10 +57,12 @@ SOURCES = DIR / "sources.json"
 RUN = "para20261113"
 SEEDS = (1, 2, 3)
 
-if __name__ == "__main__" and not __package__:
+if __spec__ is None:
     sys.path.insert(0, str(ROOT))
 from scripts.roundtrip import norm  # noqa: E402  (same normaliser as the sentence round-trips)
-from talklib import tokenizer
+
+_package = __spec__.parent if __spec__ is not None else Path(__file__).resolve().parent.name
+tokenizer = import_module(".tokenizer", _package)
 
 # ---------------------------------------------------------------------------------------------
 # Official paragraph restore prompt (approved by the owner 2026-11-13, t1203). Changing the text

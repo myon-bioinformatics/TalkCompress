@@ -31,7 +31,7 @@ jobs:
             {"script":"talkcompress.py","args":["text","--pipeline","C,E","--text","um thank you for your information"]}
       - name: Library relocation acceptance (Python 3.12)
         if: ${{ !cancelled() }}
-        run: uv run --locked --python 3.12 python -m pytest -q tests/test_bracket_experiments.py tests/test_talkcompress_entry.py -k 'relocation_bracket_dependency or relocation_snapshot_session_package' --junitxml build/test-results/pytest-relocation-3.12.xml
+        run: uv run --locked --python 3.12 python -m pytest -q tests/test_bracket_experiments.py tests/test_talkcompress_entry.py -k 'relocation_bracket_dependency or relocation_snapshot_session_package or relocation_ai_readability_package' --junitxml build/test-results/pytest-relocation-3.12.xml
       - name: Preserve relocation JUnit
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
