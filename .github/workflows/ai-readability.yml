@@ -11,7 +11,7 @@ on:
     paths:
       - .github/workflows/ai-readability.yml
       - talklib/ai_readability.py
-      - scripts/fetch_l3_model.py
+      - talklib/fetch_l3_model.py
       - talklib/route_benchmark.py
       - talklib/paragraph_roundtrip.py
       - shared/llama_cmd.py
@@ -23,7 +23,7 @@ on:
     paths:
       - .github/workflows/ai-readability.yml
       - talklib/ai_readability.py
-      - scripts/fetch_l3_model.py
+      - talklib/fetch_l3_model.py
       - talklib/route_benchmark.py
       - talklib/paragraph_roundtrip.py
       - shared/llama_cmd.py

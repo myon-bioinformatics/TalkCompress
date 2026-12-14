@@ -20,13 +20,8 @@ import json
 import sys
 from pathlib import Path
 
-CATALOG = Path("shared/l3_models.json")
 DEFAULT_MODEL = "qwen-0.5b"
 FIGURES = Path("tests/fixtures/svg_l3")
-
-
-def catalog() -> dict:
-    return json.loads(CATALOG.read_text(encoding="utf-8"))
 
 
 def svg_models(models: dict) -> dict:
@@ -35,7 +30,11 @@ def svg_models(models: dict) -> dict:
 
 
 def select_models(event: str, choice: str | None, models: dict | None = None) -> list[str]:
-    models = svg_models(catalog() if models is None else models)
+    if models is None:
+        from talklib.fetch_l3_model import load
+
+        models = load()
+    models = svg_models(models)
     if event != "workflow_dispatch":
         # PR / push events never fan out to every model.
         return [DEFAULT_MODEL]
@@ -158,6 +157,8 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--figures", type=Path, default=Path(__file__).resolve().parents[1] / FIGURES)
     args = parser.parse_args(argv)
     if args.cmd == "matrix":
+        if __spec__ is None:
+            sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
         try:
             keys = select_models(args.event, args.choice)
         except ValueError as exc:

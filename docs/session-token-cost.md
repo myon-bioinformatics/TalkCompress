@@ -17,7 +17,7 @@ SHA-256 `74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db`.
 `fetch_l3_model.prepare` verifies size and SHA-256, including cache hits.
 
 ```sh
-python scripts/fetch_l3_model.py qwen-0.5b models/model.gguf
+python talklib/fetch_l3_model.py qwen-0.5b models/model.gguf
 ```
 
 Start a pinned llama.cpp server:

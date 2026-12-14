@@ -55,6 +55,74 @@ def test_matrix_cli_writes_github_output(tmp_path):
     assert json.loads(out.read_text().split("=", 1)[1]) == {"model": list(bench.svg_models(MODELS))}
 
 
+@pytest.mark.parametrize("mode", ["cwd", "coordinated", "shadow", "missing-catalog", "missing-provider"])
+def test_relocation_svg_l3_benchmark_matrix_uses_provider(tmp_path, record_property, mode):
+    import os
+
+    probe = load_vendored("talkcompress_xprobe", "vendor/xprobe.py")
+    entry = "scripts/svg_l3_bench.py"
+    provider = "talklib/fetch_l3_model.py"
+    catalog = "shared/l3_models.json"
+    models = {"qwen-0.5b": {}, "probe-other": {"lanes": ["svg-l3"]},
+              "readability": {"lanes": ["readability"]}}
+    inputs = {entry: (ROOT / entry).read_bytes(), provider: (ROOT / provider).read_bytes(),
+              catalog: json.dumps(models).encode()}
+    root = tmp_path / "declared"
+    for name, data in inputs.items():
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+    layout = {name: name for name in inputs}
+    if mode == "coordinated":
+        layout = {name: "移設 コード/" + name for name in inputs}
+        layout[entry] = "移設 コード/probe_pkg/renamed.py"
+    attempts = []
+
+    def observe(workspace, placements):
+        candidate = bool(attempts)
+        cwd = workspace / "別 作業" if candidate else placements[entry].parent.parent
+        cwd.mkdir(exist_ok=True)
+        if candidate and mode in ("shadow", "missing-catalog", "missing-provider"):
+            fake = cwd / catalog
+            fake.parent.mkdir(parents=True)
+            fake.write_text('{"shadow":{}}', encoding="utf-8")
+        env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ}
+        env.update({key: str(cwd) for key in ("HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR")})
+        result = _cli_args.run_command_bytes(
+            Command((sys.executable, "-I", "-S", "-B", str(placements[entry]),
+                     "matrix", "workflow_dispatch", "all", "--github-output", "matrix.out")),
+            cwd=cwd, env=_cli_args.build_env(env, inherit=False), stdin=b"", timeout=20,
+            max_output_bytes=16384, allowed_codes=(0, 1),
+        )
+        out = cwd / "matrix.out"
+        attempts.append((workspace, result.returncode, result.stderr, out.is_file()))
+        if result.returncode:
+            raise RuntimeError("matrix CLI failed")
+        assert json.loads(result.stdout) == {"model": ["qwen-0.5b", "probe-other"]}
+        assert out.read_bytes() == b"matrix=" + result.stdout
+        return result.stdout
+
+    deleted = {"missing-catalog": catalog, "missing-provider": provider}.get(mode)
+    report = probe.relocation_probe(root, layout, observe=observe,
+                                    **({"delete_files": [deleted]} if deleted else {}))
+    record_property("svg_l3_matrix_provider_relocation", json.dumps(report, sort_keys=True))
+    assert report["candidate_attempted"] is True and len(attempts) == 2, report
+    assert attempts[0][1:] == (0, b"", True)
+    if deleted:
+        assert report["status"] == "deletion_failed", report
+        assert attempts[1][1] == 1 and attempts[1][3] is False
+        error = b"FileNotFoundError" if deleted == catalog else b"ModuleNotFoundError"
+        assert error in attempts[1][2]
+    else:
+        assert report["status"] == "pass", report
+        assert attempts[1][1:] == (0, b"", True)
+        assert report["baseline_sha256"] == report["relocated_sha256"]
+    assert all(not workspace.exists() for workspace, *_ in attempts)
+    assert inputs == {name: (root / name).read_bytes() for name in inputs}
+    assert (ROOT / entry).read_bytes() == inputs[entry]
+    assert (ROOT / provider).read_bytes() == inputs[provider]
+
+
 def _req(fig, completed=True, usage=(10, 5)):
     row = {"figure": fig, "answer_completed": completed, "phase": "roundtrip"}
     row["response"] = {}
@@ -322,7 +390,7 @@ def test_missing_figure_requests_fail_cli_and_preserve_summary(tmp_path):
 def test_model_fetch_rejects_invalid_download_before_publish(tmp_path, monkeypatch, data):
     import hashlib
     import io
-    from scripts import fetch_l3_model as provider
+    from talklib import fetch_l3_model as provider
 
     expected = b"GOOD"
     target = tmp_path / "model.gguf"
@@ -346,7 +414,7 @@ def test_model_fetch_rejects_invalid_download_before_publish(tmp_path, monkeypat
 
 def test_model_fetch_verified_cache_uses_streaming_hash_and_rejects_corruption(tmp_path, monkeypatch):
     import hashlib
-    from scripts import fetch_l3_model as provider
+    from talklib import fetch_l3_model as provider
 
     source = tmp_path / "source.gguf"
     source.write_bytes(b"GOOD")
@@ -372,7 +440,7 @@ def test_model_fetch_verified_cache_uses_streaming_hash_and_rejects_corruption(t
 def test_model_fetch_transport_failure_cleans_temporary_file(tmp_path, monkeypatch):
     import hashlib
     import io
-    from scripts import fetch_l3_model as provider
+    from talklib import fetch_l3_model as provider
 
     class Interrupted(io.BytesIO):
         def read(self, n=-1):
