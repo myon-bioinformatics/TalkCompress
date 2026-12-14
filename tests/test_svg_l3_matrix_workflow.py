@@ -55,6 +55,53 @@ def test_matrix_cli_writes_github_output(tmp_path):
     assert json.loads(out.read_text().split("=", 1)[1]) == {"model": list(bench.svg_models(MODELS))}
 
 
+@pytest.mark.parametrize("event,choice,catalog,expected,error", [
+    ("pull_request", "all", {"qwen-0.5b": {}, "other": {}}, ["qwen-0.5b"], None),
+    ("pull_request", "all", {"other": {}}, None, "default SVG L3 model"),
+    ("push", "all", {"qwen-0.5b": {"lanes": ["readability"]}, "other": {}},
+     None, "default SVG L3 model"),
+    ("workflow_dispatch", "all", {"qwen-0.5b": {"lanes": ["readability"]}},
+     None, "no SVG L3 models were declared"),
+    ("workflow_dispatch", "all", {}, None, "no SVG L3 models were declared"),
+    ("workflow_dispatch", "other", {"other": {}}, ["other"], None),
+    ("workflow_dispatch", "all", {"other": {}}, ["other"], None),
+])
+def test_relocation_svg_l3_matrix_requires_declared_models(tmp_path, event, choice, catalog, expected, error):
+    import os
+
+    # The real entry and its declared provider are the only staged Python
+    # sources; a separate cwd must not supply a fallback catalog.
+    root = tmp_path / "移設 コード"
+    cwd = tmp_path / "別 作業"
+    cwd.mkdir()
+    entry = "scripts/svg_l3_bench.py"
+    provider = "talklib/fetch_l3_model.py"
+    inputs = {name: (ROOT / name).read_bytes() for name in (entry, provider)}
+    inputs["shared/l3_models.json"] = json.dumps(catalog).encode("utf-8")
+    for name, data in inputs.items():
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+    out = cwd / "matrix.out"
+    env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ}
+    env.update({key: str(cwd) for key in ("HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR")})
+    result = _cli_args.run_command_bytes(
+        Command((sys.executable, "-I", "-S", "-B", str(root / entry),
+                 "matrix", event, choice, "--github-output", str(out))),
+        cwd=cwd, env=_cli_args.build_env(env, inherit=False), stdin=b"", timeout=20,
+        max_output_bytes=16384, allowed_codes=(0, 2),
+    )
+    if error is not None:
+        assert result.returncode == 2 and error.encode() in result.stderr
+        assert result.stdout == b"" and not out.exists()
+    else:
+        assert result.returncode == 0 and result.stderr == b""
+        assert json.loads(result.stdout) == {"model": expected}
+        assert out.read_bytes() == b"matrix=" + result.stdout
+    assert inputs == {name: (root / name).read_bytes() for name in inputs}
+    assert all((ROOT / name).read_bytes() == inputs[name] for name in (entry, provider))
+
+
 # Generate single factors and a bounded, reproducible sample of combinations
 # using the locked xprobe provider, not a consumer-side combination engine.
 _MATRIX_PROBE = load_vendored("talkcompress_xprobe", "vendor/xprobe.py")

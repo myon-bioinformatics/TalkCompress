@@ -35,8 +35,12 @@ def select_models(event: str, choice: str | None, models: dict | None = None) ->
 
         models = load()
     models = svg_models(models)
+    if not models:
+        raise ValueError("no SVG L3 models were declared")
     if event != "workflow_dispatch":
         # PR / push events never fan out to every model.
+        if DEFAULT_MODEL not in models:
+            raise ValueError(f"default SVG L3 model {DEFAULT_MODEL!r} is not declared")
         return [DEFAULT_MODEL]
     choice = (choice or DEFAULT_MODEL).strip()
     if choice == "all":
