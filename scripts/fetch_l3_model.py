@@ -10,7 +10,8 @@ from __future__ import annotations
 import argparse, hashlib, json, sys, tempfile, urllib.request
 from pathlib import Path
 
-CATALOG = Path("shared/l3_models.json")
+ROOT = Path(__file__).resolve().parents[1]
+CATALOG = ROOT / "shared/l3_models.json"
 
 
 def load() -> dict:
@@ -66,7 +67,7 @@ def prepare(key: str, dest: Path) -> dict:
         **model,
         "model_id": key,
         "sha256_verified": True,
-        "template_sha256": file_sha(Path(template)) if template else None,
+        "template_sha256": file_sha(ROOT / template) if template else None,
         "reasoning": "off",
     }
     receipt_path.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
