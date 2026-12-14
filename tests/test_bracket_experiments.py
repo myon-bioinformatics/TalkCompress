@@ -434,6 +434,32 @@ def test_relocation_rejects_compiler_invalid_real_bracket_local_before_observati
     assert (ROOT / source).read_bytes() == before
 
 
+def test_relocation_bracket_dependency_rejects_invalid_deletion(tmp_path):
+    """The synchronized probe must reject a plan before collecting any CLI evidence."""
+    from shared import load_vendored
+
+    xp = load_vendored("talkcompress_xprobe", "vendor/xprobe.py")
+    # Controlled fixture: a string after a single import is not a docstring.
+    # Removing the import must not turn it into one.
+    source = tmp_path / "entry.py"
+    original = b'import os\n"ordinary string"\n'
+    source.write_bytes(original)
+    observed = []
+
+    def observe(workspace, placements):
+        observed.append(workspace)
+        return placements["entry.py"].read_bytes()
+
+    with pytest.raises(ValueError, match="deletion changes module docstring"):
+        xp.relocation_probe(
+            tmp_path, {"entry.py": "entry.py"}, observe=observe,
+            python_import_deletions={"entry.py": ["os"]},
+        )
+    assert observed == []
+    assert source.read_bytes() == original
+
+
+
 @pytest.mark.parametrize("delete_tokenizer", [False, True], ids=["package", "delete-tokenizer"])
 def test_relocation_bracket_dependency_cli(delete_tokenizer, record_property):
     """Exercise lazy CLI imports, not only the pure bracket functions."""
