@@ -55,15 +55,43 @@ def test_matrix_cli_writes_github_output(tmp_path):
     assert json.loads(out.read_text().split("=", 1)[1]) == {"model": list(bench.svg_models(MODELS))}
 
 
+# Generate single factors and a bounded, reproducible sample of combinations
+# using the locked xprobe provider, not a consumer-side combination engine.
+_MATRIX_PROBE = load_vendored("talkcompress_xprobe", "vendor/xprobe.py")
+_MATRIX_FACTOR_PLAN = _MATRIX_PROBE.relocation_factor_cases(
+    ["package", "module", "function", "placement", "cwd"],
+    seed=20261215, combination_count=5, max_order=3,
+)
+_MATRIX_FACTOR_CASES = {
+    "provider-" + case["id"]: case for case in _MATRIX_FACTOR_PLAN["cases"]
+}
+
+
+def test_relocation_svg_l3_benchmark_matrix_factor_plan():
+    # Independent expected IDs: an empty, truncated or duplicate plan must
+    # not silently reduce the parametrized execution coverage.
+    expected = [
+        "cwd", "function", "module", "package", "placement",
+        "function+module+placement", "function+package+placement",
+        "cwd+module+package", "package+placement", "cwd+function+module",
+    ]
+    assert _MATRIX_FACTOR_PLAN["candidate_total"] == 25
+    assert _MATRIX_FACTOR_PLAN["selected_count"] == len(expected)
+    assert [case["id"] for case in _MATRIX_FACTOR_PLAN["cases"]] == expected
+    assert list(_MATRIX_FACTOR_CASES) == ["provider-" + name for name in expected]
+    assert all(case["factors"] == case["id"].split("+")
+               for case in _MATRIX_FACTOR_PLAN["cases"])
+
+
 @pytest.mark.parametrize("mode", [
-    "cwd", "coordinated", "shadow", "missing-catalog", "missing-provider",
-    "provider-package", "provider-module", "provider-function",
+    *_MATRIX_FACTOR_CASES,
+    "coordinated", "shadow", "missing-catalog", "missing-provider",
     "provider-combined", "provider-uncoordinated",
 ])
 def test_relocation_svg_l3_benchmark_matrix_uses_provider(tmp_path, record_property, mode):
     import os
 
-    probe = load_vendored("talkcompress_xprobe", "vendor/xprobe.py")
+    probe = _MATRIX_PROBE
     entry = "scripts/svg_l3_bench.py"
     provider = "talklib/fetch_l3_model.py"
     catalog = "shared/l3_models.json"
@@ -77,32 +105,42 @@ def test_relocation_svg_l3_benchmark_matrix_uses_provider(tmp_path, record_prope
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
     layout = {name: name for name in inputs}
-    if mode == "coordinated":
-        layout = {name: "移設 コード/" + name for name in inputs}
-        layout[entry] = "移設 コード/probe_pkg/renamed.py"
-    # Change a declared provider identifier and its known references together.
-    # Keep cwd relative to the entry root for the single-factor name trials.
-    provider_modes = {"provider-package", "provider-module", "provider-function",
-                      "provider-combined", "provider-uncoordinated"}
+    case = _MATRIX_FACTOR_CASES.get(mode)
+    if case is not None:
+        factors = set(case["factors"])
+        record_property("svg_l3_matrix_factor_case", json.dumps({
+            "seed": _MATRIX_FACTOR_PLAN["seed"], "case": case,
+            "candidate_total": _MATRIX_FACTOR_PLAN["candidate_total"],
+            "selected_count": _MATRIX_FACTOR_PLAN["selected_count"],
+        }, sort_keys=True))
+    elif mode == "provider-combined":
+        factors = {"package", "module", "function", "placement", "cwd"}
+    elif mode == "provider-uncoordinated":
+        factors = {"module"}
+    elif mode == "coordinated":
+        factors = {"placement", "cwd"}
+    else:
+        factors = {"cwd"}
+    # Change each declared identifier and its known references together.
     renames = {}
-    if mode in {"provider-package", "provider-combined"}:
+    if "package" in factors:
         layout[provider] = layout[provider].replace("talklib/", "probe_lib/")
         renames.setdefault(entry, {})["talklib"] = "probe_lib"
-    if mode in {"provider-module", "provider-combined", "provider-uncoordinated"}:
+    if "module" in factors:
         layout[provider] = layout[provider].replace("fetch_l3_model.py", "probe_model.py")
         if mode != "provider-uncoordinated":
             renames.setdefault(entry, {})["fetch_l3_model"] = "probe_model"
-    if mode in {"provider-function", "provider-combined"}:
+    if "function" in factors:
         renames.setdefault(entry, {})["load"] = "probe_load"
         renames[provider] = {"load": "probe_load"}
-    if mode == "provider-combined":
+    if "placement" in factors:
         layout = {name: "移設 コード/" + target for name, target in layout.items()}
         layout[entry] = "移設 コード/probe_pkg/renamed.py"
     attempts = []
 
     def observe(workspace, placements):
         candidate = bool(attempts)
-        change_cwd = candidate and (mode not in provider_modes or mode == "provider-combined")
+        change_cwd = candidate and "cwd" in factors
         cwd = workspace / "別 作業" if change_cwd else placements[entry].parent.parent
         cwd.mkdir(exist_ok=True)
         if candidate and mode in ("shadow", "missing-catalog", "missing-provider"):
@@ -145,14 +183,15 @@ def test_relocation_svg_l3_benchmark_matrix_uses_provider(tmp_path, record_prope
         assert report["status"] == "pass", report
         assert attempts[1][1:] == (0, b"", True)
         assert report["baseline_sha256"] == report["relocated_sha256"]
-    if mode in provider_modes:
+    if not deleted:
         assert report["mutation_plan"] == {
             "workspace_root_changed": True,
             "relative_paths_changed": sum(name != target for name, target in layout.items()),
             "contents_changed": len(renames),
             "files_removed": 0,
         }, report
-        assert report["baseline_snapshot_sha256"] != report["candidate_snapshot_sha256"]
+        changed = bool(renames or any(name != target for name, target in layout.items()))
+        assert (report["baseline_snapshot_sha256"] != report["candidate_snapshot_sha256"]) == changed
     assert all(not workspace.exists() for workspace, *_ in attempts)
     assert inputs == {name: (root / name).read_bytes() for name in inputs}
     assert (ROOT / entry).read_bytes() == inputs[entry]
