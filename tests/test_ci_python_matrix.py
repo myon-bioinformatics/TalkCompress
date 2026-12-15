@@ -14,10 +14,19 @@ def test_uv_python_is_bound_to_315_for_test_job():
     assert '\n    env:\n' in test_job
     assert '\n      UV_PYTHON: "3.15"\n' in test_job
     assert '\n          python-version: "3.15"\n' in test_job
-    assert '${{ matrix.' not in test_job and 'if: ${{ !cancelled() }}' in test_job
+    assert 'if: ${{ !cancelled() }}' in test_job
+    # The only matrix axis is the lane: the full suite is two halves on separate runners, a selected run is one.
+    assert '${{ matrix.python' not in test_job and '${{ matrix.os' not in test_job
+    assert "\n      fail-fast: false\n" in test_job
+    assert ("        lane: ${{ fromJSON(needs.changes.outputs.run_all != 'false' && '[\"main\",\"heavy\"]' || '[\"main\"]') }}\n") in test_job
     assert 'uv sync' not in test_job
     assert '$GITHUB_PATH' not in test_job
-    assert 'uv run --locked --python 3.15 python -S -m scripts.ci_checks run-tests --junitxml build/test-results/pytest-3.15.xml' in test_job
+    suffix = "${{ matrix.lane == 'heavy' && '-heavy' || '' }}"
+    assert f'uv run --locked --python 3.15 python -S -m scripts.ci_checks run-tests --junitxml build/test-results/pytest-3.15{suffix}.xml --lane ${{{{ matrix.lane }}}}\n' in test_job
+    assert f'          name: junit-py3.15{suffix}\n          path: build/test-results/pytest-3.15{suffix}.xml\n' in test_job
+    collector = text.split('\n  failure-identity:\n', 1)[1]
+    assert ('"junit-py3.15/pytest-3.15.xml"{0}' in collector
+            and "needs.changes.outputs.run_all != 'false' && ',\"junit-py3.15-heavy/pytest-3.15-heavy.xml\"' || ''" in collector)
     assert 'uv run --locked pytest ' not in test_job
 
 
@@ -33,6 +42,21 @@ def test_uv_python_is_bound_to_315_for_test_job():
 def test_junit_runs_only_the_selected_files_or_falls_back(run_all, suites, expected):
     from scripts import ci_checks
     assert ci_checks.select_pytest_targets(run_all, suites) == expected
+
+
+def test_full_suite_lanes_partition_every_test_file():
+    from scripts import ci_checks
+    root = WORKFLOW.parents[2]
+    heavy = ci_checks.select_pytest_targets("true", "[]", "heavy")
+    assert heavy == list(ci_checks.HEAVY_TEST_FILES) and len(set(heavy)) == len(heavy) > 0
+    assert all((root / path).is_file() and path.startswith("tests/test_") for path in heavy)
+    # main ignores exactly the heavy files, so each test file runs in one lane and none is dropped.
+    assert ci_checks.select_pytest_targets("true", "[]", "main") == [f"--ignore={path}" for path in heavy]
+    assert ci_checks.select_pytest_targets("", "", "main") == [f"--ignore={path}" for path in heavy]
+    assert ci_checks.select_pytest_targets("false", '["ci"]', "main") == ci_checks.select_pytest_targets("false", '["ci"]')
+    for run_all, lane in (("false", "heavy"), ("true", "other")):
+        with pytest.raises(ValueError):
+            ci_checks.select_pytest_targets(run_all, "[]", lane)
 
 
 def test_runtime_guard_accepts_actual_interpreter(capsys):
@@ -73,7 +97,8 @@ def test_onto_history_ci_follows_main_and_artifact_matches_test_contract():
     job = text.split("\n  test:\n", 1)[1].split("\n  browser:", 1)[0]
     assert ("repository: myon-bioinformatics/OnTautoLogy\n          ref: main\n"
             "          fetch-depth: 0\n          path: build/onto-history\n") in job
-    assert "TALKCOMPRESS_ONTO_HISTORY_ROOT:" in job
+    assert "TALKCOMPRESS_ONTO_HISTORY_ROOT: ${{ needs.changes.outputs.run_all != 'false' && matrix.lane == 'main' && 'build/onto-history' || '' }}" in job
+    assert job.count("needs.changes.outputs.run_all != 'false' && matrix.lane == 'main'") == 3
     assert "name: onto-snapshot-history" in job
     assert "path: build/measurements/onto-snapshot-history.json" in job
     assert "workflow_dispatch:" not in text
