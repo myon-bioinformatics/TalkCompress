@@ -152,7 +152,9 @@ def cmd_svg_l3_start(*, model: str, llama_image: str, llama_context: str) -> int
         "-c", llama_context, "-t", "2", "-tb", "2", "-ngl", "0", "--parallel", "1",
         "--jinja", "--reasoning-format", "none", "--reasoning", "off", *extra,
     ]), check=True, capture=False)
-    runtime = load_vendored("talkcompress_model_prepare", "vendor/model_prepare/__init__.py")
+    from talklib.fetch_l3_model import model_runtime
+
+    runtime = model_runtime()
     try:
         runtime.LocalModelClient("http://127.0.0.1:8080").wait_ready(timeout=180)
     except runtime.ModelRuntimeError:
