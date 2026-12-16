@@ -7,9 +7,6 @@ import os
 import shutil
 import subprocess
 import sys
-import time
-import urllib.error
-import urllib.request
 from pathlib import Path
 from shared import load_vendored
 
@@ -154,16 +151,13 @@ def cmd_svg_l3_start(*, model: str, llama_image: str, llama_context: str) -> int
         "-c", llama_context, "-t", "2", "-tb", "2", "-ngl", "0", "--parallel", "1",
         "--jinja", "--reasoning-format", "none", "--reasoning", "off", *extra,
     ]), check=True, capture=False)
-    for _ in range(90):
-        try:
-            with urllib.request.urlopen("http://127.0.0.1:8080/health", timeout=2) as resp:
-                if resp.status == 200:
-                    return 0
-        except (urllib.error.URLError, OSError):
-            pass
-        time.sleep(2)
-    run_command(Command(["docker", "logs", "svg-l3-model"]), capture=False, check=False)
-    return 1
+    runtime = load_vendored("talkcompress_model_prepare", "vendor/model_prepare/__init__.py")
+    try:
+        runtime.LocalModelClient("http://127.0.0.1:8080").wait_ready(timeout=180)
+    except runtime.ModelRuntimeError:
+        run_command(Command(["docker", "logs", "svg-l3-model"]), capture=False, check=False)
+        return 1
+    return 0
 
 
 def cmd_svg_l3_measure(*, model: str) -> int:
