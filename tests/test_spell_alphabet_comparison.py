@@ -74,10 +74,15 @@ def test_invalid_roundtrip_fails_not_a_false_measurement():
         compare_bytes(b"x" * 8193, alphabet="漢😀", codec=DummyCodec)
 
 
-def test_loads_only_explicit_cccc_module(tmp_path):
+@pytest.mark.parametrize("entry", ("cacherecycle", "cccc"))
+def test_loads_only_explicit_cccc_module(tmp_path, entry):
     repo = tmp_path / "CCC"
     repo.mkdir()
-    (repo / "cacherecycle.py").write_text(
+    (repo / "pyproject.toml").write_text(
+        f'[project.scripts]\ncacherecycle = "{entry}:main"\n', encoding="utf-8")
+    other = "cccc" if entry == "cacherecycle" else "cacherecycle"
+    (repo / f"{other}.py").write_text('raise AssertionError("not declared")', encoding="utf-8")
+    (repo / f"{entry}.py").write_text(
         'def spell(data, alphabet, *, wrap=True): return "漢" + data.hex()\n'
         'def unspell(text, alphabet): return bytes.fromhex(text[1:])\n'
         'def spell_alphabet(kinds): return "漢字"\n',
@@ -94,7 +99,15 @@ def test_cli_rejects_implicit_or_unavailable_cccc_checkout(tmp_path):
         capture_output=True, text=True, cwd=ROOT, timeout=15,
     )
     assert proc.returncode == 2
-    assert "cacherecycle.py" in proc.stderr
+    assert "pyproject.toml" in proc.stderr
+
+
+@pytest.mark.parametrize("entry", ("../elsewhere:main", "cccc:other", "cccc:main"))
+def test_cccc_rejects_invalid_or_missing_declared_entry(tmp_path, entry):
+    (tmp_path / "pyproject.toml").write_text(
+        f'[project.scripts]\ncacherecycle = "{entry}"\n', encoding="utf-8")
+    with pytest.raises(ValueError, match="CaChereCyCle console entry"):
+        _load_codec(tmp_path)
 
 
 def test_optional_ssis_packer_explicitly_reduces_sequence_bytes():
@@ -290,7 +303,9 @@ def test_cli_real_loaders_are_called_only_when_explicit(tmp_path):
     ssis = tmp_path / "ssis" / "ssislib"
     cccc.mkdir()
     ssis.mkdir(parents=True)
-    (cccc / "cacherecycle.py").write_text(
+    (cccc / "pyproject.toml").write_text(
+        '[project.scripts]\ncacherecycle = "cccc:main"\n', encoding="utf-8")
+    (cccc / "cccc.py").write_text(
         "def spell(data, alphabet, *, wrap=False): return 'K' + data.hex()\n"
         "def unspell(text, alphabet): return bytes.fromhex(text[1:])\n",
         encoding="utf-8")

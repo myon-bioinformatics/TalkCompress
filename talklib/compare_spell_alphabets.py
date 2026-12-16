@@ -20,6 +20,7 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 import random
+import tomllib
 import unicodedata
 import zlib
 
@@ -126,9 +127,18 @@ def _load_packer(root):
 
 def _load_codec(root):
     """Bind CCCC's one canonical spell/unspell implementation by explicit path."""
-    path = Path(root).resolve(strict=True) / "cacherecycle.py"
-    if not path.is_file():
-        raise ValueError("--cccc-root must contain cacherecycle.py")
+    checkout = Path(root).resolve(strict=True)
+    manifest = checkout / "pyproject.toml"
+    if not manifest.is_file():
+        raise ValueError("--cccc-root must contain the CaChereCyCle pyproject.toml")
+    with manifest.open("rb") as config:
+        entry = tomllib.load(config).get("project", {}).get("scripts", {}).get("cacherecycle")
+    module_name, sep, function = entry.partition(":") if isinstance(entry, str) else ("", "", "")
+    if not sep or not module_name.isidentifier() or function != "main":
+        raise ValueError("invalid CaChereCyCle console entry in pyproject.toml")
+    path = (checkout / f"{module_name}.py").resolve()
+    if path.parent != checkout or not path.is_file():
+        raise ValueError("CaChereCyCle console entry must name a Python file in --cccc-root")
     spec = importlib.util.spec_from_file_location("compare_cccc_spell", path)
     if spec is None or spec.loader is None:
         raise ValueError("cannot load CCCC spell implementation")
