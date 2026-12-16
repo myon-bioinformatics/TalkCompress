@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from RulePeerCodec.json_packet import pack_json, unpack_json
+from RulePeerCodec.json_packet import MAX_JSON_BYTES, pack_json, unpack_json
 from RulePeerCodec.snapshot_delta import packet_json
 from talklib.compression_xray import compression_xray
 from talklib.tokenizer import load_counter
@@ -27,6 +27,18 @@ def restore(wire):
 
 
 class RequestReplay(unittest.TestCase):
+    def test_source_limit(self):
+        item = '"日本語😀",'.encode()
+        prefix = b'[' + item * ((MAX_JSON_BYTES - 4) // len(item)) + b'0]'
+        for delta in (-1, 0, 1):
+            raw = prefix.ljust(MAX_JSON_BYTES + delta)
+            report, packet = pack_json(raw)
+            if delta > 0:
+                self.assertEqual(report["status"], "over_limit")
+                self.assertIsNone(packet)
+            else:
+                self.assertEqual(unpack_json(packet), raw)
+
     def test_persist_corrupt_delete(self):
         before, wire = request_pair()
         with tempfile.TemporaryDirectory() as directory:
