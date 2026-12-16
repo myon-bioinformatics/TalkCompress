@@ -23,9 +23,8 @@ def test_pipeline_c_then_e():
     text = "um thank you for your information"
     out = c.run_pipeline(["C", "E"], text, ns())
     assert "um" not in out.lower()
-    from shared.lex_policy import INFO_GLYPH
-
-    assert "FYI" in out or "ty" in out.lower() or INFO_GLYPH in out
+    assert "FYI" in out or "ty" in out.lower()
+    assert "\u2139" not in out  # The pruned emoji must not return, even without VS16.
     assert len(out) < len(text)
 
 
@@ -50,15 +49,13 @@ def test_parse_pipeline():
 
 def test_pipeline_c_e_classic_three_animals():
     """Canonical C→E pipe for classic example (C/E alone → test_layer_features)."""
-    from shared.lex_policy import INFO_GLYPH
-
     c = load("DensityFacadeRoute.density_facade_route")
     classic = "um 私は will find out the information about three animals"
     pipe = c.run_pipeline(["C", "E"], classic, ns())
     assert "um" not in pipe.lower()
     assert "ascrt" in pipe.lower()
     assert "I'll" in pipe
-    assert INFO_GLYPH not in pipe  # ℹ️ pruned (o200k)
+    assert "\u2139" not in pipe  # ℹ️ pruned (o200k)
     assert "3匹" in pipe
     assert "information" in pipe
 

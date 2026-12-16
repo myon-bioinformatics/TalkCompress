@@ -794,7 +794,7 @@ def test_emoji_family_synced():
         list_conventions,
         validate_ledger_metrics,
     )
-    from shared.lex_policy import EMOJI_SPEC, INFO_GLYPH, emoji_ledger_rows
+    from shared.lex_policy import EMOJI_SPEC, emoji_ledger_rows
 
     assert validate_ledger_metrics(strict=True) == []
     ids = convention_ids()
@@ -848,9 +848,9 @@ def test_emoji_family_synced():
     assert apply_ledger_lex("cross mark") == "✕"
 
     assert "emoji-information" not in by_id  # pruned (o200k)
-    assert INFO_GLYPH not in apply_ledger_lex("information")
-    assert INFO_GLYPH not in apply_ledger_lex("インフォメーション")
-    assert INFO_GLYPH not in apply_ledger_lex("información")
+    assert "\u2139" not in apply_ledger_lex("information")
+    assert "\u2139" not in apply_ledger_lex("インフォメーション")
+    assert "\u2139" not in apply_ledger_lex("información")
 
     s = _load("ShorthandSessionEdge.shorthand_session_edge")
     assert "♡" not in s.compress("heart")
@@ -859,10 +859,10 @@ def test_emoji_family_synced():
     text = "thumbs up / いいね / on fire / red heart"
     assert s.compress(text) == "👍 / 👍 / 🔥 / ♡"
     assert s.compress(text, ledger=False) == text
-    assert INFO_GLYPH not in s.compress("send the information please")
+    assert "\u2139" not in s.compress("send the information please")
     # The existing FYI phrase still wins.
     assert "FYI" in s.compress("for your information please")
-    assert INFO_GLYPH not in s.compress("for your information please")
+    assert "\u2139" not in s.compress("for your information please")
 
 
 def test_select_cheapest_form_and_symbol_family():

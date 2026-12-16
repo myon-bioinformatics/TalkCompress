@@ -178,9 +178,6 @@ UNIQUE_COMPACT: dict[str, str] = {
 
 # Shared etymon clippings across EN/Latin/FR/ES/DE/IT.
 # Avoid false friends (e.g. FR nombre ≠ number).
-# INFORMATION SOURCE (U+2139 U+FE0F) was rejected by the token-cost check.
-INFO_GLYPH = "ℹ️"  # U+2139 + U+FE0F
-
 ETYMON_ALIGN: dict[str, str] = {
     "communication": "comm",
     "comunicación": "comm",
