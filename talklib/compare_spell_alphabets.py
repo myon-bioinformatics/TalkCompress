@@ -132,7 +132,9 @@ def _load_codec(root):
     if not manifest.is_file():
         raise ValueError("--cccc-root must contain the CaChereCyCle pyproject.toml")
     with manifest.open("rb") as config:
-        entry = tomllib.load(config).get("project", {}).get("scripts", {}).get("cacherecycle")
+        project = tomllib.load(config).get("project")
+        scripts = project.get("scripts") if isinstance(project, dict) else None
+        entry = scripts.get("cacherecycle") if isinstance(scripts, dict) else None
     module_name, sep, function = entry.partition(":") if isinstance(entry, str) else ("", "", "")
     if not sep or not module_name.isidentifier() or function != "main":
         raise ValueError("invalid CaChereCyCle console entry in pyproject.toml")
