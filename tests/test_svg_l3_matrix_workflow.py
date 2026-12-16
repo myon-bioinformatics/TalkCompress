@@ -523,7 +523,7 @@ def test_model_fetch_rejects_invalid_download_before_publish(tmp_path, monkeypat
             assert not target.exists()
             return super().read(n)
 
-    monkeypatch.setattr(provider.urllib.request, "urlopen",
+    monkeypatch.setattr("urllib.request.urlopen",
                         lambda url, timeout: ObservedResponse(data))
     monkeypatch.setattr(provider, "load", lambda: {"test": {
         "url": "https://example.invalid/model", "bytes": len(expected),
@@ -568,7 +568,7 @@ def test_model_fetch_transport_failure_cleans_temporary_file(tmp_path, monkeypat
         def read(self, n=-1):
             raise OSError("interrupted")
 
-    monkeypatch.setattr(provider.urllib.request, "urlopen",
+    monkeypatch.setattr("urllib.request.urlopen",
                         lambda url, timeout: Interrupted())
     with pytest.raises(OSError, match="interrupted"):
         provider.ensure_model_file("https://example.invalid/model", tmp_path / "model.gguf",

@@ -7,7 +7,7 @@ SHA-256 (also for cache hits) and writes ``DEST.provenance.json``.
 """
 from __future__ import annotations
 
-import argparse, hashlib, json, sys, tempfile, urllib.request
+import argparse, hashlib, json, runpy, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,33 +27,20 @@ def file_sha(path: Path) -> str:
 def ensure_model_file(url: str, dest: Path, *, size: int, sha256: str, label: str) -> None:
     """Verify cache hits; publish new model bytes only after size and digest checks."""
     error = f"{label}: size or SHA-256 mismatch (including cached bytes)"
-    if dest.is_file():
-        if dest.stat().st_size == size and file_sha(dest) == sha256:
-            return
-        dest.unlink()
-        raise SystemExit(error)
-
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    digest = hashlib.sha256()
-    total = 0
-    with tempfile.NamedTemporaryFile(dir=dest.parent, prefix=dest.name + ".",
-                                     suffix=".part", delete=False) as out:
-        part = Path(out.name)
-        try:
-            with urllib.request.urlopen(url, timeout=120) as response:
-                while chunk := response.read(1 << 20):
-                    total += len(chunk)
-                    if total > size:
-                        raise SystemExit(error)
-                    digest.update(chunk)
-                    out.write(chunk)
-            if total != size or digest.hexdigest() != sha256:
-                raise SystemExit(error)
-            out.close()
-            part.replace(dest)
-        finally:
-            out.close()
-            part.unlink(missing_ok=True)
+    # Direct -I -S execution and package imports share the same pinned loader.
+    load_vendored = runpy.run_path(str(ROOT / "shared/__init__.py"))["load_vendored"]
+    models = load_vendored("talkcompress_model_prepare", "vendor/model_prepare/__init__.py")
+    try:
+        models.prepare_model_file(url, dest, sha256=sha256, size=size,
+                                  max_bytes=size, retries=1)
+    except models.IntegrityError as exc:
+        # Corrupt cache entries must not be uploaded by actions/cache.
+        dest.unlink(missing_ok=True)
+        raise SystemExit(error) from exc
+    except RuntimeError as exc:
+        if isinstance(exc.__cause__, OSError):
+            raise exc.__cause__ from None
+        raise
 
 
 def prepare(key: str, dest: Path) -> dict:
