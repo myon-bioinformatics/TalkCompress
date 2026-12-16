@@ -30,18 +30,16 @@ Cross-layer pipeline/compare → tests/integration/.
 
 
 def test_layer_ownership_matrix_classic_example():
-    """Canonical C vs E alone: I'll/spelled/ℹ️ on C; E keeps long unique + articles."""
+    """Canonical C vs E alone: I'll/spelled on C; both retain the pruned information policy."""
     m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     s = _load("ShorthandSessionEdge.shorthand_session_edge")
     classic = "um 私は will find out the information about three animals"
-
-    from shared.lex_policy import INFO_GLYPH
 
     e_out = m.compress(classic)
     assert "um" in e_out.lower()
     assert "ascertain" in e_out.lower()
     assert "ascrt" not in e_out.lower()
-    assert INFO_GLYPH not in e_out  # ℹ️ is C family=emoji
+    assert "\u2139" not in e_out  # pruned (o200k)
     assert "I'll" not in e_out
     assert "I will" in e_out or " will " in f" {e_out} "
     assert "three" in e_out.lower()  # spelled nums are C-owned
@@ -53,7 +51,7 @@ def test_layer_ownership_matrix_classic_example():
     assert "I'll" in c_out
     assert "3" in c_out  # three → 3
     assert "three" not in c_out.lower()
-    assert INFO_GLYPH not in c_out  # ℹ️ pruned (o200k 1→2)
+    assert "\u2139" not in c_out  # ℹ️ pruned (o200k 1→2)
 
 
 # --- lexicon load ---
@@ -364,16 +362,16 @@ def test_shorthand_ill_and_spelled_numbers():
     assert "three" not in out2.lower()
 
 
-def test_morpho_information_to_info_glyph():
-    """information→ℹ️ is C family=emoji; E etymon no longer rewrites it."""
-    from shared.lex_policy import INFO_GLYPH, apply_etymon_align
+def test_information_emoji_stays_pruned_in_both_layers():
+    """The rejected information emoji must not reappear in either layer."""
+    from shared.lex_policy import apply_etymon_align
 
     m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
     s = _load("ShorthandSessionEdge.shorthand_session_edge")
     assert apply_etymon_align("information") == "information"
-    assert INFO_GLYPH not in m.compress("send the information please")
-    assert INFO_GLYPH not in s.compress("send the information please")
-    assert INFO_GLYPH not in s.compress("インフォメーション")
+    assert "\u2139" not in m.compress("send the information please")
+    assert "\u2139" not in s.compress("send the information please")
+    assert "\u2139" not in s.compress("インフォメーション")
 
 
 # --- MorphoGrammarMinimal closed POS inventories (articles/conj/adv/aux/prep) ---
