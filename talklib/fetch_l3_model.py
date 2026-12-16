@@ -8,6 +8,7 @@ SHA-256 (also for cache hits) and writes ``DEST.provenance.json``.
 from __future__ import annotations
 
 import argparse, hashlib, json, runpy, sys
+from importlib import import_module
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -33,7 +34,7 @@ def model_runtime():
 def ensure_model_file(url: str, dest: Path, *, size: int, sha256: str, label: str) -> None:
     """Verify cache hits; publish new model bytes only after size and digest checks."""
     error = f"{label}: size or SHA-256 mismatch (including cached bytes)"
-    models = model_runtime().model_prepare
+    models = import_module(".model_prepare", package=model_runtime().__package__)
     try:
         models.prepare_model_file(url, dest, sha256=sha256, size=size,
                                   max_bytes=size, retries=1)
