@@ -8,6 +8,11 @@ license = { text = "MIT" }
 authors = [{ name = "myon" }]
 dependencies = []
 
+
+# Source-checkout entry points for OLNM; does not install or package this repository.
+[project.entry-points."olnm.checkout"]
+talkcompress = "talkcompress:main"
+
 [dependency-groups]
 # Optional focused test profile; default/full CI remains unchanged.
 session-test = ["pytest>=8", "anyio>=4.15.1", "tiktoken"]
