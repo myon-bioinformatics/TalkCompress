@@ -104,4 +104,5 @@ jobs:
           if-no-files-found: warn
       - name: Stop model server
         if: always()
-        run: python -S -m scripts.ci_checks svg-l3-stop
+        continue-on-error: true
+        run: docker rm -f svg-l3-model

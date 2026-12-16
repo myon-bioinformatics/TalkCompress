@@ -190,3 +190,21 @@ def test_single_command_steps_use_native_providers_without_local_wrappers():
     for command in ("compile-entries", "browser-install", "browser-tests"):
         assert f"scripts.ci_checks {command}" not in text
     assert not any(hasattr(ci_checks, name) for name in ("cmd_compile_entries", "cmd_browser_install", "cmd_browser_tests"))
+
+
+def test_model_jobs_call_existing_cli_and_native_cleanup_directly():
+    from scripts import ci_checks
+
+    root = WORKFLOW.parent
+    air = (root / "ai-readability.yml").read_text(encoding="utf-8")
+    svg = (root / "svg-l3-matrix.yml").read_text(encoding="utf-8")
+    for command in ("air-stop", "air-judge-nli", "svg-l3-stop"):
+        assert f"scripts.ci_checks {command}" not in air + svg
+        assert not hasattr(ci_checks, "cmd_" + command.replace("-", "_"))
+    assert air.count("continue-on-error: true\n        env:") >= 2
+    for model in ("MODEL", "JUDGE"):
+        assert f'talklib.ai_readability stop --log "out/llama-server-${model}-$SHARD.log"' in air
+    assert "uv sync --locked --only-group judge" in air
+    assert "uv run --no-sync python -m talklib.ai_readability judge merged/readability.json" in air
+    assert '--out "out/judge-$RESTORER-$JUDGE-$SHARD.json"' in air
+    assert "if: always()\n        continue-on-error: true\n        run: docker rm -f svg-l3-model" in svg
