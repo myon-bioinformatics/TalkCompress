@@ -28,7 +28,6 @@ from shared.lex_policy import (  # noqa: E402
     apply_en_contractions,
     apply_spelled_numbers,
     apply_unique_readings,
-    emoji_default_map,
     strip_fillers,
 )
 
@@ -169,7 +168,6 @@ DEFAULT_MAP: dict[str, str] = {
     "申し訳ございません": "めんご",
     "とんでもないです": "とんでも",
     "お疲れ様でした": "おつ",
-    # emoji / signal — filled from emoji_default_map() after dict (family=emoji)
     # round-4 growth
     "please advise": "PA",
     "as discussed": "AD",
@@ -350,7 +348,6 @@ def compress(
         line_out = strip_fillers(_apply_map(line_out, sess.effective))
         # UNIQUE_READINGS + UNIQUE_COMPACT (C ownership): find out → ascrt
         line_out = apply_unique_readings(line_out, compact=True)
-        # Spelled nums after map so bare "hundred"→💯 is kept; three→3 still applies
         line_out = apply_spelled_numbers(line_out)
         # Agreed lex ledger (C): under/below→下, デコボコ→凹凸, …
         if ledger:

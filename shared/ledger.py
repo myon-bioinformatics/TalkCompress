@@ -25,8 +25,8 @@ and latin shorts (``e.g.`` / ``etc.`` / ``vs`` / ``i.e.``). Contraction rows set
 ``ledger_apply=false`` (registration only). Polarity: after C ``don't``/``can't``,
 E may fold to ``!`` / ``!can`` on a ``C,E`` pipeline.
 
-Emoji family (``family=emoji``): C-owned word→emoji shortenings (``ファイア``→``🔥``,
-``heart``/``ハート``→``♡``, …). Synced from ``EMOJI_SPEC``; ``ledger_apply=true``
+Emoji family (``family=emoji``): C-owned word→emoji shortenings (``on fire``→``🔥``,
+``red heart``→``♡``, …). Synced from ``EMOJI_SPEC``; ``ledger_apply=true``
 so ``apply_ledger_lex`` rewrites (unlike contractions). Dual metrics required;
 utf8 must shrink on the sample. Each row records ``pivot`` / ``pivot_lang``:
 multilingual aliases → pivot (default EN; JA when EN awkward) → emoji, so the
@@ -38,7 +38,7 @@ star→★ (not ⭐), cross→✕ (not ❌). Symbol family (``family=symbol``) r
 open math (≠ ∞ ± % ° …) that are not E closed POS. Cross-lang: among meaning-
 preserving candidates pick the cheapest token+bit form
 (``select_cheapest_form`` / ``policy-cross-lang-cheapest``).
-Includes ``information``→``ℹ️`` (moved from E etymon). FYI phrase stays map-first.
+The FYI phrase stays map-first. Bare ``information`` has no emoji mapping.
 
 Breakdown (``breakdown``, 内訳): one flat compact string on ``kind=lex`` — prefer short POS (``代``/``示``/``助``/``前``/…); else short tags (``連``/``熟``/``俗``/``頭``/``略``/``↓T``/``↓B``/``時``/``複``). Same expression-compact spirit as lex (1-char when clear). Not deep columns.
 """
@@ -533,7 +533,6 @@ def sync_abbrev_contraction_lex(
             json.dumps(data, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",
         )
-        load_ledger.cache_clear() if hasattr(load_ledger, "cache_clear") else None
     return data
 
 
@@ -631,7 +630,6 @@ def sync_emoji_lex(
             json.dumps(data, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",
         )
-        load_ledger.cache_clear() if hasattr(load_ledger, "cache_clear") else None
     return data
 
 
@@ -722,7 +720,6 @@ def sync_symbol_lex(
             json.dumps(data, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",
         )
-        load_ledger.cache_clear() if hasattr(load_ledger, "cache_clear") else None
     return data
 
 
@@ -800,31 +797,6 @@ def list_conventions(
             continue
         out.append(c)
     return out
-
-
-def lex_replacements(
-    path: str | Path | None = None,
-    *,
-    apply_layer: str = "C",
-) -> list[tuple[str, str]]:
-    """Flatten lex conventions for ``apply_layer`` into (from, to) pairs.
-
-    Longer ``from`` strings are listed first so phrase matches win over words.
-    Ignores gate metadata (use ``apply_ledger_lex`` for gated apply).
-    """
-    pairs: list[tuple[str, str]] = []
-    for c in list_conventions(path, kind="lex", apply_layer=apply_layer):
-        if c.get("ledger_apply") is False:
-            continue
-        to = str(c.get("to", ""))
-        if not to:
-            continue
-        for src in c.get("from") or []:
-            s = str(src)
-            if s:
-                pairs.append((s, to))
-    pairs.sort(key=lambda kv: len(kv[0]), reverse=True)
-    return pairs
 
 
 def _word_present(text: str, word: str) -> bool:
@@ -959,27 +931,13 @@ def apply_ledger_lex(
             buf = _replace_src(buf, src, dst)
         return buf
 
-    # Emoji aliases → pivot first (so ファイア→fire→🔥), then other lex, then
+    # Emoji aliases → pivot first (so いいね→thumbs up→👍), then other lex, then
     # pivot→emoji. Non-emoji lex between the two emoji passes keeps FYI-safe
     # ordering relative to other C rows; emoji end-state is still pivot→glyph.
     out = _apply_items(out, emoji_alias)
     out = _apply_items(out, items)
     out = _apply_items(out, emoji_pivot)
     return out
-
-
-def apply_ledger_lex_cached(
-    text: str,
-    path: str | Path | None = None,
-    *,
-    apply_layer: str = "C",
-    prefer_precision: bool = False,
-) -> str:
-    """Same as ``apply_ledger_lex`` (gates included). Cache is path/layer keyed."""
-    # Gates need full convention dicts; reuse apply_ledger_lex for correctness.
-    return apply_ledger_lex(
-        text, path, apply_layer=apply_layer, prefer_precision=prefer_precision
-    )
 
 
 def convention_ids(path: str | Path | None = None) -> list[str]:
