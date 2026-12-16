@@ -75,6 +75,18 @@ def test_context_gate_uses_the_declared_regex(tmp_path):
     assert G.apply_ledger_lex("BLOCKED example phrase", path) == "BLOCKED example phrase"
 
 
+def test_ledger_reloads_the_same_path_after_edits(tmp_path):
+    path = tmp_path / "ledger.json"
+    for short in ("甲", "乙"):
+        path.write_text(json.dumps({"conventions": [{
+            "kind": "lex", "apply_layer": "C", "from": ["sample"], "to": short,
+        }]}), encoding="utf-8")
+        assert G.apply_ledger_lex("sample", path) == short
+    path.write_text("{}", encoding="utf-8")
+    with pytest.raises(ValueError, match="missing conventions"):
+        G.apply_ledger_lex("sample", path)
+
+
 def test_ledger_lex_under_below_and_凹凸():
     from shared.ledger import apply_ledger_lex
 
@@ -775,7 +787,7 @@ def test_that_is_latin_owns_not_contraction():
 
 
 def test_emoji_family_synced():
-    """word→emoji is C family=emoji; pivot path; utf8 shrinks; includes ℹ️."""
+    """C owns emoji conversion through approved pivot rows in the ledger."""
     from shared.ledger import (
         apply_ledger_lex,
         convention_ids,
@@ -835,7 +847,6 @@ def test_emoji_family_synced():
     assert apply_ledger_lex("check mark") == "✓"
     assert apply_ledger_lex("cross mark") == "✕"
 
-    # information→ℹ️ is C family=emoji (sole apply; not ETYMON)
     assert "emoji-information" not in by_id  # pruned (o200k)
     assert INFO_GLYPH not in apply_ledger_lex("information")
     assert INFO_GLYPH not in apply_ledger_lex("インフォメーション")
@@ -845,9 +856,11 @@ def test_emoji_family_synced():
     assert "♡" not in s.compress("heart")
     assert "🔥" not in s.compress("ファイア")
     assert "🔥" not in s.compress("fire")
-    assert "👍" in s.compress("thumbs up")
+    text = "thumbs up / いいね / on fire / red heart"
+    assert s.compress(text) == "👍 / 👍 / 🔥 / ♡"
+    assert s.compress(text, ledger=False) == text
     assert INFO_GLYPH not in s.compress("send the information please")
-    # FYI phrase must win over bare information→ℹ️
+    # The existing FYI phrase still wins.
     assert "FYI" in s.compress("for your information please")
     assert INFO_GLYPH not in s.compress("for your information please")
 

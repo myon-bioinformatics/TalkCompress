@@ -5,7 +5,7 @@ Layer ownership (TalkCompress):
   or ``apply_unique_compact``), same-language EN contractions (``I will``→``I'll``),
   spelled EN number words → digits. Also slang / hereafter / packs.
 - **E MorphoGrammarMinimal**: ``UNIQUE_READINGS`` long form only (``compact=False``), ``ETYMON_ALIGN`` (comm/cfg/doc…;
-  information→ℹ️ is **C** ``family=emoji`` with ML→pivot→emoji), first-person / counters / articles / grammar-min.
+  emoji selection stays with C), first-person / counters / articles / grammar-min.
   Does **not** strip fillers, apply UNIQUE_COMPACT, contract ``I'll``, or digitize spelled numbers by default.
 - Helpers live here so both layers can import them; callers choose which passes to run.
 """
@@ -178,10 +178,9 @@ UNIQUE_COMPACT: dict[str, str] = {
 
 # Shared etymon clippings across EN/Latin/FR/ES/DE/IT.
 # Avoid false friends (e.g. FR nombre ≠ number).
-# INFORMATION SOURCE emoji (U+2139 U+FE0F); C family=emoji owns the rewrite (not ETYMON).
+# INFORMATION SOURCE (U+2139 U+FE0F) was rejected by the token-cost check.
 INFO_GLYPH = "ℹ️"  # U+2139 + U+FE0F
 
-# information / info / 情報 / información… → ℹ️ moved to C family=emoji (EMOJI_SPEC).
 ETYMON_ALIGN: dict[str, str] = {
     "communication": "comm",
     "comunicación": "comm",
@@ -644,11 +643,9 @@ def apply_en_contractions(text: str) -> str:
 # Spec tuple: (id_suffix, pivot, pivot_lang, from-forms, short glyph, rationale)
 # Multilingual path (C policy): ML aliases → pivot (default EN; JA when EN awkward)
 # → emoji. One pivot per emoji id. forms[0] is metrics sample (must utf8-shrink).
-# Pivot is recorded on the ledger row so 台帳を見て判断できる. Bare fire/idea/eyes/…
-# that are utf8-flat may also live in EMOJI_RUNTIME_EXTRA (DEFAULT_MAP).
+# Pivot is recorded on the ledger row so 台帳を見て判断できる.
 # Short-form priority (C policy): math/symbol first when it clearly covers meaning;
 # else emoji. Do not invent redundant new math when inventory already covers it.
-# information→ℹ️ is C emoji (not ETYMON). FYI phrase stays DEFAULT_MAP-first.
 EMOJI_SPEC: tuple[tuple[str, str, str, tuple[str, ...], str, str], ...] = (
     (
         "thumbs-up",
@@ -678,12 +675,6 @@ EMOJI_SPEC: tuple[tuple[str, str, str, tuple[str, ...], str, str], ...] = (
     ("laugh", "laugh", "en", ('laugh',), "😂", "o200k 同数・utf8 減（tie+bytes 採用）"),
     ("thinking", "thinking face", "en", ('thinking face',), "🤔", "o200k 同数・utf8 減（tie+bytes 採用）"),
 )
-
-# Token-only extras for DEFAULT_MAP (utf8 flat or ambiguous bare forms). Not ledger.
-EMOJI_RUNTIME_EXTRA: dict[str, str] = {
-    "thumbs up": "👍",  # o200k 2→1 token; covered by ledger too
-}
-
 
 def emoji_policy_rows() -> list[dict[str, Any]]:
     """C policy rows: emoji pivot path + short-form priority (math/symbol first)."""
@@ -875,29 +866,6 @@ def emoji_ledger_rows() -> list[dict[str, Any]]:
             }
         )
     return [r for r in rows if r["id"] not in LEDGER_PRUNED_O200K]
-
-
-def emoji_default_map() -> dict[str, str]:
-    """Flat long→glyph map for ShorthandSessionEdge DEFAULT_MAP (spec + runtime extras)."""
-    out: dict[str, str] = {}
-    for _sid, _pivot, _lang, forms, dst, _r in EMOJI_SPEC:
-        for f in forms:
-            key = f.lower() if f.isascii() else f
-            out[key] = dst
-            if f.isascii():
-                out[f.lower()] = dst
-    out.update(EMOJI_RUNTIME_EXTRA)
-    return out
-
-
-def emoji_pivot_alias_pairs() -> list[tuple[str, str, str]]:
-    """(alias, pivot, emoji_id) for aliases that are not the pivot itself."""
-    pairs: list[tuple[str, str, str]] = []
-    for sid, pivot, _lang, forms, _dst, _r in EMOJI_SPEC:
-        for f in forms:
-            if f != pivot:
-                pairs.append((f, pivot, f"emoji-{sid}"))
-    return pairs
 
 
 # Pure fillers (um/uh/erm/er) are still stripped anywhere. Single-word

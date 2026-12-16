@@ -8,7 +8,7 @@
 
 lex の **`breakdown`（内訳）**: 短形1つ — 品詞 `代`/`示`/`助`/`前`/…、否则 `連`/`熟`/`俗`/`頭`/`略`/`↓T`（長いENは共有短形へ；列を増やし過ぎない）。
 
-ソース・オブ・トゥルースは [`ledger/conventions.json`](ledger/conventions.json)。読込は `shared/ledger.py`。C が compress 時に適用（`--no-ledger` でオフ）。information→ℹ️ も C `family=emoji`。
+ソース・オブ・トゥルースは [`ledger/conventions.json`](ledger/conventions.json)。読込は `shared/ledger.py`。C が compress 時に適用（`--no-ledger` でオフ）。
 
 | kind | 役割 |
 | --- | --- |
@@ -108,23 +108,21 @@ uv run python -m shared.ledger --sync-contractions
 
 | 例 | pivot | 短形 | 備考 |
 | --- | --- | --- | --- |
-| ファイア / Feuer / fire / on fire | fire (en) | 🔥 | sample=ファイア（utf8 縮）。ML→fire→🔥 |
-| heart / ハート / Herz | heart (en) | ♡ | ❤️ は utf8 増のため不採用 |
-| thumbs up / いいね | thumbs up (en) | 👍 | |
-| check / チェック | check (en) | ✓ | 記号優先（✅ と同義） |
-| cross / ばつ | cross mark (en) | ✕ | 記号優先（❌ と同義；× は乗算曖昧） |
-| star / スター | star (en) | ★ | 記号優先（⭐ より ★） |
-| warning / 警告 | warning (en) | ⚠ | |
-| hundred / 百点 | hundred (en) | 💯 | |
-| information / インフォメーション 等 | information (en) | ℹ️ | 旧 ETYMON から移管；FYI 句は DEFAULT_MAP が先 |
-| not equal / infinity / … | — | ≠ ∞ ± … | `family=symbol`（E 未所有） |
+| on fire | on fire (en) | 🔥 | 単独の fire は保持 |
+| red heart | red heart (en) | ♡ | 単独の heart は保持 |
+| thumbs up / いいね | thumbs up (en) | 👍 | 日本語の別名も同じ経路で処理 |
+| check mark / check | check (en) | ✓ | 記号優先 |
+| cross mark | cross mark (en) | ✕ | 乗算記号 × との混同を避ける |
+| star | star (en) | ★ | 記号優先 |
 
-`EMOJI_SPEC`（`shared/lex_policy.py`）が単一ソース。utf8 が縮まない bare idea/eyes/… は DEFAULT_MAP の runtime extras のみ。**information→ℹ️ も C**（E etymon から移管）。
+`shared/lex_policy.py` の `EMOJI_SPEC` から台帳を同期する。
+既定のセッションでは、`--no-ledger` を指定すると `thumbs up` も `いいね` も原文のまま残る。
+`information` などの不採用語は[計測メモ](../docs/emoji-symbols-notes.md)を参照。
 
 ```bash
 uv run python -m shared.ledger --sync-emoji
 uv run python -m shared.ledger --sync-symbol
-uv run python -m shared.ledger --apply 'ハートとファイア'
+uv run python -m shared.ledger --apply 'いいね / on fire'
 ```
 
 ## Domain packs
