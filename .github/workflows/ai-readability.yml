@@ -156,10 +156,11 @@ jobs:
           PER_LANG: ${{ needs.plan.outputs.per_lang }}
         run: python3 -m scripts.ci_checks air-restore
       - if: always()
+        continue-on-error: true
         env:
           MODEL: ${{ matrix.restorer }}
           SHARD: ${{ matrix.shard }}
-        run: python3 -m scripts.ci_checks air-stop
+        run: python3 -m talklib.ai_readability stop --log "out/llama-server-$MODEL-$SHARD.log"
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -228,13 +229,19 @@ jobs:
           python-version: "3.12.15"
           enable-cache: false
       - if: matrix.backend == 'nli-onnx'
+        name: Sync locked judge group
+        run: uv sync --locked --only-group judge
+      - if: matrix.backend == 'nli-onnx'
         name: Judge this shard (NLI, locked judge group)
         env:
           JUDGE: ${{ matrix.judge }}
           RESTORER: ${{ matrix.restorer }}
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ matrix.shards }}
-        run: python3 -m scripts.ci_checks air-judge-nli
+        run: >-
+          uv run --no-sync python -m talklib.ai_readability judge merged/readability.json
+          --model "$JUDGE" --shard "$SHARD" --shards "$SHARDS"
+          --out "out/judge-$RESTORER-$JUDGE-$SHARD.json"
       - if: matrix.backend != 'nli-onnx' && needs.plan.outputs.llama == 'build'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -251,10 +258,11 @@ jobs:
           SHARDS: ${{ matrix.shards }}
         run: python3 -m scripts.ci_checks air-judge-llm
       - if: always() && matrix.backend != 'nli-onnx'
+        continue-on-error: true
         env:
           JUDGE: ${{ matrix.judge }}
           SHARD: ${{ matrix.shard }}
-        run: python3 -m scripts.ci_checks air-stop --model "$JUDGE"
+        run: python3 -m talklib.ai_readability stop --log "out/llama-server-$JUDGE-$SHARD.log"
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

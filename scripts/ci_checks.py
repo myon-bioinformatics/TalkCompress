@@ -107,27 +107,11 @@ def cmd_air_restore(*, model: str, llama: str, shard: str, shards: str, per_lang
     return 0
 
 
-def cmd_air_stop(*, model: str, shard: str) -> int:
-    run_command(Command([sys.executable, "-m", "talklib.ai_readability", "stop", "--log", f"out/llama-server-{model}-{shard}.log"]), capture=False,
-         cwd=ROOT, check=False)
-    return 0
-
-
 def cmd_air_verify_judge(*, judge: str) -> int:
     run_command(Command([sys.executable, "-m", "talklib.ai_readability", "fetch", judge]), check=True, capture=False, cwd=ROOT)
     out_dir = ROOT / "out"
     out_dir.mkdir(parents=True, exist_ok=True)
     shutil.copy2(ROOT / "models" / judge / "provenance.json", out_dir / f"weights-{judge}.json")
-    return 0
-
-
-def cmd_air_judge_nli(*, judge: str, restorer: str, shard: str, shards: str) -> int:
-    run_command(Command(["uv", "sync", "--locked", "--only-group", "judge"]), check=True, capture=False, cwd=ROOT)
-    run_command(Command([
-        "uv", "run", "--no-sync", "python", "-m", "talklib.ai_readability", "judge", "merged/readability.json",
-        "--model", judge, "--shard", shard, "--shards", shards,
-        "--out", f"out/judge-{restorer}-{judge}-{shard}.json",
-    ]), check=True, capture=False, cwd=ROOT)
     return 0
 
 
@@ -235,11 +219,6 @@ def cmd_svg_l3_collect(*, llama_image: str, llama_max_tokens: str, llama_context
     return 0
 
 
-def cmd_svg_l3_stop() -> int:
-    run_command(Command(["docker", "rm", "-f", "svg-l3-model"]), capture=False, check=False)
-    return 0
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -258,18 +237,8 @@ def main(argv: list[str] | None = None) -> int:
     ar.add_argument("--shards", default=os.environ.get("SHARDS", "1"), help="Total shards.")
     ar.add_argument("--per-lang", default=os.environ.get("PER_LANG", "0"), help="Items per language.")
 
-    as_p = sub.add_parser("air-stop", help="Stop ai-readability llama-server for this model/shard.")
-    as_p.add_argument("--model", default=os.environ.get("MODEL", ""), help="Model key.")
-    as_p.add_argument("--shard", default=os.environ.get("SHARD", "0"), help="Shard index.")
-
     avj = sub.add_parser("air-verify-judge", help="Verify judge model files and copy provenance.")
     avj.add_argument("--judge", default=os.environ.get("JUDGE", ""), help="Judge model key.")
-
-    ajn = sub.add_parser("air-judge-nli", help="Run NLI ONNX judge for a shard.")
-    ajn.add_argument("--judge", default=os.environ.get("JUDGE", ""), help="Judge model key.")
-    ajn.add_argument("--restorer", default=os.environ.get("RESTORER", ""), help="Restorer model key.")
-    ajn.add_argument("--shard", default=os.environ.get("SHARD", "0"), help="Shard index.")
-    ajn.add_argument("--shards", default=os.environ.get("SHARDS", "1"), help="Total shards.")
 
     ajl = sub.add_parser("air-judge-llm", help="Run LLM logprob judge for a shard.")
     ajl.add_argument("--judge", default=os.environ.get("JUDGE", ""), help="Judge model key.")
@@ -296,8 +265,6 @@ def main(argv: list[str] | None = None) -> int:
     slc.add_argument("--llama-max-tokens", default=os.environ.get("LLAMA_MAX_TOKENS", ""), help="Max tokens.")
     slc.add_argument("--llama-context", default=os.environ.get("LLAMA_CONTEXT", ""), help="Context size.")
 
-    sub.add_parser("svg-l3-stop", help="Remove SVG L3 container if present.")
-
     args = parser.parse_args(argv)
     if args.command == "run-tests":
         return cmd_run_tests(run_all=args.run_all, selected_suites=args.selected_suites,
@@ -305,12 +272,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "air-restore":
         return cmd_air_restore(model=args.model, llama=args.llama, shard=args.shard,
                                shards=args.shards, per_lang=args.per_lang)
-    if args.command == "air-stop":
-        return cmd_air_stop(model=args.model, shard=args.shard)
     if args.command == "air-verify-judge":
         return cmd_air_verify_judge(judge=args.judge)
-    if args.command == "air-judge-nli":
-        return cmd_air_judge_nli(judge=args.judge, restorer=args.restorer, shard=args.shard, shards=args.shards)
     if args.command == "air-judge-llm":
         return cmd_air_judge_llm(judge=args.judge, restorer=args.restorer, llama=args.llama,
                                  shard=args.shard, shards=args.shards)
@@ -325,8 +288,6 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "svg-l3-collect":
         return cmd_svg_l3_collect(llama_image=args.llama_image, llama_max_tokens=args.llama_max_tokens,
                                   llama_context=args.llama_context)
-    if args.command == "svg-l3-stop":
-        return cmd_svg_l3_stop()
     raise SystemExit(2)
 
 
