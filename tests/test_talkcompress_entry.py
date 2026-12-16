@@ -312,6 +312,9 @@ def test_relocation_ai_readability_package_model_fetcher(tmp_path, record_proper
              "sha256": sha256(weights).hexdigest(), "template": template}
     inputs = {entry: (ROOT / entry).read_bytes(),
               catalog: json.dumps({"test": model}).encode("utf-8"), template: authored}
+    for name in ("shared/__init__.py", "vendor/cli_args.py",
+                 "vendor/model_prepare/__init__.py", "vendor/model_prepare/_cacherecycle.py"):
+        inputs[name] = (ROOT / name).read_bytes()
     root = tmp_path / "declared"
     for name, content in inputs.items():
         path = root / name
@@ -367,7 +370,7 @@ def test_relocation_ai_readability_package_model_fetcher(tmp_path, record_proper
         assert report["status"] == "pass", report
         assert attempts[1][1:] == (0, b"", True)
         assert report["baseline_sha256"] == report["relocated_sha256"]
-        assert report["mutation_plan"]["relative_paths_changed"] == (3 if mode == "coordinated" else 0)
+        assert report["mutation_plan"]["relative_paths_changed"] == (len(inputs) if mode == "coordinated" else 0)
     assert all(not workspace.exists() for workspace, *_ in attempts)
     assert inputs == {name: (root / name).read_bytes() for name in inputs}
     assert (ROOT / entry).read_bytes() == inputs[entry]
