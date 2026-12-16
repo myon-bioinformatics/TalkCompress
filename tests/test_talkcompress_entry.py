@@ -313,7 +313,7 @@ def test_relocation_ai_readability_package_model_fetcher(tmp_path, record_proper
     inputs = {entry: (ROOT / entry).read_bytes(),
               catalog: json.dumps({"test": model}).encode("utf-8"), template: authored}
     for name in ("shared/__init__.py", "vendor/cli_args.py",
-                 "vendor/model_prepare/__init__.py", "vendor/model_prepare/_cacherecycle.py"):
+                 "vendor/model_prepare/__init__.py", "vendor/model_prepare/model_prepare.py", "vendor/model_prepare/_cacherecycle.py"):
         inputs[name] = (ROOT / name).read_bytes()
     root = tmp_path / "declared"
     for name, content in inputs.items():

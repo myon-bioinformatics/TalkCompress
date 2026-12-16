@@ -24,12 +24,16 @@ def file_sha(path: Path) -> str:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def model_runtime():
+    # Direct -I -S execution and package imports share the same pinned loader.
+    load_vendored = runpy.run_path(str(ROOT / "shared/__init__.py"))["load_vendored"]
+    return load_vendored("talkcompress_model_prepare", "vendor/model_prepare/__init__.py")
+
+
 def ensure_model_file(url: str, dest: Path, *, size: int, sha256: str, label: str) -> None:
     """Verify cache hits; publish new model bytes only after size and digest checks."""
     error = f"{label}: size or SHA-256 mismatch (including cached bytes)"
-    # Direct -I -S execution and package imports share the same pinned loader.
-    load_vendored = runpy.run_path(str(ROOT / "shared/__init__.py"))["load_vendored"]
-    models = load_vendored("talkcompress_model_prepare", "vendor/model_prepare/__init__.py")
+    models = model_runtime().model_prepare
     try:
         models.prepare_model_file(url, dest, sha256=sha256, size=size,
                                   max_bytes=size, retries=1)

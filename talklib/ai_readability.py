@@ -268,8 +268,9 @@ def serve(model: str, models_dir: Path, llama_bin: Path | None, log: Path) -> di
         if template:
             args += ["--chat-template-file", str(ROOT / template)]
         log.parent.mkdir(parents=True, exist_ok=True)
-        proc = subprocess.Popen([str(llama_bin.resolve()), *args], stdout=log.open("wb"), stderr=subprocess.STDOUT,
-                                start_new_session=True)
+        with log.open("wb") as stream:
+            proc = subprocess.Popen([str(llama_bin.resolve()), *args], stdout=stream,
+                                    stderr=subprocess.STDOUT, start_new_session=True)
         (log.parent / "llama-server.pid").write_text(str(proc.pid))
     else:
         cmd = ["docker", "run", "--detach", "--name", DEFAULTS["name"], "-p", f"127.0.0.1:{port}:8080",
@@ -278,17 +279,15 @@ def serve(model: str, models_dir: Path, llama_bin: Path | None, log: Path) -> di
         if template:
             cmd += ["--chat-template-file", f"/lab/{template}"]
         subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL)
-    for _ in range(150):
-        try:
-            with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=5) as r:
-                if r.status == 200:
-                    return {"model": model, "threads": threads, **llama_pin(llama_bin),
-                            "url": f"http://127.0.0.1:{port}/v1/chat/completions"}
-        except (urllib.error.URLError, ConnectionError, TimeoutError):
-            pass
-        time.sleep(2)
-    stop(log)
-    raise SystemExit(f"llama-server did not become healthy; see {log}")
+    base = f"http://127.0.0.1:{port}"
+    try:
+        model_files.model_runtime().LocalModelClient(base).wait_ready(
+            timeout=300, process=proc if llama_bin else None)
+        return {"model": model, "threads": threads, **llama_pin(llama_bin),
+                "url": f"{base}/v1/chat/completions"}
+    except BaseException:
+        stop(log)
+        raise
 
 
 def stop(log: Path) -> dict:
