@@ -87,12 +87,13 @@ def cmd_air_restore(*, model: str, llama: str, shard: str, shards: str, per_lang
         sys.executable, "-m", "talklib.ai_readability", "serve",
         "--model", model, *bin_args, "--log", f"out/llama-server-{model}-{shard}.log",
     ]), check=True, capture=False, cwd=ROOT)
-    run_command(Command([
-        sys.executable, "-m", "talklib.ai_readability", "restore",
-        "--model", model, *bin_args, "--shard", shard, "--shards", shards,
-        "--per-lang", per_lang, "--out", f"out/shard-{model}-{shard}.json",
-    ]), check=True, capture=False, cwd=ROOT)
-    if shard == "0":
+    if shard != "route":
+        run_command(Command([
+            sys.executable, "-m", "talklib.ai_readability", "restore",
+            "--model", model, *bin_args, "--shard", shard, "--shards", shards,
+            "--per-lang", per_lang, "--out", f"out/shard-{model}-{shard}.json",
+        ]), check=True, capture=False, cwd=ROOT)
+    else:  # shard "route" of the restore matrix (talklib.ai_readability plan): its own runner and server
         try:
             run_command(Command([
                 sys.executable, "-m", "talklib.ai_readability", "route",
@@ -224,10 +225,10 @@ def main(argv: list[str] | None = None) -> int:
     rt.add_argument("--lane", choices=("main", "heavy"), default="", help="Full-suite half to run; omit for everything.")
     rt.add_argument("--uv-python", default=os.environ.get("UV_PYTHON", "3.15"), help="Expected Python version.")
 
-    ar = sub.add_parser("air-restore", help="Fetch weights, start llama-server, restore shard, and run route probe.")
+    ar = sub.add_parser("air-restore", help="Fetch weights, start llama-server, then restore one shard or (shard \"route\") run the route probe.")
     ar.add_argument("--model", default=os.environ.get("MODEL", ""), help="Restorer model key.")
     ar.add_argument("--llama", default=os.environ.get("LLAMA", ""), help="Llama server mode.")
-    ar.add_argument("--shard", default=os.environ.get("SHARD", "0"), help="Shard index.")
+    ar.add_argument("--shard", default=os.environ.get("SHARD", "0"), help="Shard index, or \"route\".")
     ar.add_argument("--shards", default=os.environ.get("SHARDS", "1"), help="Total shards.")
     ar.add_argument("--per-lang", default=os.environ.get("PER_LANG", "0"), help="Items per language.")
 

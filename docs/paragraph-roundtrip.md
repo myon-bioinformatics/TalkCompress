@@ -263,6 +263,8 @@ its 7 models (`scripts/svg_l3_bench.py svg_models`).
 per item id, the prompt, prompt sha256, compressed text, raw server response and answer, plus the
 pins (model revision + SHA-256, llama image digest or build commit + binary sha256, git SHA, run
 URL, sha256 of `sources.json` / items / pack), the weights receipt and the server log.
+`air-shard-<restorer>-route`: the route probe (`route-<restorer>.json`, when it finishes) with its own weights receipt
+and server log; it runs on its own runner beside the restore shards and is not an input of `merge`.
 `air-merged-<restorer>`: `readability.json` (rule scores, every sentence pair, failures with reasons, sha256 of
 each shard file). `air-judge-<restorer>-<judge>-N`: every score with its components (entailment both ways, or
 YES/NO token probabilities with the raw response and prompt sha256), judge pins and log. `air-report-<restorer>`: `report.json` and `summary.md` (sha256 of the merged and judge files).

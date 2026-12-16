@@ -50,7 +50,10 @@ def test_presets_are_catalog_driven_and_shards_cover_once():
     assert [(x["backend"], x["shard"], x["shards"]) for x in llm] == [("llm-logprob", s, 4) for s in range(4)]
     assert all(x["sha256"] == model_files.load()[x["model"]]["sha256"] for x in json.loads(p["models"])["include"])
     pair = ar.plan("full-pair", shards=2, judges=["qwen-0.5b"])
-    assert pair["items_per_restorer"] == 180 and len(json.loads(pair["restore_matrix"])["include"]) == 4
+    assert pair["items_per_restorer"] == 180
+    # Per restorer: every restore shard once, plus the route probe on its own runner (not after shard 0).
+    assert [(x["restorer"], x["shard"]) for x in json.loads(pair["restore_matrix"])["include"]] == [
+        (r, s) for r in ("qwen3-0.6b", "qwen3-1.7b") for s in (0, 1, "route")]
     assert json.loads(pair["restorer_matrix"]) == {"restorer": ["qwen3-0.6b", "qwen3-1.7b"]}
     for name, cfg in ar.PRESETS.items():  # every preset resolves against the catalog
         assert all(k in model_files.load() for k in [*cfg["restorers"], *ar.DEFAULTS["judges"]]), name

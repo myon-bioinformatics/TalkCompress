@@ -170,8 +170,10 @@ def plan(preset: str = DEFAULT_PRESET, *, restorers: list[str] | None = None, ju
     return {"preset": preset, **cfg, "llama_commit": DEFAULTS["llama_commit"], "items_per_restorer": n,
             "models": c({"include": [{"model": k, "sha256": sha(k), "cache_key": cache_key(k)}
                                      for k in dict.fromkeys([*cfg["restorers"], *cfg["judges"]])]}),
+            # The route probe is independent of every restore shard: shard "route" runs it alone on its own runner
+            # (scripts/ci_checks.py air-restore).
             "restore_matrix": c({"include": [{"restorer": r, "sha256": sha(r), "cache_key": cache_key(r), "shard": s}
-                                             for r in cfg["restorers"] for s in shard_ids]}),
+                                             for r in cfg["restorers"] for s in (*shard_ids, "route")]}),
             "restorer_matrix": c({"restorer": cfg["restorers"]}),
             # A judge may fix its own shard count (catalog "shards"; the NLI judge needs one job, ~0.14 s per pair).
             "judge_matrix": c({"include": [{"restorer": r, "judge": j, "sha256": sha(j), "cache_key": cache_key(j),
