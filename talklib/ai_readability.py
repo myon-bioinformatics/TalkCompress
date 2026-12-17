@@ -166,14 +166,14 @@ def plan(preset: str = DEFAULT_PRESET, *, restorers: list[str] | None = None, ju
     n = len(select(pr.load_json(pr.path("pack", DEFAULTS["seed"])), cfg["per_lang"]))
     c = lambda o: json.dumps(o, separators=(",", ":"))  # noqa: E731
     sha = lambda k: cat[k]["sha256"]  # noqa: E731
-    shard_ids = range(cfg["shards"])
+    restore_jobs = [{"restorer": r, "sha256": sha(r), "cache_key": cache_key(r), "shard": s}
+                    for r in cfg["restorers"] for s in (*range(cfg["shards"]), "route")]
     return {"preset": preset, **cfg, "llama_commit": DEFAULTS["llama_commit"], "items_per_restorer": n,
             "models": c({"include": [{"model": k, "sha256": sha(k), "cache_key": cache_key(k)}
                                      for k in dict.fromkeys([*cfg["restorers"], *cfg["judges"]])]}),
-            # The route probe is independent of every restore shard: shard "route" runs it alone on its own runner
-            # (scripts/ci_checks.py air-restore).
-            "restore_matrix": c({"include": [{"restorer": r, "sha256": sha(r), "cache_key": cache_key(r), "shard": s}
-                                             for r in cfg["restorers"] for s in (*shard_ids, "route")]}),
+            # Keep the independent route probe outside the restore dependency barrier.
+            "restore_matrix": c({"include": [job for job in restore_jobs if job["shard"] != "route"]}),
+            "route_matrix": c({"include": [job for job in restore_jobs if job["shard"] == "route"]}),
             "restorer_matrix": c({"restorer": cfg["restorers"]}),
             # A judge may fix its own shard count (catalog "shards"; the NLI judge needs one job, ~0.14 s per pair).
             "judge_matrix": c({"include": [{"restorer": r, "judge": j, "sha256": sha(j), "cache_key": cache_key(j),
@@ -677,7 +677,7 @@ def main(argv: list[str] | None = None) -> int:
                    shards=a.shards, llama=a.llama)
         if a.github_output:
             with a.github_output.open("a", encoding="utf-8") as fh:
-                for k in ("preset", "llama", "llama_commit", "per_lang", "shards", "models", "restore_matrix",
+                for k in ("preset", "llama", "llama_commit", "per_lang", "shards", "models", "restore_matrix", "route_matrix",
                           "restorer_matrix", "judge_matrix"):
                     fh.write(f"{k}={res[k]}\n")
         return out(res)

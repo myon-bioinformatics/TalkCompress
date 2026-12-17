@@ -93,15 +93,25 @@ def cmd_air_restore(*, model: str, llama: str, shard: str, shards: str, per_lang
             "--model", model, *bin_args, "--shard", shard, "--shards", shards,
             "--per-lang", per_lang, "--out", f"out/shard-{model}-{shard}.json",
         ]), check=True, capture=False, cwd=ROOT)
-    else:  # shard "route" of the restore matrix (talklib.ai_readability plan): its own runner and server
+    else:  # Independent route job; preserve the warning-only measurement policy.
+        result = ROOT / "out" / f"route-{model}.json"
+        reason = None
         try:
             run_command(Command([
                 sys.executable, "-m", "talklib.ai_readability", "route",
                 "--model", model, *bin_args, "--out", f"out/route-{model}.json",
                 "--source", ROUTE_SOURCE,
             ]), cwd=ROOT, timeout=900, check=True, capture=False)
-        except (subprocess.SubprocessError, OSError):
+        except (subprocess.SubprocessError, OSError) as exc:
+            reason = type(exc).__name__
+        if reason is None and not result.is_file():
+            reason = "missing_result"
+        if reason is not None:
             print("::warning::route comparison did not finish")
+        (ROOT / "out" / f"route-status-{model}.json").write_text(
+            json.dumps({"model": model, "git_sha": os.environ.get("GITHUB_SHA"),
+                        "status": "incomplete" if reason else "completed",
+                        "reason": reason}, separators=(",", ":")) + "\n", encoding="utf-8")
     return 0
 
 

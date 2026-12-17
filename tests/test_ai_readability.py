@@ -51,9 +51,11 @@ def test_presets_are_catalog_driven_and_shards_cover_once():
     assert all(x["sha256"] == model_files.load()[x["model"]]["sha256"] for x in json.loads(p["models"])["include"])
     pair = ar.plan("full-pair", shards=2, judges=["qwen-0.5b"])
     assert pair["items_per_restorer"] == 180
-    # Per restorer: every restore shard once, plus the route probe on its own runner (not after shard 0).
+    # Every restore shard exactly once; route probes use a separate dependency barrier.
     assert [(x["restorer"], x["shard"]) for x in json.loads(pair["restore_matrix"])["include"]] == [
-        (r, s) for r in ("qwen3-0.6b", "qwen3-1.7b") for s in (0, 1, "route")]
+        (r, s) for r in ("qwen3-0.6b", "qwen3-1.7b") for s in (0, 1)]
+    assert [(x["restorer"], x["shard"]) for x in json.loads(pair["route_matrix"])["include"]] == [
+        (r, "route") for r in ("qwen3-0.6b", "qwen3-1.7b")]
     assert json.loads(pair["restorer_matrix"]) == {"restorer": ["qwen3-0.6b", "qwen3-1.7b"]}
     for name, cfg in ar.PRESETS.items():  # every preset resolves against the catalog
         assert all(k in model_files.load() for k in [*cfg["restorers"], *ar.DEFAULTS["judges"]]), name
@@ -355,7 +357,8 @@ def test_judges_come_from_this_repos_prereleases_and_cache_keys_name_the_source(
     keys = {x["model"]: x["cache_key"] for x in json.loads(p["models"])["include"]}
     assert keys["qwen3-0.6b"] == f"model-qwen3-0.6b-{cat['qwen3-0.6b']['sha256']}"  # HF restorers keep their cache
     assert all(x["cache_key"] == keys[x["judge"]] for x in json.loads(p["judge_matrix"])["include"])
-    assert all(x["cache_key"] == keys[x["restorer"]] for x in json.loads(p["restore_matrix"])["include"])
+    assert all(x["cache_key"] == keys[x["restorer"]]
+               for matrix in ("restore_matrix", "route_matrix") for x in json.loads(p[matrix])["include"])
     assert [x["judge"] for x in json.loads(ar.plan("pr-smoke", judges=["minilm-l6-xnli-onnx"])["judge_matrix"])["include"]] == [
         "minilm-l6-xnli-onnx"]
 
@@ -413,3 +416,56 @@ def test_route_cohort_rejects_wrong_id_and_corruption(route_store):
     route_store.write_text(json.dumps(row) + "\n", encoding="utf-8")
     with pytest.raises(ValueError, match="checksum mismatch"):
         route_benchmark.load_cohort(str(route_store), route_benchmark.ENTRY)
+
+
+def test_route_workflow_keeps_restore_dependency_and_artifacts_independent():
+    from pathlib import Path
+    from fnmatch import fnmatchcase
+
+    text = (Path(__file__).resolve().parents[1] / ".github/workflows/ai-readability.yml").read_text(encoding="utf-8")
+    restore = text.split("\n  restore:\n", 1)[1].split("\n  route:\n", 1)[0]
+    route = text.split("\n  route:\n", 1)[1].split("\n  merge:\n", 1)[0]
+    merge = text.split("\n  merge:\n", 1)[1].split("\n  judge:\n", 1)[0]
+    assert "needs: [plan, weights, llama]" in restore and "needs: [plan, weights, llama]" in route
+    assert "outputs.restore_matrix" in restore and "outputs.route_matrix" in route
+    assert "steps: &restore_steps" in restore and "steps: *restore_steps" in route
+    assert "if: always()" in restore and "ai_readability stop" in restore and "name: air-shard-" in restore
+    assert "needs: [plan, restore]" in merge and "route" not in merge
+    pattern = next(line.split("pattern: ", 1)[1] for line in merge.splitlines() if "pattern: " in line)
+    pattern = pattern.replace("${{ matrix.restorer }}", "model")
+    assert fnmatchcase("air-shard-model-0", pattern) and fnmatchcase("air-shard-model-12", pattern)
+    assert not fnmatchcase("air-shard-model-route", pattern)
+
+
+@pytest.mark.parametrize("failure", ["timeout", "exit", "missing", "success"])
+def test_route_warning_records_incomplete_evidence(tmp_path, monkeypatch, capsys, failure):
+    import subprocess
+    from scripts import ci_checks
+
+    out = tmp_path / "out"
+    out.mkdir()
+    monkeypatch.setattr(ci_checks, "ROOT", tmp_path)
+    monkeypatch.setattr(ci_checks, "_air_weights", lambda model: 0)
+    monkeypatch.setattr(ci_checks, "_air_server", lambda model, llama, shard: [])
+    monkeypatch.setenv("GITHUB_SHA", "test-sha")
+    calls = []
+
+    def run(command, **kwargs):
+        calls.append(command.argv)
+        assert kwargs["timeout"] == 900 and kwargs["check"] is True
+        if failure == "timeout":
+            raise subprocess.TimeoutExpired("route", 900)
+        if failure == "exit":
+            raise subprocess.CalledProcessError(1, "route")
+        if failure == "success":
+            (out / "route-model.json").write_text("{}", encoding="utf-8")
+
+    monkeypatch.setattr(ci_checks, "run_command", run)
+    assert ci_checks.cmd_air_restore(model="model", llama="build", shard="route", shards="2", per_lang="1") == 0
+    assert len(calls) == 1 and "route" in calls[0]
+    evidence = json.loads((out / "route-status-model.json").read_text(encoding="utf-8"))
+    expected = {"timeout": "TimeoutExpired", "exit": "CalledProcessError", "missing": "missing_result", "success": None}[failure]
+    assert evidence == {"model": "model", "git_sha": "test-sha",
+                        "status": "incomplete" if expected else "completed", "reason": expected}
+    assert ("::warning::" in capsys.readouterr().out) == bool(expected)
+    assert (out / "route-model.json").is_file() == (failure == "success")
