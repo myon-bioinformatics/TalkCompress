@@ -495,9 +495,9 @@ def test_workflow_matches_issue_87_decisions():
     assert "fail-fast: false" in text
     # svg_l3.py's DSL exit 1 is recorded, not a verdict.
     measure = text.split("Measure every figure", 1)[1].split("- name:", 1)[0]
-    assert "python -S -m scripts.ci_checks svg-l3-measure" in measure
-    ci_checks_text = (ROOT / "scripts/ci_checks.py").read_text(encoding="utf-8")
-    assert '"-c", llama_context' in ci_checks_text and "svg_l3_exit_status=" in ci_checks_text
+    assert "nagoyaction.py run pipelines/svg.toml" in measure
+    model_jobs_text = (ROOT / "talklib/model_jobs.py").read_text(encoding="utf-8")
+    assert '"-c", llama_context' in model_jobs_text and "svg_l3_exit_status=" in model_jobs_text
     assert "upload-artifact" in text and "if: always()" in text
     assert "playwright" not in text.lower() and "svg_render" not in text
     # Distinct from the manual-only svg-l3.yml that #152 removes.

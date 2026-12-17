@@ -69,7 +69,7 @@ def test_onto_history_ci_follows_main_and_artifact_matches_test_contract():
     assert "workflow_dispatch:" not in text
 
 def test_ci_uses_checked_cli_args_for_observed_svg_status(monkeypatch, tmp_path):
-    from scripts import ci_checks as checks
+    from talklib import model_jobs as checks
     from types import SimpleNamespace
     calls = []
     def observe(command, **kwargs):
@@ -90,28 +90,26 @@ def test_ci_uses_checked_cli_args_for_observed_svg_status(monkeypatch, tmp_path)
 
 
 def test_ci_uses_same_locked_provider_and_canonical_module_entry():
-    from scripts import ci_checks
+    from talklib import model_jobs
     from shared import load_vendored
 
     cli = load_vendored("talkcompress_cli_args", "vendor/cli_args.py")
-    assert ci_checks._cli_args is cli
-    assert ci_checks.Command is cli.Command
-    assert ci_checks.run_command is cli.run_command
+    assert model_jobs._cli_args is cli
+    assert model_jobs.Command is cli.Command
+    assert model_jobs.run_command is cli.run_command
 
     root = WORKFLOW.parents[2]
     result = cli.run_command(
-        cli.Command((sys.executable, "-S", "-m", "scripts.ci_checks", "--help")),
+        cli.Command((sys.executable, "-S", "-m", "talklib.model_jobs", "unknown")),
         cwd=root, timeout=15, max_output_bytes=65536,
     )
-    assert result.returncode == 0, result.stderr
-    assert "run-tests" not in result.stdout
-    assert "check-python" not in result.stdout
+    assert result.returncode != 0 and "unknown model step" in result.stderr
     for path in (root / ".github/workflows").glob("*.yml"):
-        assert "scripts/ci_checks.py " not in path.read_text(encoding="utf-8"), path
+        assert "talklib/model_jobs.py " not in path.read_text(encoding="utf-8"), path
 
 
 def test_single_command_steps_use_native_providers_without_local_wrappers():
-    from scripts import ci_checks
+    from talklib import model_jobs
     text = WORKFLOW.read_text(encoding="utf-8")
     compile_step = text.split("Compile subproject entries", 1)[1].split("- name:", 1)[0]
     assert "python -S -m py_compile" in compile_step
@@ -123,18 +121,18 @@ def test_single_command_steps_use_native_providers_without_local_wrappers():
     assert "tests/test_svg_render.py tests/test_svg_figure.py" in browser
     assert "--junitxml=build/test-results/pytest-browser.xml" in browser
     for command in ("compile-entries", "browser-install", "browser-tests"):
-        assert f"scripts.ci_checks {command}" not in text
-    assert not any(hasattr(ci_checks, name) for name in ("cmd_compile_entries", "cmd_browser_install", "cmd_browser_tests"))
+        assert f"talklib.model_jobs {command}" not in text
+    assert not any(hasattr(model_jobs, name) for name in ("cmd_compile_entries", "cmd_browser_install", "cmd_browser_tests"))
 
 
 def test_model_jobs_call_existing_cli_and_native_cleanup_directly():
-    from scripts import ci_checks
+    from talklib import model_jobs
 
     root = WORKFLOW.parent
     air = (root / "ai-readability.yml").read_text(encoding="utf-8")
     svg = (root / "svg-l3-matrix.yml").read_text(encoding="utf-8")
     # Provider changes must exercise the real model lanes, not only Python unit tests.
-    model_paths = ("scripts/ci_checks.py", "vendor/makimonolib/__init__.py",
+    model_paths = ( "talklib/model_jobs.py", "vendor/makimonolib/__init__.py",
                    "vendor/makimonolib/_cacherecycle.py", "vendor/makimonolib/model_prepare.py",
                    "vendor/makimonolib/model_runtime.py")
     for workflow, events in ((air, ("pull_request", "push")), (svg, ("pull_request",))):
@@ -146,9 +144,10 @@ def test_model_jobs_call_existing_cli_and_native_cleanup_directly():
                     break
                 paths.append(line.removeprefix("      - "))
             assert set(model_paths) <= set(paths)
+            assert ("pipelines/air.toml" if workflow == air else "pipelines/svg.toml") in paths
     for command in ("air-stop", "air-judge-nli", "svg-l3-stop"):
-        assert f"scripts.ci_checks {command}" not in air + svg
-        assert not hasattr(ci_checks, "cmd_" + command.replace("-", "_"))
+        assert f"talklib.model_jobs {command}" not in air + svg
+        assert not hasattr(model_jobs, "cmd_" + command.replace("-", "_"))
     assert air.count("continue-on-error: true\n        env:") >= 2
     for model in ("MODEL", "JUDGE"):
         assert f'talklib.ai_readability stop --log "out/llama-server-${model}-$SHARD.log"' in air
@@ -156,3 +155,28 @@ def test_model_jobs_call_existing_cli_and_native_cleanup_directly():
     assert "uv run --no-sync python -m talklib.ai_readability judge merged/readability.json" in air
     assert '--out "out/judge-$RESTORER-$JUDGE-$SHARD.json"' in air
     assert "if: always()\n        continue-on-error: true\n        run: python -S -m talklib.ai_readability stop --log out/llama-server.log" in svg
+
+
+def test_model_pipeline_order_and_failure_cleanup():
+    root = WORKFLOW.parents[2]
+    for name, workflow, expected in (
+        ("air", "ai-readability", ["weights", "serve", "restore", "serve-judge", "judge"]),
+        ("svg", "svg-l3-matrix", ["fetch", "start", "measure", "summarize"]),
+    ):
+        path = f"pipelines/{name}.toml"
+        plan = tomllib.loads((root / path).read_text(encoding="utf-8"))
+        assert plan["root"] == ".."
+        assert [step["name"] for step in plan["step"]] == expected
+        for step in plan["step"]:
+            if step["name"] == "fetch":
+                assert step["run"] == ["python", "talklib/fetch_l3_model.py", "{model}", "models/model.gguf"]
+            else:
+                assert step["run"][1:] == ["-S", "-m", "talklib.model_jobs", step["name"]]
+        text = (WORKFLOW.parent / f"{workflow}.yml").read_text(encoding="utf-8")
+        assert "scripts.ci_checks" not in text
+        if name == "air":
+            assert f"run {path} --only weights serve restore" in text
+            assert f"run {path} --only serve-judge judge" in text
+        else:
+            assert f'run {path} -v "model=$MODEL"' in text
+            assert "if: always()\n        run: python -S -m talklib.model_jobs collect" in text

@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from scripts import ci_checks
+from talklib import model_jobs
 from talklib import ai_readability as air, fetch_l3_model
 
 
@@ -16,7 +16,7 @@ class ModelReadiness(unittest.TestCase):
             with self.subTest(healthy=healthy), patch.object(runtime, "start_detached_model") as start, patch.object(
                 runtime.LocalModelClient, "wait_ready", side_effect=failure
             ) as wait:
-                status = ci_checks.cmd_svg_l3_start(
+                status = model_jobs.cmd_svg_l3_start(
                     model=next(iter(fetch_l3_model.load())), llama_image="fixture", llama_context="64")
                 wait.assert_called_once_with(timeout=180)
                 self.assertEqual(status, 0 if healthy else 1)

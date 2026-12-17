@@ -1,0 +1,19 @@
+name = "svg"
+root = ".."
+
+[[step]]
+name = "fetch"
+run = ["python", "talklib/fetch_l3_model.py", "{model}", "models/model.gguf"]
+network = true
+
+[[step]]
+name = "start"
+run = ["python", "-S", "-m", "talklib.model_jobs", "start"]
+
+[[step]]
+name = "measure"
+run = ["python", "-S", "-m", "talklib.model_jobs", "measure"]
+
+[[step]]
+name = "summarize"
+run = ["python", "-S", "-m", "talklib.model_jobs", "summarize"]
