@@ -265,26 +265,22 @@ def serve(model: str, models_dir: Path, llama_bin: Path | None, log: Path) -> di
     args = ["-c", str(DEFAULTS["context"]), "-t", threads, "-tb", threads, "-ngl", "0", "--parallel", "1",
             "--jinja", "--reasoning-format", "none", "--reasoning", "off"]
     template = entry.get("template")
+    runtime = model_files.model_runtime()
     if llama_bin:
         args = ["-m", str(gguf.resolve()), "--host", "127.0.0.1", "--port", str(port), *args]
         if template:
             args += ["--chat-template-file", str(ROOT / template)]
-        log.parent.mkdir(parents=True, exist_ok=True)
-        with log.open("wb") as stream:
-            proc = subprocess.Popen([str(llama_bin.resolve()), *args], stdout=stream,
-                                    stderr=subprocess.STDOUT, start_new_session=True)
-        (log.parent / "llama-server.pid").write_text(str(proc.pid))
+        proc = runtime.start_detached_model([str(llama_bin.resolve()), *args], log)
     else:
         cmd = ["docker", "run", "--detach", "--name", DEFAULTS["name"], "-p", f"127.0.0.1:{port}:8080",
                "-v", f"{models_dir.resolve()}:/models:ro", "-v", f"{ROOT / 'shared'}:/lab/shared:ro", DEFAULTS["llama_image"],
                "-m", "/models/model.gguf", "--host", "0.0.0.0", "--port", "8080", *args]
         if template:
             cmd += ["--chat-template-file", f"/lab/{template}"]
-        subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL)
+        proc = runtime.start_detached_model(cmd, log, container=True)
     base = f"http://127.0.0.1:{port}"
     try:
-        model_files.model_runtime().LocalModelClient(base).wait_ready(
-            timeout=300, process=proc if llama_bin else None)
+        runtime.LocalModelClient(base).wait_ready(timeout=300, process=proc)
         return {"model": model, "threads": threads, **llama_pin(llama_bin),
                 "url": f"{base}/v1/chat/completions"}
     except BaseException:
@@ -293,19 +289,7 @@ def serve(model: str, models_dir: Path, llama_bin: Path | None, log: Path) -> di
 
 
 def stop(log: Path) -> dict:
-    pid = log.parent / "llama-server.pid"
-    if pid.is_file():
-        try:
-            os.kill(int(pid.read_text()), 15)
-        except ProcessLookupError:
-            pass
-        pid.unlink()
-        return {"stopped": "process", "log": str(log)}
-    log.parent.mkdir(parents=True, exist_ok=True)
-    with log.open("wb") as fh:
-        subprocess.run(["docker", "logs", DEFAULTS["name"]], stdout=fh, stderr=subprocess.STDOUT)
-    subprocess.run(["docker", "rm", "-f", DEFAULTS["name"]], capture_output=True)
-    return {"stopped": "container", "log": str(log)}
+    return {"stopped": model_files.model_runtime().stop_detached_model(log), "log": str(log)}
 
 
 def ask(prompt: str, url: str, max_tokens: int) -> dict:

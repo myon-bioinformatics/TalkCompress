@@ -143,7 +143,10 @@ def cmd_svg_l3_start(*, model: str, llama_image: str, llama_context: str) -> int
     models = json.loads((ROOT / "shared" / "l3_models.json").read_text(encoding="utf-8"))
     template = models[model].get("template") or ""
     extra = ["--chat-template-file", f"/lab/{template}"] if template else []
-    run_command(Command([
+    from talklib.fetch_l3_model import model_runtime
+
+    runtime = model_runtime()
+    runtime.start_detached_model([
         "docker", "run", "--detach", "--name", "svg-l3-model", "--cpus=2", "--memory=6g",
         "-p", "127.0.0.1:8080:8080",
         "-v", f"{ROOT / 'models'}:/models:ro",
@@ -151,14 +154,11 @@ def cmd_svg_l3_start(*, model: str, llama_image: str, llama_context: str) -> int
         llama_image, "-m", "/models/model.gguf", "--host", "0.0.0.0", "--port", "8080",
         "-c", llama_context, "-t", "2", "-tb", "2", "-ngl", "0", "--parallel", "1",
         "--jinja", "--reasoning-format", "none", "--reasoning", "off", *extra,
-    ]), check=True, capture=False)
-    from talklib.fetch_l3_model import model_runtime
-
-    runtime = model_runtime()
+    ], ROOT / "out/llama-server.log", container=True)
     try:
         runtime.LocalModelClient("http://127.0.0.1:8080").wait_ready(timeout=180)
     except runtime.ModelRuntimeError:
-        run_command(Command(["docker", "logs", "svg-l3-model"]), capture=False, check=False)
+        # The always-run collection step captures logs before removing the owned container.
         return 1
     return 0
 
@@ -207,12 +207,9 @@ def cmd_svg_l3_collect(*, llama_image: str, llama_max_tokens: str, llama_context
         "git_sha": os.environ.get("GITHUB_SHA", ""),
         "event": os.environ.get("GITHUB_EVENT_NAME", ""),
     }, indent=2) + "\n", encoding="utf-8")
-    for cmd, target in (
-        (["docker", "logs", "svg-l3-model"], out_dir / "llama-server.log"),
-        (["docker", "inspect", "svg-l3-model"], out_dir / "container.json"),
-    ):
-        res = run_command(Command(cmd), check=False, capture=True)
-        target.write_text((res.stdout or "") + (res.stderr or ""), encoding="utf-8")
+    from talklib.fetch_l3_model import model_runtime
+
+    model_runtime().stop_detached_model(out_dir / "llama-server.log", inspection=out_dir / "container.json")
     return 0
 
 

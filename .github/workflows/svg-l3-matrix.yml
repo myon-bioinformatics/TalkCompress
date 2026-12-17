@@ -105,4 +105,4 @@ jobs:
       - name: Stop model server
         if: always()
         continue-on-error: true
-        run: docker rm -f svg-l3-model
+        run: python -S -m talklib.ai_readability stop --log out/llama-server.log
