@@ -181,6 +181,12 @@ def test_real_tiktoken_ids(record_property):
         record_property(name, json.dumps(evidence, sort_keys=True))
 
 
+def qwen3_baseline():
+    path = Path(__file__).resolve().parents[1] / "docs/evidence/qwen3-wire-20261217.jsonl"
+    with path.open(encoding="utf-8") as stream:
+        return json.loads(next(stream))["measurements"]
+
+
 def test_real_qwen3_ids(record_property):
     if not importlib.util.find_spec("tokenizers"):
         import pytest
@@ -201,7 +207,74 @@ def test_real_qwen3_ids(record_property):
         reference = reference.compile()
     evidence = wire_evidence(name, lambda text: reference.encode(text, add_special_tokens=False).ids)
     evidence["source"]["tokenizer_json_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+    baseline = qwen3_baseline()["qwen3"]
+    assert evidence["source"]["revision"] == baseline["source"]["revision"]
+    assert evidence["source"]["tokenizer_json_sha256"] == baseline["source"]["tokenizer_json_sha256"]
+    for side in ("before", "after", "mixed"):
+        assert evidence[side] == baseline[side]
     before, wire = request_pair()
     assert evidence["before"]["tokens"] == counter(before)
     assert evidence["after"]["tokens"] == counter(wire)
     record_property(name, json.dumps(evidence, sort_keys=True))
+
+
+
+def test_real_qwen3_chat_template(record_property):
+    """Opt-in cross-runtime comparison with MAKIMONO's delivered ESM.
+
+    This test never downloads model weights or installs a second runtime.
+    The caller supplies the ESM and official pinned tokenizer_config.json.
+    """
+    esm = os.getenv("TALK_WIRE_TRANSFORMERS_ESM")
+    config = os.getenv("TALK_WIRE_HF_CONFIG")
+    if not esm or not config:
+        import pytest
+        pytest.skip("requires verified MAKIMONO ESM and pinned Qwen3 config")
+    import subprocess
+    from talklib.tokenizer import CACHE, HF_TOKENIZERS, tokenizer_provenance
+
+    name = "qwen3"
+    exact = exact_wire_encoder(name)
+    _, revision = HF_TOKENIZERS[name]
+    asset = CACHE / name / revision / "tokenizer.json"
+    config = Path(config).resolve(strict=True)
+    esm = Path(esm).resolve(strict=True)
+    config_sha = hashlib.sha256(config.read_bytes()).hexdigest()
+    assert config_sha == "d5d09f07b48c3086c508b30d1c9114bd1189145b74e982a265350c923acd8101"
+    script = """
+import fs from 'node:fs';
+const { PreTrainedTokenizer, env } = await import(process.argv[1]);
+const read = path => JSON.parse(fs.readFileSync(path, 'utf8'));
+const tokenizer = new PreTrainedTokenizer(read(process.argv[2]), read(process.argv[3]));
+const results = read(0).map(content => {
+    const messages = [{role: 'user', content}];
+    const options = {add_generation_prompt: true, enable_thinking: false};
+    const text = tokenizer.apply_chat_template(messages, {...options, tokenize: false});
+    const ids = tokenizer.apply_chat_template(messages, {...options, tokenize: true,
+        return_tensor: false, return_dict: false});
+    return {text, ids};
+});
+console.log(JSON.stringify({version: env.version, results}));
+"""
+    before, wire = request_pair()
+    result = subprocess.run(["node", "--input-type=module", "-e", script, esm.as_uri(),
+                             str(asset), str(config)], input=json.dumps([before, wire]),
+                            capture_output=True, text=True, encoding="utf-8", timeout=60, check=True)
+    reply = json.loads(result.stdout)
+    evidence = {"source": tokenizer_provenance(name), "transformers_js": reply["version"],
+                "esm_sha256": hashlib.sha256(esm.read_bytes()).hexdigest(),
+                "tokenizer_config_sha256": config_sha,
+                "tokenizer_json_sha256": hashlib.sha256(asset.read_bytes()).hexdigest(),
+                "options": {"add_generation_prompt": True, "enable_thinking": False}}
+    for side, original, row in zip(("before", "after"), (before, wire), reply["results"], strict=True):
+        assert original in row["text"]
+        ids = exact(row["text"])
+        assert list(ids) == row["ids"]
+        evidence[side] = {"tokens": len(ids), "utf8_bytes": len(row["text"].encode()),
+                          "ids_sha256": hashlib.sha256(json.dumps(ids).encode()).hexdigest(),
+                          "wire_sha256": hashlib.sha256(row["text"].encode()).hexdigest()}
+    assert restore(wire).encode() == before.encode()
+    baseline = qwen3_baseline()["qwen3_chat_template"]
+    for side in ("before", "after"):
+        assert evidence[side] == baseline[side]
+    record_property("qwen3_chat_template", json.dumps(evidence, sort_keys=True))
