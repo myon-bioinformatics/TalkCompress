@@ -5,6 +5,8 @@ import json
 import os
 from pathlib import Path
 import tempfile
+import sys
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -42,6 +44,27 @@ class RequestReplay(unittest.TestCase):
             self.assertEqual(calls, ["が"])
             loader.assert_called_once_with("qwen3", leading_space=False)
         # These stand-in IDs test only cache mechanics, not tokenization quality.
+
+    def test_hf_compiles_v1_once(self):
+        from talklib import tokenizer
+        class Editable:
+            def compile(self):
+                compiled_calls.append("compile")
+                return SimpleNamespace(encode=lambda text, add_special_tokens:
+                                       SimpleNamespace(ids=[len(text)]))
+        compiled_calls = []
+        with tempfile.TemporaryDirectory() as directory:
+            _, rev = tokenizer.HF_TOKENIZERS["qwen3"]
+            asset = Path(directory) / "qwen3" / rev / "tokenizer.json"
+            asset.parent.mkdir(parents=True)
+            asset.write_text("{}", encoding="utf-8")
+            backend = SimpleNamespace(Tokenizer=SimpleNamespace(from_file=lambda _: Editable()))
+            with patch.object(tokenizer, "CACHE", Path(directory)), patch.dict(
+                    sys.modules, {"tokenizers": backend}):
+                encode = exact_wire_encoder("qwen3")
+                self.assertEqual(encode("が"), (1,))
+                self.assertEqual(encode("か\u3099"), (2,))
+                self.assertEqual(compiled_calls, ["compile"])
 
     def test_source_limit(self):
         item = '"日本語😀",'.encode()
@@ -174,6 +197,8 @@ def test_real_qwen3_ids(record_property):
     _, revision = HF_TOKENIZERS[name]
     path = CACHE / name / revision / "tokenizer.json"
     reference = Tokenizer.from_file(str(path))
+    if hasattr(reference, "compile"):
+        reference = reference.compile()
     evidence = wire_evidence(name, lambda text: reference.encode(text, add_special_tokens=False).ids)
     evidence["source"]["tokenizer_json_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
     before, wire = request_pair()
