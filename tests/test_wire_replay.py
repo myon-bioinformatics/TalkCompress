@@ -75,23 +75,6 @@ class RequestReplay(unittest.TestCase):
             with self.assertRaises(FileNotFoundError):
                 path.read_bytes()
 
-    @unittest.skipUnless(importlib.util.find_spec("tiktoken"), "optional tiktoken")
-    def test_real_tiktoken_ids(self):
-        import tiktoken
-        before, wire = request_pair()
-        for name in ("o200k_base", "cl100k_base"):
-            with self.subTest(name=name):
-                exact = exact_wire_encoder(name)
-                cached = exact_wire_encoder(name, cache=True)
-                reference = tiktoken.get_encoding(name)
-                for value in (before, wire, "が か\u3099 👩‍💻\r\n"):
-                    expected = tuple(reference.encode_ordinary(value))
-                    self.assertEqual(exact(value), expected)
-                    self.assertEqual(cached(value), expected)
-                    self.assertEqual(cached(value), expected)
-                self.assertEqual(cached.cache_info().hits, 3)
-                self.assertEqual(cached.cache_info().currsize, 2)
-
     @unittest.skipUnless(os.getenv("TALK_WIRE_TOKENIZER"), "opt-in real tokenizer")
     def test_real_counter(self):
         name = os.environ["TALK_WIRE_TOKENIZER"]
@@ -114,3 +97,27 @@ class RequestReplay(unittest.TestCase):
         report["token_cache"] = cached.cache_info()._asdict()
         report["chat_template_included"] = False
         print(json.dumps(report, ensure_ascii=False))
+
+
+def test_real_tiktoken_ids(record_property):
+    if not importlib.util.find_spec('tiktoken'):
+        import pytest
+        pytest.skip('optional tiktoken')
+    import tiktoken
+    from talklib.tokenizer import tokenizer_provenance
+
+    before, wire = request_pair()
+    for name in ('o200k_base', 'cl100k_base'):
+        exact = exact_wire_encoder(name)
+        cached = exact_wire_encoder(name, cache=True)
+        reference = tiktoken.get_encoding(name)
+        evidence = {'source': tokenizer_provenance(name), 'chat_template': False}
+        for side, value in (('before', before), ('after', wire), ('mixed', 'が か\u3099 👩‍💻\r\n')):
+            expected = tuple(reference.encode_ordinary(value))
+            assert exact(value) == cached(value) == cached(value) == expected
+            evidence[side] = {'tokens': len(expected), 'utf8_bytes': len(value.encode()),
+                              'ids_sha256': hashlib.sha256(json.dumps(expected).encode()).hexdigest()}
+        assert cached.cache_info().hits == 3
+        assert cached.cache_info().currsize == 2
+        evidence['cache'] = cached.cache_info()._asdict()
+        record_property(name, json.dumps(evidence, sort_keys=True))
