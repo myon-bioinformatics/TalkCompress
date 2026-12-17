@@ -1,7 +1,11 @@
-import os, subprocess, sys, types
+import os, sys, types
 from pathlib import Path
 
 import pytest
+
+from shared import load_vendored
+
+run_cli = load_vendored("talkcompress_cli_args", "vendor/cli_args.py").run_cli
 
 from TokenCostHeuristic.token_cost_heuristic import _fallback_cost, _wclass, estimate_tokens
 
@@ -108,9 +112,8 @@ else:
     root = Path(__file__).resolve().parents[1]
     env = dict(os.environ)
     env.pop("TALKCOMPRESS_RUN_TOKENIZER_CHECKS", None)
-    result = subprocess.run([sys.executable, "-c", code, str(root), __file__],
-                            cwd=tmp_path, env=env, capture_output=True,
-                            text=True, timeout=15)
+    result = run_cli("-c", code, str(root), __file__,
+                     cwd=tmp_path, env=env, timeout=15)
     assert result.returncode == 0, result.stderr
     assert result.stdout == result.stderr == ""
     assert list(tmp_path.iterdir()) == []

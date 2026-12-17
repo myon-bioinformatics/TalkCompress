@@ -1,8 +1,12 @@
 """Offline only: fake bytes, tokenizer modules and Llama; never real encodings/models."""
-import ast, hashlib, importlib, json, os, subprocess, sys, types
+import ast, hashlib, importlib, json, os, sys, types
 from pathlib import Path
 
 import pytest
+
+from shared import load_vendored
+
+run_cli = load_vendored("talkcompress_cli_args", "vendor/cli_args.py").run_cli
 
 ROOT = Path(__file__).resolve().parents[1]
 NAMES = ("measure", "llm_roundtrip")
@@ -22,8 +26,7 @@ builtins.__import__ = guarded
 for name in ('cases', 'measure', 'llm_roundtrip'):
     importlib.import_module('scripts.syntax_encoding.' + name)
 """
-    result = subprocess.run([sys.executable, "-c", code, str(ROOT)], cwd=tmp_path,
-                            capture_output=True, text=True, timeout=10)
+    result = run_cli("-c", code, str(ROOT), cwd=tmp_path, timeout=10)
     assert result.returncode == 0, result.stderr
     assert result.stdout == result.stderr == ""
     assert list(tmp_path.iterdir()) == []
@@ -45,8 +48,8 @@ def guarded(name, *args, **kwargs):
 builtins.__import__ = guarded
 runpy.run_path(path, run_name='__main__')
 """
-    result = subprocess.run([sys.executable, "-c", code, str(ROOT / "scripts/syntax_encoding" / (name + ".py")), *args],
-                            cwd=tmp_path, capture_output=True, text=True, timeout=10)
+    result = run_cli("-c", code, str(ROOT / "scripts/syntax_encoding" / (name + ".py")), *args,
+                     cwd=tmp_path, timeout=10)
     assert result.returncode == expected, result.stderr
     assert "AssertionError" not in result.stderr
     assert list(tmp_path.iterdir()) == []
@@ -198,8 +201,7 @@ except SystemExit as error:
 assert pathlib.Path(sys.modules['ShorthandSessionEdge.shorthand_session_edge'].__file__) == root / 'ShorthandSessionEdge/shorthand_session_edge.py'
 assert 'shared.ledger' in sys.modules and 'shared.lex_policy' in sys.modules
 """
-    result = subprocess.run([sys.executable, "-c", code, str(ROOT)], cwd=tmp_path,
-                            capture_output=True, text=True, timeout=30)
+    result = run_cli("-c", code, str(ROOT), cwd=tmp_path, timeout=30)
     assert result.returncode == 0, result.stderr
     assert result.stdout and result.stderr == ""
     assert list(tmp_path.iterdir()) == []

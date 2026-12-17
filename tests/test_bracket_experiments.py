@@ -7,7 +7,6 @@
 from __future__ import annotations
 
 import unicodedata
-import subprocess
 import sys
 from pathlib import Path
 
@@ -15,6 +14,10 @@ from talklib import bracket_chunk as bc, bracket_roles as br
 from talklib import corpus as text_corpus
 
 import pytest
+
+from shared import load_vendored
+
+run_cli = load_vendored("talkcompress_cli_args", "vendor/cli_args.py").run_cli
 
 
 # ──── bracket_chunk ───────────────────────────────────────────────
@@ -29,16 +32,17 @@ CORPUS_ARGS = ["--corpus", str(CORPUS)]
 
 def test_canonical_imports_do_not_register_legacy_names():
     assert br.bc is bc
-    subprocess.run(
-        [sys.executable, "-S", "-c",
+    result = run_cli(
+        "-c",
          "import sys; from talklib import bracket_chunk, bracket_roles; "
          "assert bracket_roles.bc is bracket_chunk; "
          "assert 'bracket_chunk' not in sys.modules; "
          "assert 'bracket_roles' not in sys.modules; "
          "assert 'scripts.bracket_chunk' not in sys.modules; "
-         "assert 'scripts.bracket_roles' not in sys.modules"],
-        cwd=ROOT, check=True,
+         "assert 'scripts.bracket_roles' not in sys.modules",
+        python_options=("-S",), cwd=ROOT,
     )
+    assert result.returncode == 0, result.stderr
 
 
 def test_wrap_forms():
@@ -179,14 +183,15 @@ def test_noun_and_quote_experiments_share_canonical_morpho():
     assert noun_case.morpho is quote_roundtrip.morpho is morpho
     assert bc.text_corpus is br.text_corpus is noun_case.text_corpus is quote_roundtrip.text_corpus is text_corpus
     assert not hasattr(bc, "load_corpus") and not hasattr(noun_case, "load_corpus")
-    subprocess.run(
-        [sys.executable, "-S", "-c",
+    result = run_cli(
+        "-c",
          "import sys; from scripts import noun_case, quote_roundtrip; "
          "assert noun_case.morpho is quote_roundtrip.morpho; "
          "assert 'morpho_grammar_minimal' not in sys.modules; "
-         "assert 'noun_case' not in sys.modules and 'quote_roundtrip' not in sys.modules"],
-        cwd=ROOT, check=True,
+         "assert 'noun_case' not in sys.modules and 'quote_roundtrip' not in sys.modules",
+        python_options=("-S",), cwd=ROOT,
     )
+    assert result.returncode == 0, result.stderr
 
 
 def test_explicit_corpus_outside_checkout(tmp_path, monkeypatch):

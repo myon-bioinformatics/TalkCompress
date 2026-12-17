@@ -1,5 +1,4 @@
 """Canonical imports use Python's normal module cache, not global aliases."""
-import subprocess
 import sys
 from pathlib import Path
 
@@ -9,6 +8,8 @@ from DensityFacadeRoute import density_facade_route as density
 from MorphoGrammarMinimal import morpho_grammar_minimal as morpho
 from RulePeerCodec import rulebook
 from shared import ledger, load_vendored
+
+run_cli = load_vendored("talkcompress_cli_args", "vendor/cli_args.py").run_cli
 from talklib import paragraph_roundtrip
 
 
@@ -18,7 +19,6 @@ from talklib import paragraph_roundtrip
 ))
 def test_direct_clis_resolve_package_dependencies_from_other_cwd(script, tmp_path):
     root = Path(__file__).resolve().parents[1]
-    run_cli = load_vendored("talkcompress_cli_args", "vendor/cli_args.py").run_cli
     result = run_cli(root / script, "--help", python_options=("-S",), cwd=tmp_path, timeout=15)
     assert result.returncode == 0, result.stderr
 
@@ -57,7 +57,8 @@ assert all(str(corpus.ROOT / directory) not in sys.path for directory in (
     "scripts", "shared", "TokenCostHeuristic", "RulePeerCodec", "SentenceCalibratedMosaic",
     "ShorthandSessionEdge", "DensityFacadeRoute", "MorphoGrammarMinimal"))
 """
-    subprocess.run([sys.executable, "-S", "-c", code], cwd=root, check=True)
+    result = run_cli("-c", code, python_options=("-S",), cwd=root)
+    assert result.returncode == 0, result.stderr
 
 
 def test_paragraph_callers_use_same_module():
@@ -90,4 +91,5 @@ assert paragraph_roundtrip.norm is roundtrip.norm
 assert 'roundtrip' not in sys.modules
 assert sys.modules['scripts.roundtrip'] is roundtrip
 """
-    subprocess.run([sys.executable, "-S", "-c", code], cwd=root, check=True)
+    result = run_cli("-c", code, python_options=("-S",), cwd=root)
+    assert result.returncode == 0, result.stderr

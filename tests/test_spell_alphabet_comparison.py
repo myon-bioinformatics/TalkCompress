@@ -6,11 +6,14 @@ import base64
 import hashlib
 import json
 from pathlib import Path
-import subprocess
 import sys
 import zlib
 
 import pytest
+
+from shared import load_vendored
+
+run_cli = load_vendored("talkcompress_cli_args", "vendor/cli_args.py").run_cli
 
 from RulePeerCodec.session_cost import measure_transformed_session
 from talklib.compare_spell_alphabets import (ALPHABETS, _break_even, _load_codec, _load_packer, _map_grammar, cases,
@@ -103,9 +106,9 @@ def test_loads_only_explicit_cccc_module(tmp_path, entry):
 def test_cli_rejects_implicit_or_unavailable_cccc_checkout(tmp_path, manifest, expected):
     if manifest is not None:
         (tmp_path / "pyproject.toml").write_text(manifest, encoding="utf-8")
-    proc = subprocess.run(
-        [sys.executable, "-S", str(SCRIPT), "compare", "--cccc-root", str(tmp_path)],
-        capture_output=True, text=True, cwd=ROOT, timeout=15,
+    proc = run_cli(
+        SCRIPT, "compare", "--cccc-root", str(tmp_path),
+        python_options=("-S",), cwd=ROOT, timeout=15,
     )
     assert proc.returncode == 2
     assert expected in proc.stderr
@@ -293,9 +296,9 @@ def test_real_cli_map_only_roundtrip_and_metrics(tmp_path):
     ]}, ensure_ascii=False), encoding="utf-8")
     raw.write_bytes(b"ACGT" * 3)
     def run(mode, source, target):
-        return subprocess.run([sys.executable, "-S", str(SCRIPT), "grammar",
+        return run_cli(SCRIPT, "grammar",
             "--grammar", str(spec), "--input", str(source), "--output", str(target),
-            "--mode", mode], capture_output=True, text=True, timeout=15)
+            "--mode", mode, python_options=("-S",), timeout=15)
     encoded = run("encode", raw, spell)
     assert encoded.returncode == 0, encoded.stderr
     metadata = json.loads(encoded.stdout)
@@ -330,13 +333,13 @@ def test_cli_real_loaders_are_called_only_when_explicit(tmp_path):
     data = tmp_path / "data"
     data.write_bytes(b"ACGT")
     output = tmp_path / "out"
-    args = [sys.executable, "-S", str(SCRIPT), "grammar", "--grammar", str(grammar),
+    args = ["grammar", "--grammar", str(grammar),
             "--input", str(data), "--output", str(output), "--mode", "encode"]
-    missing = subprocess.run(args, capture_output=True, text=True, timeout=15)
+    missing = run_cli(SCRIPT, *args, python_options=("-S",), timeout=15)
     assert missing.returncode == 2 and "--cccc-root" in missing.stderr
     assert not output.exists()
-    ok = subprocess.run(args + ["--cccc-root", str(cccc),
-        "--ssis-root", str(tmp_path / "ssis")], capture_output=True, text=True, timeout=15)
+    ok = run_cli(SCRIPT, *args, "--cccc-root", str(cccc),
+        "--ssis-root", str(tmp_path / "ssis"), python_options=("-S",), timeout=15)
     assert ok.returncode == 0, ok.stderr
     assert output.read_text(encoding="utf-8") == "K" + b"SQS1:ACGT".hex()
 
@@ -353,18 +356,18 @@ def test_cli_leaves_existing_output_and_inputs_untouched(tmp_path):
     snapshots = {p: p.read_bytes() for p in (spec, raw, encoded)}
     cases = [("encode", raw, raw), ("encode", raw, spec), ("decode", encoded, raw)]
     for mode, source, destination in cases:
-        result = subprocess.run([sys.executable, "-S", str(SCRIPT), "grammar",
+        result = run_cli(SCRIPT, "grammar",
             "--grammar", str(spec), "--input", str(source), "--output", str(destination),
-            "--mode", mode], capture_output=True, text=True, timeout=15)
+            "--mode", mode, python_options=("-S",), timeout=15)
         assert result.returncode == 2, result.stderr
         assert {p: p.read_bytes() for p in snapshots} == snapshots
 
     oversized = tmp_path / "oversized.json"
     oversized.write_bytes(b" " * (65536 + 1))
     output = tmp_path / "not-created.txt"
-    result = subprocess.run([sys.executable, "-S", str(SCRIPT), "grammar",
+    result = run_cli(SCRIPT, "grammar",
         "--grammar", str(oversized), "--input", str(raw), "--output", str(output),
-        "--mode", "encode"], capture_output=True, text=True, timeout=15)
+        "--mode", "encode", python_options=("-S",), timeout=15)
     assert result.returncode == 2 and "grammar too large" in result.stderr
     assert not output.exists()
 
@@ -777,9 +780,9 @@ def test_lexicon_grammar_cli_needs_no_sibling_checkout(tmp_path):
     wire = tmp_path / "wire"
     restored = tmp_path / "restored"
     for mode, src, dest in (("encode", source, wire), ("decode", wire, restored)):
-        result = subprocess.run([sys.executable, "-S", str(SCRIPT), "grammar", "--mode", mode,
-                                 "--grammar", str(spec), "--input", str(src), "--output", str(dest)],
-                                capture_output=True, text=True, timeout=15)
+        result = run_cli(SCRIPT, "grammar", "--mode", mode,
+                                 "--grammar", str(spec), "--input", str(src), "--output", str(dest),
+                                python_options=("-S",), timeout=15)
         assert result.returncode == 0, result.stderr
     assert restored.read_bytes() == raw
 
