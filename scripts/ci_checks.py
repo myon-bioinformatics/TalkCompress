@@ -68,20 +68,20 @@ def cmd_run_tests(*, run_all: str, selected_suites: str, junitxml: Path, uv_pyth
 
 
 def _air_weights(model: str) -> int:
-    run_command(Command([sys.executable, "-m", "talklib.ai_readability", "fetch", model]), check=True, capture=False, cwd=ROOT)
-    out_dir = ROOT / "out"
-    out_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(ROOT / "models" / model / "provenance.json", out_dir / f"weights-{model}.json")
-    return 0
+    from talklib import ai_readability as air
+
+    receipt = air.fetch(model, ROOT / "models" / model)
+    air.write(ROOT / "out" / f"weights-{model}.json", receipt)
+    return air.out(receipt)
 
 
 def _air_server(model: str, llama: str, shard: str) -> list[str]:
-    bin_args = ["--llama-bin", "llama-bin/llama-server"] if llama == "build" else []
-    run_command(Command([
-        sys.executable, "-m", "talklib.ai_readability", "serve",
-        "--model", model, *bin_args, "--log", f"out/llama-server-{model}-{shard}.log",
-    ]), check=True, capture=False, cwd=ROOT)
-    return bin_args
+    from talklib import ai_readability as air
+
+    binary = Path("llama-bin/llama-server") if llama == "build" else None
+    air.out(air.serve(model, ROOT / "models" / model, ROOT / binary if binary else None,
+                      ROOT / "out" / f"llama-server-{model}-{shard}.log"))
+    return ["--llama-bin", str(binary)] if binary else []
 
 
 def cmd_air_restore(*, model: str, llama: str, shard: str, shards: str, per_lang: str) -> int:
