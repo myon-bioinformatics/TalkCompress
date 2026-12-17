@@ -277,7 +277,8 @@ assert ar.main(["plan", "--event", "pull_request"]) == 0
         assert module == direct
         plan = json.loads(module)
         assert plan["preset"] == "pr-smoke" and plan["items_per_restorer"] == 39
-        assert [x["shard"] for x in json.loads(plan["restore_matrix"])["include"]] == [0, 1, 2, 3, "route"]
+        assert [x["shard"] for x in json.loads(plan["restore_matrix"])["include"]] == [0, 1, 2, 3]
+        assert [x["shard"] for x in json.loads(plan["route_matrix"])["include"]] == ["route"]
         assert len(json.loads(plan["judge_matrix"])["include"]) == 3
         return module
 

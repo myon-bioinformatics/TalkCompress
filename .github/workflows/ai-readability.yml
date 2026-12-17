@@ -11,6 +11,7 @@ on:
     paths:
       - .github/workflows/ai-readability.yml
       - talklib/ai_readability.py
+      - scripts/ci_checks.py
       - talklib/fetch_l3_model.py
       - talklib/route_benchmark.py
       - talklib/paragraph_roundtrip.py
@@ -23,6 +24,7 @@ on:
     paths:
       - .github/workflows/ai-readability.yml
       - talklib/ai_readability.py
+      - scripts/ci_checks.py
       - talklib/fetch_l3_model.py
       - talklib/route_benchmark.py
       - talklib/paragraph_roundtrip.py
@@ -54,6 +56,7 @@ jobs:
       shards: ${{ steps.plan.outputs.shards }}
       models: ${{ steps.plan.outputs.models }}
       restore_matrix: ${{ steps.plan.outputs.restore_matrix }}
+      route_matrix: ${{ steps.plan.outputs.route_matrix }}
       restorer_matrix: ${{ steps.plan.outputs.restorer_matrix }}
       judge_matrix: ${{ steps.plan.outputs.judge_matrix }}
     steps:
@@ -132,7 +135,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.restore_matrix) }}
-    steps:
+    steps: &restore_steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -168,6 +171,17 @@ jobs:
           path: out/
           retention-days: 30
 
+  # Route comparison has no dependency edge to merge or judge.
+  route:
+    if: github.event.schedule != '47 0-19,21-23 * * *'
+    needs: [plan, weights, llama]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.route_matrix) }}
+    steps: *restore_steps
+
   merge:
     timeout-minutes: 30
     needs: [plan, restore]
@@ -182,7 +196,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: air-shard-${{ matrix.restorer }}-*
+          pattern: air-shard-${{ matrix.restorer }}-[0-9]*
           merge-multiple: true
           path: shards/
       - env:
