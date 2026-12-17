@@ -34,6 +34,12 @@ def _hf_encoder(name: str, *, leading_space: bool):
         with urllib.request.urlopen(url, timeout=60) as r:
             p.write_bytes(r.read())
     tk = Tokenizer.from_file(str(p))
+    # v1 separates editable configuration from inference. Compile once,
+    # before counting any request, while the current locked 0.x backend
+    # remains the CI reference.
+    compile_tokenizer = getattr(tk, "compile", None)
+    if compile_tokenizer is not None:
+        tk = compile_tokenizer()
     return lambda s: tk.encode((" " if leading_space else "") + s, add_special_tokens=False).ids
 
 
