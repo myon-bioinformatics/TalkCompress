@@ -278,7 +278,7 @@ def test_merge_rejects_shards_from_another_restore_prompt(tmp_path, url):
 
 
 @pytest.mark.parametrize("numeric_score", [None, 0.9])
-def test_report_separates_model_coverage_from_failed_recovery(tmp_path, numeric_score):
+def test_report_separates_model_coverage_from_failed_recovery(tmp_path, numeric_score, monkeypatch):
     merged = {
         "run": "fixture", "prompt_version": "fixture",
         "restore": {"model": "fixture", "repository": "fixture", "revision": "test", "llama_commit": "test"},
@@ -298,7 +298,33 @@ def test_report_separates_model_coverage_from_failed_recovery(tmp_path, numeric_
         "scores": [{"id": "restored", "gold_index": [1], "score": numeric_score}],
     }), encoding="utf-8")
 
-    report = ar.report(merged, [path])
+    # Two distinct judges and two shards for the first judge, with exact raw
+    # evidence hashes (including the trailing newline/CRLF). Each input is
+    # opened once; parsing and provenance must use that same snapshot.
+    original = json.loads(path.read_text(encoding="utf-8"))
+    second = tmp_path / "judge-second.json"
+    second.write_bytes((json.dumps({**original, "scores": []}) + "\r\n").encode("utf-8"))
+    other = tmp_path / "judge-other.json"
+    other.write_bytes(json.dumps({**original, "judge": {**original["judge"], "model": "other"}}).encode("utf-8"))
+    files = [path, other, second]
+    digests = {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in files}
+    counts = dict.fromkeys(files, 0)
+    open_path = type(path).open
+
+    def counted_open(self, *args, **kwargs):
+        if self in counts:
+            counts[self] += 1
+        return open_path(self, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(type(path), "open", counted_open)
+        report = ar.report(merged, files)
+    assert counts == dict.fromkeys(files, 1)
+    assert list(report["judges"]) == ["fixture", "other"]
+    assert report["judges"]["fixture"]["judge_files"] == {f.name: digests[f.name] for f in (path, second)}
+    assert report["judges"]["other"]["judge_files"] == {other.name: digests[other.name]}
+    assert report["judges"]["fixture"]["shards"] == 2
+    assert report["judges"]["other"]["summary"] == report["judges"]["fixture"]["summary"]
     row = report["judges"]["fixture"]["summary"]["control"]
     assert row["sentences"] == 4
     assert row["judge_not_restored"] == 3

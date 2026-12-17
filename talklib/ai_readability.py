@@ -37,7 +37,7 @@ identical answers). Digits/symbols differences are not errors (``notation_tolera
 """
 from __future__ import annotations
 
-import argparse, glob, json, math, os, platform, re, shutil, subprocess, sys, time, urllib.error, urllib.request
+import argparse, glob, hashlib, json, math, os, platform, re, shutil, subprocess, sys, time, urllib.error, urllib.request
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from importlib import import_module
@@ -543,12 +543,18 @@ def judge(merged: dict, model: str, url: str, llama: dict, shard: int = 0, shard
 
 def report(merged: dict, judge_files: list[Path], threshold: float | None = None) -> dict:
     """Compare rules and judges on scored sentences; keep recovery losses separate."""
-    by_judge: dict[str, list[dict]] = {}
+    by_judge: dict[str, list[tuple[dict, str, str]]] = {}
     for f in judge_files:
-        j = pr.load_json(f)
-        by_judge.setdefault(j["judge"]["model"], []).append(j)
+        # The evidence digest must identify the very bytes used for the scores.
+        # Group once, without reopening every shard once per judge.
+        raw = f.read_bytes()
+        j = json.loads(raw.decode("utf-8"))
+        by_judge.setdefault(j["judge"]["model"], []).append(
+            (j, f.name, hashlib.sha256(raw).hexdigest()))
+        del raw
     judges = {}
-    for key, parts in by_judge.items():
+    for key, records in by_judge.items():
+        parts = [j for j, _, _ in records]
         thr = parts[0]["judge"]["threshold"] if threshold is None else threshold
         score = {(v["id"], tuple(v["gold_index"])): v["score"] for j in parts for v in j["scores"]}
         table: dict[str, Counter] = {}
@@ -584,10 +590,9 @@ def report(merged: dict, judge_files: list[Path], threshold: float | None = None
                        "judge_equivalent_rate": round(c["judge_yes"] / n, 4) if n else None,
                        "agreement_rate": round(agree / scored, 4) if scored else None,
                        "rule_pass_judge_no": c["rule_pass_judge_no"], "rule_fail_judge_yes": c["rule_fail_judge_yes"]}
-        files = [f for f in judge_files if pr.load_json(f)["judge"]["model"] == key]
         judges[key] = {"pins": {k: v for k, v in parts[0]["judge"].items() if k not in ("runner", "cpus", "prompt")},
                        "threshold": thr, "shards": len(parts), "shard_elapsed_seconds": [j["elapsed_seconds"] for j in parts],
-                       "judge_files": {f.name: model_files.file_sha(f) for f in files}, "summary": summ}
+                       "judge_files": {name: digest for _, name, digest in records}, "summary": summ}
     return {"run": merged["run"], "prompt_version": merged["prompt_version"],
             "restore_prompt_version": merged.get("restore_prompt_version"), "ai_readability": {"status": "measured", "restorer": merged["restore"]["model"],
                                "judges": ["rule", *judges]},
