@@ -28,8 +28,6 @@ _QUOTE_RE = re.compile(r"[\"“]([^\"“”\n]*)[\"”]")
 
 
 def _fmt(variant: str, inner: str) -> str | None:
-    if variant not in VARIANTS[:7]:
-        raise ValueError(f"unknown variant {variant!r}")
     multi = " " in inner
     if variant.endswith("m") and not multi:
         return None
@@ -42,10 +40,10 @@ def _fmt(variant: str, inner: str) -> str | None:
 
 def apply(text: str, variant: str) -> str:
     """Rewrite ``text`` (NFC) per ``variant``; unknown variants raise."""
+    if variant not in VARIANTS:
+        raise ValueError(f"unknown variant {variant!r}")
     text = unicodedata.normalize("NFC", text)
     if variant.startswith("Q"):
-        if variant not in ('Q「」', 'Q""'):
-            raise ValueError(f"unknown variant {variant!r}")
         left, right = variant[1], variant[2]
         return _QUOTE_RE.sub(lambda m: left + m.group(1) + right, text)
     parts: list[str] = []
