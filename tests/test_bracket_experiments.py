@@ -255,10 +255,10 @@ def _bracket_relocation_cases():
     ]
 
 
-@pytest.mark.parametrize("factors", _bracket_relocation_cases())
-def test_relocation_bracket_dependency(factors, record_property):
-    """Observe the actual provider/consumer in a declared, relocated file set."""
-    import json
+@pytest.fixture(scope="module")
+def bracket_relocation_batch(selected_relocation_parameters):
+    """Run selected factor cases using one deterministic baseline per source set."""
+    from functools import partial
     import os
     from shared import load_vendored
 
@@ -268,40 +268,43 @@ def test_relocation_bracket_dependency(factors, record_property):
     consumer = "talklib/bracket_roles.py"
     corpus_provider = "talklib/corpus.py"
     asset = "tests/fixtures/pd_corpus/nasa-apollo-11-transcript.txt"
-    files = {provider: provider, consumer: consumer, corpus_provider: corpus_provider, asset: asset}
-    options = {}
-    removal_targets = {
-        "delete-noun": "scripts/noun_case.py",
-        "delete-quote": "scripts/quote_roundtrip.py",
-        "delete-asset": asset,
-    }
-    deleted = [removal_targets[factor] for factor in factors if factor in removal_targets]
-    if deleted:
-        # Both sibling experiments are live elsewhere, not dependencies of
-        # this pure bracket measurement. Include them in the baseline and
-        # remove only the declared subset from the candidate workspace.
-        files.update({path: path for path in removal_targets.values()})
-        options["delete_files"] = deleted
-    removed_imports = {"delete-import-bc": "bc", "delete-import-corpus": "text_corpus"}
-    bindings = [binding for factor, binding in removed_imports.items() if factor in factors]
-    if bindings:
-        options["python_import_deletions"] = {consumer: bindings}
-    if "package" in factors:
-        files = {name: name.replace("talklib/", "probe_pkg/") for name in files}
-    if "asset" in factors:
-        # Preserve the corpus document identity (basename), but relocate its directory.
-        files[asset] = "別の corpus/inputs/" + Path(asset).name
-    if "module" in factors:
-        files[provider] = files[provider].replace("bracket_chunk.py", "probe_chunk.py")
-        options["python_renames"] = {consumer: {"bracket_chunk": "probe_chunk"}}
-    if "function" in factors or "stale-reference" in factors:
-        rules = options.setdefault("python_renames", {})
-        rules[provider] = {"chunks": "probe_chunks"}
-        if "stale-reference" not in factors:
-            rules.setdefault(consumer, {})["chunks"] = "probe_chunks"
-    if "local" in factors:
-        options["python_renames"] = {consumer: {"multi": "probe_multi"}}
-        options["python_rename_scopes"] = {consumer: "_fmt"}
+
+    def plan(factors):
+        files = {provider: provider, consumer: consumer, corpus_provider: corpus_provider, asset: asset}
+        options = {}
+        removal_targets = {
+            "delete-noun": "scripts/noun_case.py",
+            "delete-quote": "scripts/quote_roundtrip.py",
+            "delete-asset": asset,
+        }
+        deleted = [removal_targets[factor] for factor in factors if factor in removal_targets]
+        if deleted:
+            # Both sibling experiments are live elsewhere, not dependencies of
+            # this pure bracket measurement. Include them in the baseline and
+            # remove only the declared subset from the candidate workspace.
+            files.update({path: path for path in removal_targets.values()})
+            options["delete_files"] = deleted
+        removed_imports = {"delete-import-bc": "bc", "delete-import-corpus": "text_corpus"}
+        bindings = [binding for factor, binding in removed_imports.items() if factor in factors]
+        if bindings:
+            options["python_import_deletions"] = {consumer: bindings}
+        if "package" in factors:
+            files = {name: name.replace("talklib/", "probe_pkg/") for name in files}
+        if "asset" in factors:
+            # Preserve the corpus document identity (basename), but relocate its directory.
+            files[asset] = "別の corpus/inputs/" + Path(asset).name
+        if "module" in factors:
+            files[provider] = files[provider].replace("bracket_chunk.py", "probe_chunk.py")
+            options["python_renames"] = {consumer: {"bracket_chunk": "probe_chunk"}}
+        if "function" in factors or "stale-reference" in factors:
+            rules = options.setdefault("python_renames", {})
+            rules[provider] = {"chunks": "probe_chunks"}
+            if "stale-reference" not in factors:
+                rules.setdefault(consumer, {})["chunks"] = "probe_chunks"
+        if "local" in factors:
+            options["python_renames"] = {consumer: {"multi": "probe_multi"}}
+            options["python_rename_scopes"] = {consumer: "_fmt"}
+        return files, options, deleted, bindings
 
     # Resolve only the declared entry and provider, not the original checkout.
     # The relative import inside bracket_roles is exercised without patching it.
@@ -349,9 +352,7 @@ rows = roles.measure(corpus, lambda s: s, len)
 print(json.dumps({"rows": rows, "corpus": corpus}, sort_keys=True, ensure_ascii=True))
 """
 
-    observed_codes = []
-
-    def observe(workspace, placements):
+    def observe(workspace, placements, *, codes, allowed_codes):
         cwd = workspace / "empty"
         cwd.mkdir()
         env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ}
@@ -362,9 +363,9 @@ print(json.dumps({"rows": rows, "corpus": corpus}, sort_keys=True, ensure_ascii=
                          str(placements[corpus_provider]), str(placements.get(asset, workspace / asset)))),
             cwd=cwd, env=cli.build_env(env, inherit=False), stdin=b"",
             timeout=15, max_output_bytes=64 * 1024,
-            allowed_codes=(0, 3, 4, 5) if observed_codes else (0,),
+            allowed_codes=allowed_codes,
         )
-        observed_codes.append(result.returncode)
+        codes.append(result.returncode)
         if result.returncode == 3 and result.stdout != b"stale-provider-reference:chunks\n":
             raise RuntimeError("unexpected stale-reference receipt")
         if result.returncode == 4 and result.stdout != b"missing-declared-corpus\n":
@@ -374,14 +375,36 @@ print(json.dumps({"rows": rows, "corpus": corpus}, sort_keys=True, ensure_ascii=
             raise RuntimeError("unexpected import-removal receipt")
         return result.stdout
 
-    before = {name: (ROOT / name).read_bytes() for name in files}
-    report = xp.relocation_probe(ROOT, files, observe=observe, **options)
+    cases = selected_relocation_parameters("test_relocation_bracket_dependency", "factors")
+    plans = [plan(factors) for factors in cases]
+    before = {name: (ROOT / name).read_bytes() for files, _, _, _ in plans for name in files}
+    baseline_codes = []
+    candidate_codes = [[] for _ in cases]
+    trials = [{"files": files, **options,
+               "observe_candidate": partial(observe, codes=codes, allowed_codes=(0, 3, 4, 5))}
+              for (files, options, _, _), codes in zip(plans, candidate_codes, strict=True)]
+    reports = xp.relocation_probe_batch(
+        ROOT, trials, observe=partial(observe, codes=baseline_codes, allowed_codes=(0,)))
+    assert len(reports) == len(cases)
+    assert baseline_codes == [0] * len({tuple(files) for files, _, _, _ in plans})
+    assert sum(not report["baseline_reused"] for report in reports) == len(baseline_codes)
+    assert before == {name: (ROOT / name).read_bytes() for name in before}
+    return {factors: (plan, report, codes) for factors, plan, report, codes
+            in zip(cases, plans, reports, candidate_codes, strict=True)}
+
+
+@pytest.mark.parametrize("factors", _bracket_relocation_cases())
+def test_relocation_bracket_dependency(factors, record_property, bracket_relocation_batch):
+    import json
+
+    (_, _, deleted, bindings), report, candidate_codes = bracket_relocation_batch[factors]
+    consumer = "talklib/bracket_roles.py"
     record_property("relocation_report", json.dumps(report, sort_keys=True))
     record_property("relocation_factors", json.dumps(list(factors)))
-    record_property("relocation_exit_codes", json.dumps(observed_codes))
+    record_property("relocation_exit_codes", json.dumps(([0] if not report["baseline_reused"] else []) + candidate_codes))
     expected_code = (5 if bindings else 4 if "delete-asset" in factors else
                      3 if "stale-reference" in factors else 0)
-    assert observed_codes == [0, expected_code], report
+    assert candidate_codes == [expected_code], report
     # A package move changes the three module paths. Scoped local renames and
     # the deliberately uncoordinated fault remain isolated from global renames.
     paths = (3 if "package" in factors else int("module" in factors)) + int("asset" in factors)
@@ -423,7 +446,6 @@ print(json.dumps({"rows": rows, "corpus": corpus}, sort_keys=True, ensure_ascii=
     else:
         assert report["status"] == "pass", report
         assert report["baseline_sha256"] == report["relocated_sha256"], report
-    assert before == {name: (ROOT / name).read_bytes() for name in files}
 
 
 def test_relocation_rejects_compiler_invalid_real_bracket_local_before_observation():
@@ -475,10 +497,10 @@ def test_relocation_bracket_dependency_rejects_invalid_deletion(tmp_path):
 
 
 
-@pytest.mark.parametrize("delete_tokenizer", [False, True], ids=["package", "delete-tokenizer"])
-def test_relocation_bracket_dependency_cli(delete_tokenizer, record_property):
-    """Exercise lazy CLI imports, not only the pure bracket functions."""
-    import json
+@pytest.fixture(scope="module")
+def bracket_cli_relocation_batch(selected_relocation_parameters):
+    """Exercise lazy CLI imports using one baseline for the selected cases."""
+    from functools import partial
     import os
     from shared import load_vendored
 
@@ -493,9 +515,6 @@ def test_relocation_bracket_dependency_cli(delete_tokenizer, record_property):
         asset,
     )
     tokenizer_source = "talklib/tokenizer.py"
-    files = {path: path if delete_tokenizer else path.replace("talklib/", "probe_pkg/")
-             for path in paths}
-    options = {"delete_files": [tokenizer_source]} if delete_tokenizer else {}
     code = """
 import contextlib, importlib, io, json, pathlib, sys
 from unittest.mock import patch
@@ -547,11 +566,9 @@ if package != "talklib":
     assert not any(name == "talklib" or name.startswith("talklib.") for name in sys.modules)
 print(json.dumps(outputs, sort_keys=True, ensure_ascii=True))
 """
-    observations = []
-    observed_codes = []
     missing_receipt = b"missing-declared-cli-tokenizer:bracket_chunk,bracket_roles\n"
 
-    def observe(workspace, placements):
+    def observe(workspace, placements, *, codes, observations, allowed_codes):
         cwd = workspace / "empty"
         cwd.mkdir()
         env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ}
@@ -561,20 +578,47 @@ print(json.dumps(outputs, sort_keys=True, ensure_ascii=True))
                          str(placements["talklib/bracket_chunk.py"].parent), str(placements[asset]))),
             cwd=cwd, env=cli.build_env(env, inherit=False), stdin=b"",
             timeout=30, max_output_bytes=64 * 1024,
-            allowed_codes=(0, 6) if observed_codes else (0,),
+            allowed_codes=allowed_codes,
         )
-        observed_codes.append(result.returncode)
+        codes.append(result.returncode)
         if result.returncode == 6 and result.stdout != missing_receipt:
             raise RuntimeError("unexpected lazy-provider removal receipt")
         observations.append(result.stdout)
         return result.stdout
 
-    before = {name: (ROOT / name).read_bytes() for name in files}
-    report = xp.relocation_probe(ROOT, files, observe=observe, **options)
+    cases = selected_relocation_parameters("test_relocation_bracket_dependency_cli", "delete_tokenizer")
+    baseline_outputs, baseline_codes = [], []
+    candidate_outputs = [[] for _ in cases]
+    candidate_codes = [[] for _ in cases]
+    trials = [
+        {"files": {path: path if delete else path.replace("talklib/", "probe_pkg/")
+                   for path in paths},
+         **({"delete_files": [tokenizer_source]} if delete else {}),
+         "observe_candidate": partial(observe, codes=codes, observations=outputs, allowed_codes=(0, 6))}
+        for delete, codes, outputs in zip(cases, candidate_codes, candidate_outputs, strict=True)
+    ]
+    before = {name: (ROOT / name).read_bytes() for name in paths}
+    reports = xp.relocation_probe_batch(
+        ROOT, trials,
+        observe=partial(observe, codes=baseline_codes, observations=baseline_outputs, allowed_codes=(0,)))
+    assert baseline_codes == [0] and len(baseline_outputs) == 1
+    assert [report["baseline_reused"] for report in reports] == [False] + [True] * (len(cases) - 1)
+    assert before == {name: (ROOT / name).read_bytes() for name in paths}
+    return {delete: (report, codes, baseline_outputs + outputs)
+            for delete, report, codes, outputs in zip(cases, reports, candidate_codes, candidate_outputs, strict=True)}
+
+
+@pytest.mark.parametrize("delete_tokenizer", [False, True], ids=["package", "delete-tokenizer"])
+def test_relocation_bracket_dependency_cli(delete_tokenizer, record_property, bracket_cli_relocation_batch):
+    import json
+
+    report, codes, observations = bracket_cli_relocation_batch[delete_tokenizer]
+    tokenizer_source = "talklib/tokenizer.py"
+    missing_receipt = b"missing-declared-cli-tokenizer:bracket_chunk,bracket_roles\n"
     record_property("relocation_report", json.dumps(report, sort_keys=True))
     record_property("measurement_policy", "synthetic UTF-8 byte counter, not measured tokens")
-    record_property("relocation_exit_codes", json.dumps(observed_codes))
-    assert observed_codes == [0, 6 if delete_tokenizer else 0], report
+    record_property("relocation_exit_codes", json.dumps(([0] if not report["baseline_reused"] else []) + codes))
+    assert codes == [6 if delete_tokenizer else 0], report
     assert report["candidate_attempted"] is True, report
     assert report["error_type"] is None, report
     assert report["mutation_plan"] == {
@@ -596,4 +640,3 @@ print(json.dumps(outputs, sort_keys=True, ensure_ascii=True))
         assert report["status"] == "pass", report
         assert observations[0] == observations[1]
         assert report["baseline_sha256"] == report["relocated_sha256"], report
-    assert before == {name: (ROOT / name).read_bytes() for name in files}
