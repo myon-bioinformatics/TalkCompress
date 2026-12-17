@@ -10,7 +10,12 @@ on:
     paths:
       - .github/workflows/svg-l3-matrix.yml
       - scripts/svg_l3_bench.py
+      - scripts/ci_checks.py
       - talklib/fetch_l3_model.py
+      - vendor/makimonolib/__init__.py
+      - vendor/makimonolib/_cacherecycle.py
+      - vendor/makimonolib/model_prepare.py
+      - vendor/makimonolib/model_runtime.py
       - shared/svg_l3.py
       - shared/svg_dsl.py
       - shared/llama_cmd.py
