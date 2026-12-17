@@ -469,3 +469,23 @@ def test_route_warning_records_incomplete_evidence(tmp_path, monkeypatch, capsys
                         "status": "incomplete" if expected else "completed", "reason": expected}
     assert ("::warning::" in capsys.readouterr().out) == bool(expected)
     assert (out / "route-model.json").is_file() == (failure == "success")
+
+
+def test_ci_model_calls_reuse_current_interpreter(tmp_path, monkeypatch):
+    from scripts import ci_checks
+
+    monkeypatch.setattr(ci_checks, "ROOT", tmp_path)
+    monkeypatch.setattr(ci_checks, "run_command", lambda *a, **kw: pytest.fail("extra interpreter"))
+    calls = []
+    receipt = {"model": "fixture", "sha256_verified": True}
+    monkeypatch.setattr(ar, "fetch", lambda *args: calls.append(args) or receipt)
+    monkeypatch.setattr(ar, "serve", lambda *args: calls.append(args) or {})
+    directory = tmp_path / "models" / "fixture"
+    assert ci_checks._air_weights("fixture") == 0
+    assert calls == [("fixture", directory)]
+    assert json.loads((tmp_path / "out/weights-fixture.json").read_text()) == receipt
+    for mode in ("build", "docker"):
+        binary = tmp_path / "llama-bin/llama-server" if mode == "build" else None
+        args = ci_checks._air_server("fixture", mode, "route")
+        assert args == (["--llama-bin", "llama-bin/llama-server"] if binary else [])
+        assert calls[-1] == ("fixture", directory, binary, tmp_path / "out/llama-server-fixture-route.log")
