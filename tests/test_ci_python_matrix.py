@@ -198,6 +198,19 @@ def test_model_jobs_call_existing_cli_and_native_cleanup_directly():
     root = WORKFLOW.parent
     air = (root / "ai-readability.yml").read_text(encoding="utf-8")
     svg = (root / "svg-l3-matrix.yml").read_text(encoding="utf-8")
+    # Provider changes must exercise the real model lanes, not only Python unit tests.
+    model_paths = ("scripts/ci_checks.py", "vendor/makimonolib/__init__.py",
+                   "vendor/makimonolib/_cacherecycle.py", "vendor/makimonolib/model_prepare.py",
+                   "vendor/makimonolib/model_runtime.py")
+    for workflow, events in ((air, ("pull_request", "push")), (svg, ("pull_request",))):
+        for event in events:
+            block = workflow.split(f"\n  {event}:\n", 1)[1].split("    paths:\n", 1)[1]
+            paths = []
+            for line in block.splitlines():
+                if not line.startswith("      - "):
+                    break
+                paths.append(line.removeprefix("      - "))
+            assert set(model_paths) <= set(paths)
     for command in ("air-stop", "air-judge-nli", "svg-l3-stop"):
         assert f"scripts.ci_checks {command}" not in air + svg
         assert not hasattr(ci_checks, "cmd_" + command.replace("-", "_"))
