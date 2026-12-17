@@ -367,7 +367,6 @@ def test_fetch_fails_and_removes_bytes_on_sha256_mismatch(tmp_path, monkeypatch)
 
 def test_fetch_rechecks_cached_files(tmp_path, monkeypatch):
     _release(tmp_path, monkeypatch, b"ONNX")
-    monkeypatch.delattr(model_files.model_runtime(), "model_prepare", raising=False)
     ar.fetch("j", tmp_path / "models/j")
     (tmp_path / "models/j/tokenizer.json").write_bytes(b"[]")  # a corrupted cache hit
     with pytest.raises(SystemExit, match="tokenizer.json"):
