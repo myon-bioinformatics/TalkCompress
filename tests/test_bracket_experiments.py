@@ -136,12 +136,22 @@ def test_variants(variant, out):
     assert br.apply(S, variant) == out
 
 
-def test_quotes_and_unknown():
+def test_quotes():
     assert br.apply('he said “go now” and "stay"', "Q「」") == "he said 「go now」 and 「stay」"
     assert br.apply("he said “go”", 'Q""') == 'he said "go"'
-    for bad in ("P9", "Qxx", "P1x"):
-        with pytest.raises(ValueError):
-            br.apply("in good fortune", bad)
+
+
+@pytest.mark.parametrize("variant", ("P9", "Qxx", "P1x", ""))
+@pytest.mark.parametrize("src", ("in good fortune", "東京", ""))
+def test_unknown_variant_is_rejected_independent_of_chunks(variant, src):
+    with pytest.raises(ValueError, match="unknown variant"):
+        br.apply(src, variant)
+
+
+@pytest.mark.parametrize("variant", ("P1", "P1m", "P2", "P3«»", "P3‹›", "P3«»m", "P3‹›m", "Q「」", 'Q""'))
+@pytest.mark.parametrize("src, expected", (("", ""), ("東京", "東京"), ("cafe\u0301", "café")))
+def test_valid_variant_preserves_text_without_matches(variant, src, expected):
+    assert br.apply(src, variant) == expected
 
 
 def test_nfc_safe():
