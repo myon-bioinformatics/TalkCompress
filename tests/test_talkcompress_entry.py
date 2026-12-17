@@ -1,10 +1,13 @@
 """The public entry routes to actual existing implementations, including sparse byte mode."""
 import json
 from pathlib import Path
-import subprocess
 import sys
 
 import pytest
+
+from shared import load_vendored
+
+run_cli = load_vendored("talkcompress_cli_args", "vendor/cli_args.py").run_cli
 
 import talkcompress
 from RulePeerCodec import snapshot_delta
@@ -402,8 +405,8 @@ def test_relocation_detects_missing_declared_import_without_legacy_alias(record_
 
 @pytest.mark.parametrize("command", ["text", "grammar", "compare", "experiment", "session", "pack-json"])
 def test_root_delegates_subcommand_help(command):
-    result = subprocess.run([sys.executable, "-S", str(ROOT / "talkcompress.py"), command, "--help"],
-                            cwd=ROOT, capture_output=True, text=True, timeout=20)
+    result = run_cli(ROOT / "talkcompress.py", command, "--help",
+                     python_options=("-S",), cwd=ROOT, timeout=20)
     assert result.returncode == 0, result.stderr
     assert "usage:" in result.stdout
 
@@ -437,7 +440,7 @@ def test_existing_parity_workflow_calls_public_entry():
     assert case["args"][0] == "text"
     assert "workflow_dispatch:" not in workflow
     assert "  pull_request:" in workflow and "  push:" in workflow
-    result = subprocess.run([sys.executable, "-S", str(ROOT / case["script"]), *case["args"]],
-                            cwd=ROOT, capture_output=True, text=True, timeout=20)
+    result = run_cli(ROOT / case["script"], *case["args"],
+                     python_options=("-S",), cwd=ROOT, timeout=20)
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip()
