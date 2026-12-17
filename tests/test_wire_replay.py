@@ -1,14 +1,17 @@
 """Round-trip one complete request through the existing packet and xray APIs."""
+import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from RulePeerCodec.json_packet import MAX_JSON_BYTES, pack_json, unpack_json
 from RulePeerCodec.snapshot_delta import packet_json
 from talklib.compression_xray import compression_xray
-from talklib.tokenizer import load_counter
+from talklib.tokenizer import exact_wire_encoder, load_counter
 
 
 def request_pair():
@@ -27,6 +30,19 @@ def restore(wire):
 
 
 class RequestReplay(unittest.TestCase):
+    def test_cache_contract_without_optional_assets(self):
+        calls = []
+        def encode(text):
+            calls.append(text)
+            return [len(text), 0]
+        with patch("talklib.tokenizer._hf_encoder", return_value=encode) as loader:
+            cached = exact_wire_encoder("qwen3", cache=True)
+            self.assertEqual(cached("が"), (1, 0))
+            self.assertEqual(cached("が"), (1, 0))
+            self.assertEqual(calls, ["が"])
+            loader.assert_called_once_with("qwen3", leading_space=False)
+        # These stand-in IDs test only cache mechanics, not tokenization quality.
+
     def test_source_limit(self):
         item = '"日本語😀",'.encode()
         prefix = b'[' + item * ((MAX_JSON_BYTES - 4) // len(item)) + b'0]'
@@ -59,6 +75,23 @@ class RequestReplay(unittest.TestCase):
             with self.assertRaises(FileNotFoundError):
                 path.read_bytes()
 
+    @unittest.skipUnless(importlib.util.find_spec("tiktoken"), "optional tiktoken")
+    def test_real_tiktoken_ids(self):
+        import tiktoken
+        before, wire = request_pair()
+        for name in ("o200k_base", "cl100k_base"):
+            with self.subTest(name=name):
+                exact = exact_wire_encoder(name)
+                cached = exact_wire_encoder(name, cache=True)
+                reference = tiktoken.get_encoding(name)
+                for value in (before, wire, "が か\u3099 👩‍💻\r\n"):
+                    expected = tuple(reference.encode_ordinary(value))
+                    self.assertEqual(exact(value), expected)
+                    self.assertEqual(cached(value), expected)
+                    self.assertEqual(cached(value), expected)
+                self.assertEqual(cached.cache_info().hits, 3)
+                self.assertEqual(cached.cache_info().currsize, 2)
+
     @unittest.skipUnless(os.getenv("TALK_WIRE_TOKENIZER"), "opt-in real tokenizer")
     def test_real_counter(self):
         name = os.environ["TALK_WIRE_TOKENIZER"]
@@ -68,6 +101,16 @@ class RequestReplay(unittest.TestCase):
         report = compression_xray([before], [wire], restore=restore, tokenizer=name)
         self.assertTrue(report["complete_restoration"])
         section, = report["sections"]
+        uncached = exact_wire_encoder(name)
+        cached = exact_wire_encoder(name, cache=True)
         for side, text in (("before", before), ("after", wire)):
-            self.assertEqual(section[side]["tokens"], count(text))
+            ids = uncached(text)
+            self.assertEqual(ids, cached(text))
+            self.assertEqual(ids, cached(text))
+            self.assertEqual(section[side]["tokens"], len(ids))
+            self.assertEqual(len(ids), count(text))
+            section[side]["token_ids_sha256"] = hashlib.sha256(json.dumps(ids).encode()).hexdigest()
+        self.assertEqual(cached.cache_info().hits, 2)
+        report["token_cache"] = cached.cache_info()._asdict()
+        report["chat_template_included"] = False
         print(json.dumps(report, ensure_ascii=False))
