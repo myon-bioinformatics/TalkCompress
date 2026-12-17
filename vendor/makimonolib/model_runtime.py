@@ -7,6 +7,11 @@ pinned model/runtime/settings as arguments and keep model selection,
 prompts and quality metrics on their side; they do not reimplement
 startup, health checks or process cleanup.
 
+LocalModelClient can also be vendored as model_runtime.py alone.
+For owned_model_server, distribute the real makimonolib package initializer
+and the same-named model_runtime.py, model_prepare.py and _cacherecycle.py
+siblings. Import the modules as package members; do not rename the runtime
+to __init__.py or construct a synthetic package. CCCC remains the verifier.
 Stdlib only. The server is bound to 127.0.0.1, only the owned process is
 terminated, and server bodies/logs are never persisted in errors.
 """
@@ -25,8 +30,6 @@ import urllib.request
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator
-
-from .model_prepare import IntegrityError, verify_model_file
 
 MAX_RESPONSE_BYTES = 256 * 1024
 _ENDPOINTS = {"/health", "/props", "/v1/chat/completions"}
@@ -134,6 +137,8 @@ class LocalModelClient:
             except self.error_type:
                 healthy = False
             if healthy and time.monotonic() < deadline:
+                if process is not None and process.poll() is not None:
+                    raise self.error_type("Owned llama-server exited before it became ready.")
                 return
             time.sleep(max(0, min(0.25, deadline - time.monotonic())))
         raise self.error_type(f"Local llama-server exceeded the {timeout:g}-second startup deadline.")
@@ -175,6 +180,8 @@ def owned_model_server(binary: Path, model_path: Path, *, model_sha256: str,
     The model bytes are rechecked against the pin before launch; only the
     process started here is terminated, and its exit is awaited.
     """
+    from .model_prepare import IntegrityError, verify_model_file
+
     binary, model_path = binary.resolve(), model_path.resolve()
     if not model_path.is_file():
         raise ModelRuntimeError("Model size does not match the pinned model file.")
@@ -219,3 +226,102 @@ def owned_model_server(binary: Path, model_path: Path, *, model_sha256: str,
             except subprocess.TimeoutExpired:
                 process.kill()
                 process.wait(timeout=10)
+
+
+def start_detached_model(command: list[str], log: Path, *, container: bool = False):
+    """Start a Linux worker or detached Docker model across trusted CI steps.
+
+    The exclusive receipt belongs to this log. Bind it to the worker environment
+    or immutable container ID and label, never just a reusable PID or name.
+    """
+    import secrets
+
+    log.parent.mkdir(parents=True, exist_ok=True)
+    receipt = log.with_name("." + log.name + ".owner")
+    token = secrets.token_hex(32)
+    if container:
+        if command[:3] != ["docker", "run", "--detach"]:
+            raise ValueError("expected detached Docker command")
+    elif not hasattr(os, "pidfd_open") or not Path("/proc/self/environ").exists():
+        raise ModelRuntimeError("detached process ownership requires Linux pidfd and procfs")
+    with receipt.open("x", encoding="ascii") as stream:
+        proc = cid = None
+        try:
+            if container:
+                result = subprocess.run([*command[:3], "--label", f"makimono.owner={token}", *command[3:]],
+                                        check=True, stdout=subprocess.PIPE, text=True)
+                value = result.stdout.strip()
+                if not re.fullmatch("[0-9a-f]{64}", value):
+                    raise ModelRuntimeError("missing Docker container ID")
+                cid = value
+            else:
+                with log.open("wb") as output:
+                    proc = subprocess.Popen(command, stdout=output, stderr=subprocess.STDOUT,
+                                            env={**os.environ, "MAKIMONO_OWNER": token}, start_new_session=True)
+            stream.write(f"{token} {cid if container else proc.pid}")
+            stream.flush()
+            return proc
+        except BaseException:
+            if proc is not None:
+                proc.kill()
+                proc.wait()
+            if cid:
+                subprocess.run(["docker", "rm", "-f", cid], check=True)
+            receipt.unlink(missing_ok=True)
+            raise
+
+
+def stop_detached_model(log: Path, *, inspection: Path | None = None) -> str:
+    """Idempotent cleanup. Retain the receipt if ownership or removal fails."""
+    import select
+    import signal
+
+    receipt = log.with_name("." + log.name + ".owner")
+    try:
+        record = receipt.read_text(encoding="ascii")
+    except FileNotFoundError:
+        return "absent"
+    match = re.fullmatch(r"([0-9a-f]{64}) ([0-9a-f]{64}|[1-9][0-9]{0,9})", record)
+    if not match:
+        raise ModelRuntimeError("invalid model owner receipt")
+    token, target = match.groups()
+    if len(target) == 64:
+        owner = subprocess.run(["docker", "inspect", "--type", "container", "--format",
+                                '{{index .Config.Labels "makimono.owner"}}', target],
+                               stdout=subprocess.PIPE, text=True, check=True)
+        if owner.stdout.strip() != token:
+            raise ModelRuntimeError("container ownership mismatch")
+        try:
+            if inspection is not None:
+                with inspection.open("wb") as output:
+                    subprocess.run(["docker", "inspect", target], stdout=output, stderr=subprocess.STDOUT)
+            with log.open("wb") as output:
+                subprocess.run(["docker", "logs", target], stdout=output, stderr=subprocess.STDOUT, check=True)
+        finally:
+            subprocess.run(["docker", "rm", "-f", target], check=True)
+            receipt.unlink()
+        return "container"
+    try:
+        fd = os.pidfd_open(int(target))
+    except ProcessLookupError:
+        receipt.unlink()
+        return "absent"
+    try:
+        poll = select.poll()
+        poll.register(fd, select.POLLIN)
+        if not poll.poll(0):
+            env = Path(f"/proc/{target}/environ").read_bytes().split(b"\0")
+            if f"MAKIMONO_OWNER={token}".encode() not in env:
+                raise ModelRuntimeError("process ownership mismatch")
+            signal.pidfd_send_signal(fd, signal.SIGTERM)
+            if not poll.poll(5000):
+                signal.pidfd_send_signal(fd, signal.SIGKILL)
+                if not poll.poll(5000):
+                    raise ModelRuntimeError("owned process did not exit")
+    except (ProcessLookupError, FileNotFoundError):
+        if not poll.poll(0):
+            raise
+    finally:
+        os.close(fd)
+    receipt.unlink()
+    return "process"
