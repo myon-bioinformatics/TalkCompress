@@ -48,22 +48,12 @@ def select_pytest_targets(run_all: str, selected_suites: str, lane: str = "") ->
         return [f"--ignore={path}" for path in HEAVY_TEST_FILES] if lane == "main" else []
     if lane == "heavy":
         raise ValueError("the heavy lane exists only for the full suite")
-    suite_map = {
-        '["ci"]': ["tests/test_ci_python_matrix.py", "tests/test_fleet.py"],
-        '["svg"]': [
-            "tests/test_ci_python_matrix.py",
-            "tests/test_fleet.py",
-            "tests/test_svg_render.py",
-            "tests/test_svg_figure.py",
-        ],
-        '["ci","svg"]': [
-            "tests/test_ci_python_matrix.py",
-            "tests/test_fleet.py",
-            "tests/test_svg_render.py",
-            "tests/test_svg_figure.py",
-        ],
-    }
-    return list(suite_map.get(selected_suites, []))
+    common = ["tests/test_ci_python_matrix.py", "tests/test_fleet.py"]
+    if selected_suites == '["ci"]':
+        return common
+    if selected_suites in ('["svg"]', '["ci","svg"]'):
+        return [*common, "tests/test_svg_render.py", "tests/test_svg_figure.py"]
+    return []
 
 
 def cmd_run_tests(*, run_all: str, selected_suites: str, junitxml: Path, uv_python: str, lane: str = "") -> int:
@@ -72,21 +62,31 @@ def cmd_run_tests(*, run_all: str, selected_suites: str, junitxml: Path, uv_pyth
     junitxml = ROOT / junitxml
     junitxml.parent.mkdir(parents=True, exist_ok=True)
     targets = select_pytest_targets(run_all, selected_suites, lane)
-    run_command(Command([sys.executable, "-m", "pytest", "-q", *targets, f"--junitxml={junitxml}"]),
+    run_command(_cli_args.pytest_command(quiet=True, extra=[*targets, f"--junitxml={junitxml}"]),
                 check=True, capture=False, cwd=ROOT)
     return 0
 
 
-def cmd_air_restore(*, model: str, llama: str, shard: str, shards: str, per_lang: str) -> int:
-    bin_args = ["--llama-bin", "llama-bin/llama-server"] if llama == "build" else []
+def _air_weights(model: str) -> int:
     run_command(Command([sys.executable, "-m", "talklib.ai_readability", "fetch", model]), check=True, capture=False, cwd=ROOT)
     out_dir = ROOT / "out"
     out_dir.mkdir(parents=True, exist_ok=True)
     shutil.copy2(ROOT / "models" / model / "provenance.json", out_dir / f"weights-{model}.json")
+    return 0
+
+
+def _air_server(model: str, llama: str, shard: str) -> list[str]:
+    bin_args = ["--llama-bin", "llama-bin/llama-server"] if llama == "build" else []
     run_command(Command([
         sys.executable, "-m", "talklib.ai_readability", "serve",
         "--model", model, *bin_args, "--log", f"out/llama-server-{model}-{shard}.log",
     ]), check=True, capture=False, cwd=ROOT)
+    return bin_args
+
+
+def cmd_air_restore(*, model: str, llama: str, shard: str, shards: str, per_lang: str) -> int:
+    _air_weights(model)
+    bin_args = _air_server(model, llama, shard)
     if shard != "route":
         run_command(Command([
             sys.executable, "-m", "talklib.ai_readability", "restore",
@@ -105,20 +105,8 @@ def cmd_air_restore(*, model: str, llama: str, shard: str, shards: str, per_lang
     return 0
 
 
-def cmd_air_verify_judge(*, judge: str) -> int:
-    run_command(Command([sys.executable, "-m", "talklib.ai_readability", "fetch", judge]), check=True, capture=False, cwd=ROOT)
-    out_dir = ROOT / "out"
-    out_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(ROOT / "models" / judge / "provenance.json", out_dir / f"weights-{judge}.json")
-    return 0
-
-
 def cmd_air_judge_llm(*, judge: str, restorer: str, llama: str, shard: str, shards: str) -> int:
-    bin_args = ["--llama-bin", "llama-bin/llama-server"] if llama == "build" else []
-    run_command(Command([
-        sys.executable, "-m", "talklib.ai_readability", "serve",
-        "--model", judge, *bin_args, "--log", f"out/llama-server-{judge}-{shard}.log",
-    ]), check=True, capture=False, cwd=ROOT)
+    bin_args = _air_server(judge, llama, shard)
     run_command(Command([
         sys.executable, "-m", "talklib.ai_readability", "judge", "merged/readability.json",
         "--model", judge, *bin_args, "--shard", shard, "--shards", shards,
@@ -267,7 +255,7 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_air_restore(model=args.model, llama=args.llama, shard=args.shard,
                                shards=args.shards, per_lang=args.per_lang)
     if args.command == "air-verify-judge":
-        return cmd_air_verify_judge(judge=args.judge)
+        return _air_weights(args.judge)
     if args.command == "air-judge-llm":
         return cmd_air_judge_llm(judge=args.judge, restorer=args.restorer, llama=args.llama,
                                  shard=args.shard, shards=args.shards)
