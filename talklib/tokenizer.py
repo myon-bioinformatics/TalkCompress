@@ -23,7 +23,7 @@ HF_TOKENIZERS = {
 TIKTOKEN = ("o200k_base", "cl100k_base")
 
 
-def hf_counter(name: str, *, leading_space: bool = True):
+def _hf_encoder(name: str, *, leading_space: bool):
     repo, rev = HF_TOKENIZERS[name]
     from tokenizers import Tokenizer
 
@@ -34,17 +34,44 @@ def hf_counter(name: str, *, leading_space: bool = True):
         with urllib.request.urlopen(url, timeout=60) as r:
             p.write_bytes(r.read())
     tk = Tokenizer.from_file(str(p))
-    return lambda s: len(tk.encode((" " if leading_space else "") + s, add_special_tokens=False).ids)
+    return lambda s: tk.encode((" " if leading_space else "") + s, add_special_tokens=False).ids
+
+
+def hf_counter(name: str, *, leading_space: bool = True):
+    encode = _hf_encoder(name, leading_space=leading_space)
+    return lambda s: len(encode(s))
 
 
 @lru_cache(maxsize=4)
-def tiktoken_counter(name: str, *, leading_space: bool = True):
+def _tiktoken_encoder(name: str, *, leading_space: bool):
     import tiktoken
 
     enc = tiktoken.get_encoding(name)
     if not leading_space:
-        return lambda s: len(enc.encode_ordinary(s))
-    return lambda s: len(enc.encode(" " + s))
+        return lambda s: enc.encode_ordinary(s)
+    return lambda s: enc.encode(" " + s)
+
+
+@lru_cache(maxsize=4)
+def tiktoken_counter(name: str, *, leading_space: bool = True):
+    encode = _tiktoken_encoder(name, leading_space=leading_space)
+    return lambda s: len(encode(s))
+
+
+def exact_wire_encoder(name: str, *, cache: bool = False):
+    """Return immutable real token IDs, without templates or added special tokens.
+
+    Cache optionally retains at most two exact request strings and their IDs.
+    Missing assets or backends raise; never substitute estimated token IDs.
+    """
+    if name not in HF_TOKENIZERS and name not in TIKTOKEN:
+        raise ValueError("unknown exact-wire tokenizer: " + name)
+    loader = _hf_encoder if name in HF_TOKENIZERS else _tiktoken_encoder
+    encode = loader(name, leading_space=False)
+    def ids(text):
+        return tuple(encode(text))
+
+    return lru_cache(maxsize=2)(ids) if cache else ids
 
 
 def load_counter(name: str, *, exact_wire: bool = False):
