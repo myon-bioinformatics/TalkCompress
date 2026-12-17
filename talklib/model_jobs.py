@@ -1,7 +1,6 @@
-"""CI helper commands for TalkCompress declarative workflows."""
+"""Model server lifecycle and measurement receipts for the AIR and SVG pipelines."""
 from __future__ import annotations
 
-import argparse
 import json
 import os
 import shutil
@@ -28,18 +27,22 @@ def _air_weights(model: str) -> int:
     return air.out(receipt)
 
 
+def _binary_args(llama: str) -> list[str]:
+    return ["--llama-bin", "llama-bin/llama-server"] if llama == "build" else []
+
+
 def _air_server(model: str, llama: str, shard: str) -> list[str]:
     from talklib import ai_readability as air
 
-    binary = Path("llama-bin/llama-server") if llama == "build" else None
+    args = _binary_args(llama)
+    binary = Path(args[1]) if args else None
     air.out(air.serve(model, ROOT / "models" / model, ROOT / binary if binary else None,
                       ROOT / "out" / f"llama-server-{model}-{shard}.log"))
-    return ["--llama-bin", str(binary)] if binary else []
+    return args
 
 
 def cmd_air_restore(*, model: str, llama: str, shard: str, shards: str, per_lang: str) -> int:
-    _air_weights(model)
-    bin_args = _air_server(model, llama, shard)
+    bin_args = _binary_args(llama)
     if shard != "route":
         run_command(Command([
             sys.executable, "-m", "talklib.ai_readability", "restore",
@@ -69,7 +72,7 @@ def cmd_air_restore(*, model: str, llama: str, shard: str, shards: str, per_lang
 
 
 def cmd_air_judge_llm(*, judge: str, restorer: str, llama: str, shard: str, shards: str) -> int:
-    bin_args = _air_server(judge, llama, shard)
+    bin_args = _binary_args(llama)
     run_command(Command([
         sys.executable, "-m", "talklib.ai_readability", "judge", "merged/readability.json",
         "--model", judge, *bin_args, "--shard", shard, "--shards", shards,
@@ -164,67 +167,36 @@ def cmd_svg_l3_collect(*, llama_image: str, llama_max_tokens: str, llama_context
     return 0
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    sub = parser.add_subparsers(dest="command", required=True)
-
-    ar = sub.add_parser("air-restore", help="Fetch weights, start llama-server, then restore one shard or (shard \"route\") run the route probe.")
-    ar.add_argument("--model", default=os.environ.get("MODEL", ""), help="Restorer model key.")
-    ar.add_argument("--llama", default=os.environ.get("LLAMA", ""), help="Llama server mode.")
-    ar.add_argument("--shard", default=os.environ.get("SHARD", "0"), help="Shard index, or \"route\".")
-    ar.add_argument("--shards", default=os.environ.get("SHARDS", "1"), help="Total shards.")
-    ar.add_argument("--per-lang", default=os.environ.get("PER_LANG", "0"), help="Items per language.")
-
-    avj = sub.add_parser("air-verify-judge", help="Verify judge model files and copy provenance.")
-    avj.add_argument("--judge", default=os.environ.get("JUDGE", ""), help="Judge model key.")
-
-    ajl = sub.add_parser("air-judge-llm", help="Run LLM logprob judge for a shard.")
-    ajl.add_argument("--judge", default=os.environ.get("JUDGE", ""), help="Judge model key.")
-    ajl.add_argument("--restorer", default=os.environ.get("RESTORER", ""), help="Restorer model key.")
-    ajl.add_argument("--llama", default=os.environ.get("LLAMA", ""), help="Llama server mode.")
-    ajl.add_argument("--shard", default=os.environ.get("SHARD", "0"), help="Shard index.")
-    ajl.add_argument("--shards", default=os.environ.get("SHARDS", "1"), help="Total shards.")
-
-    arp = sub.add_parser("air-report", help="Generate ai-readability summary report.")
-    arp.add_argument("--model", default=os.environ.get("MODEL", ""), help="Restorer model key.")
-
-    sls = sub.add_parser("svg-l3-start", help="Start pinned llama.cpp container for SVG L3.")
-    sls.add_argument("--model", default=os.environ.get("MODEL", ""), help="Model key.")
-    sls.add_argument("--llama-image", default=os.environ.get("LLAMA_IMAGE", ""), help="Container image.")
-    sls.add_argument("--llama-context", default=os.environ.get("LLAMA_CONTEXT", "4096"), help="Context size.")
-
-    slm = sub.add_parser("svg-l3-measure", help="Run shared/svg_l3.py on figures and record exit status.")
-    slm.add_argument("--model", default=os.environ.get("MODEL", ""), help="Model key.")
-
-    sub.add_parser("svg-l3-summarize", help="Summarize SVG L3 measurements and append step summary.")
-
-    slc = sub.add_parser("svg-l3-collect", help="Collect SVG L3 container provenance and logs.")
-    slc.add_argument("--llama-image", default=os.environ.get("LLAMA_IMAGE", ""), help="Container image.")
-    slc.add_argument("--llama-max-tokens", default=os.environ.get("LLAMA_MAX_TOKENS", ""), help="Max tokens.")
-    slc.add_argument("--llama-context", default=os.environ.get("LLAMA_CONTEXT", ""), help="Context size.")
-
-    args = parser.parse_args(argv)
-    if args.command == "air-restore":
-        return cmd_air_restore(model=args.model, llama=args.llama, shard=args.shard,
-                               shards=args.shards, per_lang=args.per_lang)
-    if args.command == "air-verify-judge":
-        return _air_weights(args.judge)
-    if args.command == "air-judge-llm":
-        return cmd_air_judge_llm(judge=args.judge, restorer=args.restorer, llama=args.llama,
-                                 shard=args.shard, shards=args.shards)
-    if args.command == "air-report":
-        return cmd_air_report(model=args.model)
-    if args.command == "svg-l3-start":
-        return cmd_svg_l3_start(model=args.model, llama_image=args.llama_image, llama_context=args.llama_context)
-    if args.command == "svg-l3-measure":
-        return cmd_svg_l3_measure(model=args.model)
-    if args.command == "svg-l3-summarize":
-        return cmd_svg_l3_summarize()
-    if args.command == "svg-l3-collect":
-        return cmd_svg_l3_collect(llama_image=args.llama_image, llama_max_tokens=args.llama_max_tokens,
-                                  llama_context=args.llama_context)
-    raise SystemExit(2)
+def main(step: str) -> int:
+    env = os.environ
+    match step:
+        case "weights" | "verify-judge":
+            return _air_weights(env["MODEL" if step == "weights" else "JUDGE"])
+        case "serve" | "serve-judge":
+            _air_server(env["MODEL" if step == "serve" else "JUDGE"], env["LLAMA"], env["SHARD"])
+            return 0
+        case "restore":
+            return cmd_air_restore(model=env["MODEL"], llama=env["LLAMA"], shard=env["SHARD"],
+                                   shards=env["SHARDS"], per_lang=env["PER_LANG"])
+        case "judge":
+            return cmd_air_judge_llm(judge=env["JUDGE"], restorer=env["RESTORER"], llama=env["LLAMA"],
+                                     shard=env["SHARD"], shards=env["SHARDS"])
+        case "report":
+            return cmd_air_report(model=env["MODEL"])
+        case "start":
+            return cmd_svg_l3_start(model=env["MODEL"], llama_image=env["LLAMA_IMAGE"], llama_context=env["LLAMA_CONTEXT"])
+        case "measure":
+            return cmd_svg_l3_measure(model=env["MODEL"])
+        case "summarize":
+            return cmd_svg_l3_summarize()
+        case "collect":
+            return cmd_svg_l3_collect(llama_image=env["LLAMA_IMAGE"], llama_context=env["LLAMA_CONTEXT"],
+                                      llama_max_tokens=env["LLAMA_MAX_TOKENS"])
+        case _:
+            raise SystemExit("unknown model step")
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    if len(sys.argv) != 2:
+        raise SystemExit("expected one model step")
+    raise SystemExit(main(sys.argv[1]))

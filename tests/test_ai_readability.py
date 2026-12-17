@@ -440,13 +440,13 @@ def test_route_workflow_keeps_restore_dependency_and_artifacts_independent():
 @pytest.mark.parametrize("failure", ["timeout", "exit", "missing", "success"])
 def test_route_warning_records_incomplete_evidence(tmp_path, monkeypatch, capsys, failure):
     import subprocess
-    from scripts import ci_checks
+    from talklib import model_jobs
 
     out = tmp_path / "out"
     out.mkdir()
-    monkeypatch.setattr(ci_checks, "ROOT", tmp_path)
-    monkeypatch.setattr(ci_checks, "_air_weights", lambda model: 0)
-    monkeypatch.setattr(ci_checks, "_air_server", lambda model, llama, shard: [])
+    monkeypatch.setattr(model_jobs, "ROOT", tmp_path)
+    monkeypatch.setattr(model_jobs, "_air_weights", lambda model: 0)
+    monkeypatch.setattr(model_jobs, "_air_server", lambda model, llama, shard: [])
     monkeypatch.setenv("GITHUB_SHA", "test-sha")
     calls = []
 
@@ -460,8 +460,8 @@ def test_route_warning_records_incomplete_evidence(tmp_path, monkeypatch, capsys
         if failure == "success":
             (out / "route-model.json").write_text("{}", encoding="utf-8")
 
-    monkeypatch.setattr(ci_checks, "run_command", run)
-    assert ci_checks.cmd_air_restore(model="model", llama="build", shard="route", shards="2", per_lang="1") == 0
+    monkeypatch.setattr(model_jobs, "run_command", run)
+    assert model_jobs.cmd_air_restore(model="model", llama="build", shard="route", shards="2", per_lang="1") == 0
     assert len(calls) == 1 and "route" in calls[0]
     evidence = json.loads((out / "route-status-model.json").read_text(encoding="utf-8"))
     expected = {"timeout": "TimeoutExpired", "exit": "CalledProcessError", "missing": "missing_result", "success": None}[failure]
@@ -472,20 +472,20 @@ def test_route_warning_records_incomplete_evidence(tmp_path, monkeypatch, capsys
 
 
 def test_ci_model_calls_reuse_current_interpreter(tmp_path, monkeypatch):
-    from scripts import ci_checks
+    from talklib import model_jobs
 
-    monkeypatch.setattr(ci_checks, "ROOT", tmp_path)
-    monkeypatch.setattr(ci_checks, "run_command", lambda *a, **kw: pytest.fail("extra interpreter"))
+    monkeypatch.setattr(model_jobs, "ROOT", tmp_path)
+    monkeypatch.setattr(model_jobs, "run_command", lambda *a, **kw: pytest.fail("extra interpreter"))
     calls = []
     receipt = {"model": "fixture", "sha256_verified": True}
     monkeypatch.setattr(ar, "fetch", lambda *args: calls.append(args) or receipt)
     monkeypatch.setattr(ar, "serve", lambda *args: calls.append(args) or {})
     directory = tmp_path / "models" / "fixture"
-    assert ci_checks._air_weights("fixture") == 0
+    assert model_jobs._air_weights("fixture") == 0
     assert calls == [("fixture", directory)]
     assert json.loads((tmp_path / "out/weights-fixture.json").read_text()) == receipt
     for mode in ("build", "docker"):
         binary = tmp_path / "llama-bin/llama-server" if mode == "build" else None
-        args = ci_checks._air_server("fixture", mode, "route")
+        args = model_jobs._air_server("fixture", mode, "route")
         assert args == (["--llama-bin", "llama-bin/llama-server"] if binary else [])
         assert calls[-1] == ("fixture", directory, binary, tmp_path / "out/llama-server-fixture-route.log")

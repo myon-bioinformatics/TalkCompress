@@ -1,0 +1,22 @@
+name = "air"
+root = ".."
+
+[[step]]
+name = "weights"
+run = ["python3", "-S", "-m", "talklib.model_jobs", "weights"]
+
+[[step]]
+name = "serve"
+run = ["python3", "-S", "-m", "talklib.model_jobs", "serve"]
+
+[[step]]
+name = "restore"
+run = ["python3", "-S", "-m", "talklib.model_jobs", "restore"]
+
+[[step]]
+name = "serve-judge"
+run = ["python3", "-S", "-m", "talklib.model_jobs", "serve-judge"]
+
+[[step]]
+name = "judge"
+run = ["python3", "-S", "-m", "talklib.model_jobs", "judge"]

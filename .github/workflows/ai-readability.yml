@@ -11,7 +11,8 @@ on:
     paths:
       - .github/workflows/ai-readability.yml
       - talklib/ai_readability.py
-      - scripts/ci_checks.py
+      - talklib/model_jobs.py
+      - pipelines/air.toml
       - talklib/fetch_l3_model.py
       - vendor/makimonolib/__init__.py
       - vendor/makimonolib/_cacherecycle.py
@@ -28,7 +29,8 @@ on:
     paths:
       - .github/workflows/ai-readability.yml
       - talklib/ai_readability.py
-      - scripts/ci_checks.py
+      - talklib/model_jobs.py
+      - pipelines/air.toml
       - talklib/fetch_l3_model.py
       - vendor/makimonolib/__init__.py
       - vendor/makimonolib/_cacherecycle.py
@@ -147,6 +149,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: myon-bioinformatics/NagoyAction
+          ref: db94e7f14f9b14f113be6d444f3ce09edd27ccdf
+          path: build/nagoyaction
+          sparse-checkout: |
+            /nagoyaction.py
+          sparse-checkout-cone-mode: false
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: models/${{ matrix.restorer }}
@@ -165,7 +176,7 @@ jobs:
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ needs.plan.outputs.shards }}
           PER_LANG: ${{ needs.plan.outputs.per_lang }}
-        run: python3 -m scripts.ci_checks air-restore
+        run: python3 -S build/nagoyaction/nagoyaction.py run pipelines/air.toml --only weights serve restore
       - if: always()
         continue-on-error: true
         env:
@@ -231,6 +242,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: myon-bioinformatics/NagoyAction
+          ref: db94e7f14f9b14f113be6d444f3ce09edd27ccdf
+          path: build/nagoyaction
+          sparse-checkout: |
+            /nagoyaction.py
+          sparse-checkout-cone-mode: false
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: models/${{ matrix.judge }}
@@ -243,7 +263,7 @@ jobs:
       - name: Verify judge files
         env:
           JUDGE: ${{ matrix.judge }}
-        run: python3 -m scripts.ci_checks air-verify-judge
+        run: python3 -S -m talklib.model_jobs verify-judge
       - if: matrix.backend == 'nli-onnx'
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
@@ -278,7 +298,7 @@ jobs:
           LLAMA: ${{ needs.plan.outputs.llama }}
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ matrix.shards }}
-        run: python3 -m scripts.ci_checks air-judge-llm
+        run: python3 -S build/nagoyaction/nagoyaction.py run pipelines/air.toml --only serve-judge judge
       - if: always() && matrix.backend != 'nli-onnx'
         continue-on-error: true
         env:
@@ -315,7 +335,7 @@ jobs:
           path: judges/
       - env:
           MODEL: ${{ matrix.restorer }}
-        run: python3 -m scripts.ci_checks air-report
+        run: python3 -S -m talklib.model_jobs report
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: air-report-${{ matrix.restorer }}

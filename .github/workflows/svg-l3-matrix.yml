@@ -10,7 +10,8 @@ on:
     paths:
       - .github/workflows/svg-l3-matrix.yml
       - scripts/svg_l3_bench.py
-      - scripts/ci_checks.py
+      - talklib/model_jobs.py
+      - pipelines/svg.toml
       - talklib/fetch_l3_model.py
       - vendor/makimonolib/__init__.py
       - vendor/makimonolib/_cacherecycle.py
@@ -72,6 +73,15 @@ jobs:
           python-version: "3.12.15"
           activate-environment: true
           enable-cache: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: myon-bioinformatics/NagoyAction
+          ref: db94e7f14f9b14f113be6d444f3ce09edd27ccdf
+          path: build/nagoyaction
+          sparse-checkout: |
+            /nagoyaction.py
+          sparse-checkout-cone-mode: false
       - name: Prepare evidence directory
         run: mkdir -p out models
       # One cache entry per model (all 7 together are about 6.86 GB, under the 10 GB repository default).
@@ -80,25 +90,15 @@ jobs:
         with:
           path: models/model.gguf
           key: svg-l3-matrix-${{ matrix.model }}-${{ hashFiles('shared/l3_models.json') }}
-      - name: Fetch or verify pinned weights (revision, bytes, SHA-256)
-        env:
-          MODEL: ${{ matrix.model }}
-        run: python talklib/fetch_l3_model.py "$MODEL" models/model.gguf
-      - name: Start pinned llama.cpp (CPU, context 4096)
-        env:
-          MODEL: ${{ matrix.model }}
-        run: python -S -m scripts.ci_checks svg-l3-start
-      - name: Measure every figure (svg_l3 exit status is recorded, never a verdict)
+      - name: Measure every figure (verify weights, start, measure, summarize)
         env:
           MODEL: ${{ matrix.model }}
           LLAMA_EVIDENCE_JSONL: out/requests.jsonl
           LLAMA_URL: http://127.0.0.1:8080/v1/chat/completions
-        run: python -S -m scripts.ci_checks svg-l3-measure
-      - name: Raw numbers per figure (fails only if the measurement did not complete)
-        run: python -S -m scripts.ci_checks svg-l3-summarize
+        run: python -S build/nagoyaction/nagoyaction.py run pipelines/svg.toml -v "model=$MODEL"
       - name: Collect provenance
         if: always()
-        run: python -S -m scripts.ci_checks svg-l3-collect
+        run: python -S -m talklib.model_jobs collect
       - name: Upload raw JSON and provenance (including incomplete runs)
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
