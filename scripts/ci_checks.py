@@ -20,53 +20,6 @@ ROUTE_SOURCE = (
 )
 
 
-def check_runtime_python(uv_python: str) -> None:
-    expected = tuple(int(part) for part in uv_python.split("."))
-    print("pytest interpreter:", sys.executable, sys.version)
-    if sys.version_info[:2] != expected:
-        raise AssertionError(f"{sys.version_info[:2]!r} != {expected!r}")
-
-
-# Measured heaviest modules of the full suite; the CI matrix runs them on a second runner beside the rest.
-HEAVY_TEST_FILES = (
-    "tests/test_roundtrip_reaudit.py",
-    "tests/test_final_pass_guards.py",
-    "tests/test_paragraph_roundtrip.py",
-    "tests/test_pd_corpus_extended.py",
-    "tests/test_morpho_articles.py",
-    "tests/test_roundtrip_gates.py",
-)
-
-
-def select_pytest_targets(run_all: str, selected_suites: str, lane: str = "") -> list[str]:
-    if lane not in ("", "main", "heavy"):
-        raise ValueError(f"unknown lane: {lane!r}")
-    if run_all != "false":
-        # The two lanes partition the full suite: heavy names its files, main ignores exactly those.
-        if lane == "heavy":
-            return list(HEAVY_TEST_FILES)
-        return [f"--ignore={path}" for path in HEAVY_TEST_FILES] if lane == "main" else []
-    if lane == "heavy":
-        raise ValueError("the heavy lane exists only for the full suite")
-    common = ["tests/test_ci_python_matrix.py", "tests/test_fleet.py"]
-    if selected_suites == '["ci"]':
-        return common
-    if selected_suites in ('["svg"]', '["ci","svg"]'):
-        return [*common, "tests/test_svg_render.py", "tests/test_svg_figure.py"]
-    return []
-
-
-def cmd_run_tests(*, run_all: str, selected_suites: str, junitxml: Path, uv_python: str, lane: str = "") -> int:
-    # uv has already selected the locked interpreter for this entry point.
-    check_runtime_python(uv_python)
-    junitxml = ROOT / junitxml
-    junitxml.parent.mkdir(parents=True, exist_ok=True)
-    targets = select_pytest_targets(run_all, selected_suites, lane)
-    run_command(_cli_args.pytest_command(quiet=True, extra=[*targets, f"--junitxml={junitxml}"]),
-                check=True, capture=False, cwd=ROOT)
-    return 0
-
-
 def _air_weights(model: str) -> int:
     from talklib import ai_readability as air
 
@@ -215,13 +168,6 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
 
-    rt = sub.add_parser("run-tests", help="Run affected pytest targets or full suite with JUnit output.")
-    rt.add_argument("--run-all", default=os.environ.get("RUN_ALL", "true"), help="Change-detection run_all flag.")
-    rt.add_argument("--selected-suites", default=os.environ.get("SELECTED_SUITES", "[]"), help="Selected suites JSON.")
-    rt.add_argument("--junitxml", type=Path, default=Path("build/test-results/pytest-3.15.xml"), help="JUnit path.")
-    rt.add_argument("--lane", choices=("main", "heavy"), default="", help="Full-suite half to run; omit for everything.")
-    rt.add_argument("--uv-python", default=os.environ.get("UV_PYTHON", "3.15"), help="Expected Python version.")
-
     ar = sub.add_parser("air-restore", help="Fetch weights, start llama-server, then restore one shard or (shard \"route\") run the route probe.")
     ar.add_argument("--model", default=os.environ.get("MODEL", ""), help="Restorer model key.")
     ar.add_argument("--llama", default=os.environ.get("LLAMA", ""), help="Llama server mode.")
@@ -258,9 +204,6 @@ def main(argv: list[str] | None = None) -> int:
     slc.add_argument("--llama-context", default=os.environ.get("LLAMA_CONTEXT", ""), help="Context size.")
 
     args = parser.parse_args(argv)
-    if args.command == "run-tests":
-        return cmd_run_tests(run_all=args.run_all, selected_suites=args.selected_suites,
-                             junitxml=args.junitxml, uv_python=args.uv_python, lane=args.lane)
     if args.command == "air-restore":
         return cmd_air_restore(model=args.model, llama=args.llama, shard=args.shard,
                                shards=args.shards, per_lang=args.per_lang)

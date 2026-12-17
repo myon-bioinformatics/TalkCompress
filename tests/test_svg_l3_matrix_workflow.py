@@ -130,13 +130,10 @@ def test_relocation_svg_l3_benchmark_matrix_factor_plan():
                for case in _MATRIX_FACTOR_PLAN["cases"])
 
 
-@pytest.mark.parametrize("mode", [
-    *_MATRIX_FACTOR_CASES,
-    "coordinated", "shadow", "missing-catalog", "missing-provider",
-    "provider-combined", "provider-uncoordinated",
-])
-def test_relocation_svg_l3_benchmark_matrix_uses_provider(tmp_path, record_property, mode):
+@pytest.fixture(scope="module")
+def svg_matrix_relocation_batch(tmp_path_factory, selected_relocation_parameters):
     import os
+    from functools import partial
 
     probe = _MATRIX_PROBE
     entry = "scripts/svg_l3_bench.py"
@@ -146,51 +143,47 @@ def test_relocation_svg_l3_benchmark_matrix_uses_provider(tmp_path, record_prope
               "readability": {"lanes": ["readability"]}}
     inputs = {entry: (ROOT / entry).read_bytes(), provider: (ROOT / provider).read_bytes(),
               catalog: json.dumps(models).encode()}
-    root = tmp_path / "declared"
+    root = tmp_path_factory.mktemp("matrix-relocation")
     for name, data in inputs.items():
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
-    layout = {name: name for name in inputs}
-    case = _MATRIX_FACTOR_CASES.get(mode)
-    if case is not None:
-        factors = set(case["factors"])
-        record_property("svg_l3_matrix_factor_case", json.dumps({
-            "seed": _MATRIX_FACTOR_PLAN["seed"], "case": case,
-            "candidate_total": _MATRIX_FACTOR_PLAN["candidate_total"],
-            "selected_count": _MATRIX_FACTOR_PLAN["selected_count"],
-        }, sort_keys=True))
-    elif mode == "provider-combined":
-        factors = {"package", "module", "function", "placement", "cwd"}
-    elif mode == "provider-uncoordinated":
-        factors = {"module"}
-    elif mode == "coordinated":
-        factors = {"placement", "cwd"}
-    else:
-        factors = {"cwd"}
-    # Change each declared identifier and its known references together.
-    renames = {}
-    if "package" in factors:
-        layout[provider] = layout[provider].replace("talklib/", "probe_lib/")
-        renames.setdefault(entry, {})["talklib"] = "probe_lib"
-    if "module" in factors:
-        layout[provider] = layout[provider].replace("fetch_l3_model.py", "probe_model.py")
-        if mode != "provider-uncoordinated":
-            renames.setdefault(entry, {})["fetch_l3_model"] = "probe_model"
-    if "function" in factors:
-        renames.setdefault(entry, {})["load"] = "probe_load"
-        renames[provider] = {"load": "probe_load"}
-    if "placement" in factors:
-        layout = {name: "移設 コード/" + target for name, target in layout.items()}
-        layout[entry] = "移設 コード/probe_pkg/renamed.py"
-    attempts = []
 
-    def observe(workspace, placements):
-        candidate = bool(attempts)
-        change_cwd = candidate and "cwd" in factors
+    def plan(mode):
+        layout = {name: name for name in inputs}
+        case = _MATRIX_FACTOR_CASES.get(mode)
+        if case is not None:
+            factors = set(case["factors"])
+        elif mode == "provider-combined":
+            factors = {"package", "module", "function", "placement", "cwd"}
+        elif mode == "provider-uncoordinated":
+            factors = {"module"}
+        elif mode == "coordinated":
+            factors = {"placement", "cwd"}
+        else:
+            factors = {"cwd"}
+        # Change each declared identifier and its known references together.
+        renames = {}
+        if "package" in factors:
+            layout[provider] = layout[provider].replace("talklib/", "probe_lib/")
+            renames.setdefault(entry, {})["talklib"] = "probe_lib"
+        if "module" in factors:
+            layout[provider] = layout[provider].replace("fetch_l3_model.py", "probe_model.py")
+            if mode != "provider-uncoordinated":
+                renames.setdefault(entry, {})["fetch_l3_model"] = "probe_model"
+        if "function" in factors:
+            renames.setdefault(entry, {})["load"] = "probe_load"
+            renames[provider] = {"load": "probe_load"}
+        if "placement" in factors:
+            layout = {name: "移設 コード/" + target for name, target in layout.items()}
+            layout[entry] = "移設 コード/probe_pkg/renamed.py"
+        deleted = {"missing-catalog": catalog, "missing-provider": provider}.get(mode)
+        return layout, renames, factors, deleted
+
+    def observe(workspace, placements, *, attempts, change_cwd, shadow):
         cwd = workspace / "別 作業" if change_cwd else placements[entry].parent.parent
         cwd.mkdir(exist_ok=True)
-        if candidate and mode in ("shadow", "missing-catalog", "missing-provider"):
+        if shadow:
             fake = cwd / catalog
             fake.parent.mkdir(parents=True)
             fake.write_text('{"shadow":{}}', encoding="utf-8")
@@ -210,10 +203,45 @@ def test_relocation_svg_l3_benchmark_matrix_uses_provider(tmp_path, record_prope
         assert out.read_bytes() == b"matrix=" + result.stdout
         return result.stdout
 
-    deleted = {"missing-catalog": catalog, "missing-provider": provider}.get(mode)
-    report = probe.relocation_probe(root, layout, observe=observe,
-                                    **({"delete_files": [deleted]} if deleted else {}),
-                                    **({"python_renames": renames} if renames else {}))
+    modes = selected_relocation_parameters("test_relocation_svg_l3_benchmark_matrix_uses_provider", "mode")
+    plans = [plan(mode) for mode in modes]
+    baseline_attempts = []
+    candidate_attempts = [[] for _ in modes]
+    trials = [
+        {"files": layout,
+         **({"delete_files": [deleted]} if deleted else {}),
+         **({"python_renames": renames} if renames else {}),
+         "observe_candidate": partial(observe, attempts=attempts, change_cwd="cwd" in factors,
+                                      shadow=mode in ("shadow", "missing-catalog", "missing-provider"))}
+        for mode, (layout, renames, factors, deleted), attempts
+        in zip(modes, plans, candidate_attempts, strict=True)
+    ]
+    reports = probe.relocation_probe_batch(
+        root, trials, observe=partial(observe, attempts=baseline_attempts, change_cwd=False, shadow=False))
+    assert len(baseline_attempts) == 1 and baseline_attempts[0][1:] == (0, b"", True)
+    assert [report["baseline_reused"] for report in reports] == [False] + [True] * (len(modes) - 1)
+    assert inputs == {name: (root / name).read_bytes() for name in inputs}
+    assert (ROOT / entry).read_bytes() == inputs[entry]
+    assert (ROOT / provider).read_bytes() == inputs[provider]
+    return {mode: (plan, report, baseline_attempts + attempts)
+            for mode, plan, report, attempts in zip(modes, plans, reports, candidate_attempts, strict=True)}
+
+
+@pytest.mark.parametrize("mode", [
+    *_MATRIX_FACTOR_CASES,
+    "coordinated", "shadow", "missing-catalog", "missing-provider",
+    "provider-combined", "provider-uncoordinated",
+])
+def test_relocation_svg_l3_benchmark_matrix_uses_provider(record_property, mode, svg_matrix_relocation_batch):
+    catalog = "shared/l3_models.json"
+    (layout, renames, _, deleted), report, attempts = svg_matrix_relocation_batch[mode]
+    case = _MATRIX_FACTOR_CASES.get(mode)
+    if case is not None:
+        record_property("svg_l3_matrix_factor_case", json.dumps({
+            "seed": _MATRIX_FACTOR_PLAN["seed"], "case": case,
+            "candidate_total": _MATRIX_FACTOR_PLAN["candidate_total"],
+            "selected_count": _MATRIX_FACTOR_PLAN["selected_count"],
+        }, sort_keys=True))
     record_property("svg_l3_matrix_provider_relocation", json.dumps(report, sort_keys=True))
     assert report["candidate_attempted"] is True and len(attempts) == 2, report
     assert attempts[0][1:] == (0, b"", True)
@@ -240,9 +268,6 @@ def test_relocation_svg_l3_benchmark_matrix_uses_provider(tmp_path, record_prope
         changed = bool(renames or any(name != target for name, target in layout.items()))
         assert (report["baseline_snapshot_sha256"] != report["candidate_snapshot_sha256"]) == changed
     assert all(not workspace.exists() for workspace, *_ in attempts)
-    assert inputs == {name: (root / name).read_bytes() for name in inputs}
-    assert (ROOT / entry).read_bytes() == inputs[entry]
-    assert (ROOT / provider).read_bytes() == inputs[provider]
 
 
 def _req(fig, completed=True, usage=(10, 5)):
@@ -354,9 +379,10 @@ def test_summarize_cli_exit_codes(tmp_path):
 
 
 
-@pytest.mark.parametrize("mode", ["cwd", "coordinated", "shadow"])
-def test_relocation_svg_l3_benchmark_uses_declared_figures(tmp_path, record_property, mode):
+@pytest.fixture(scope="module")
+def svg_figure_relocation_batch(tmp_path_factory, selected_relocation_parameters):
     import os
+    from functools import partial
 
     probe = load_vendored("talkcompress_xprobe", "vendor/xprobe.py")
     entry = "scripts/svg_l3_bench.py"
@@ -367,21 +393,23 @@ def test_relocation_svg_l3_benchmark_uses_declared_figures(tmp_path, record_prop
         "report.json": json.dumps({"reports": [{"figure": "a.svg", "dsl_ok": False}]}).encode(),
         "requests.jsonl": (json.dumps(_req("a.svg")) + "\n").encode(),
     }
-    root = tmp_path / "declared"
+    root = tmp_path_factory.mktemp("figure-relocation")
     for name, data in inputs.items():
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
-    layout = {name: name for name in inputs}
-    if mode == "coordinated":
-        layout = {name: "移設 コード/" + name for name in inputs}
-        layout[entry] = "移設 コード/probe_pkg/renamed.py"
-    attempts = []
 
-    def observe(workspace, placements):
-        cwd = workspace / "別 作業" if attempts else placements[entry].parent.parent
+    def layout_for(mode):
+        layout = {name: name for name in inputs}
+        if mode == "coordinated":
+            layout = {name: "移設 コード/" + name for name in inputs}
+            layout[entry] = "移設 コード/probe_pkg/renamed.py"
+        return layout
+
+    def observe(workspace, placements, *, attempts, change_cwd, shadow):
+        cwd = workspace / "別 作業" if change_cwd else placements[entry].parent.parent
         cwd.mkdir(exist_ok=True)
-        if attempts and mode == "shadow":
+        if shadow:
             fake = cwd / bench.FIGURES / "b.svg"
             fake.parent.mkdir(parents=True)
             fake.write_text("<svg/>", encoding="utf-8")
@@ -401,13 +429,31 @@ def test_relocation_svg_l3_benchmark_uses_declared_figures(tmp_path, record_prop
         assert (cwd / "out/summary.md").read_bytes() == result.stdout
         return json.dumps(summary, sort_keys=True).encode()
 
-    report = probe.relocation_probe(root, layout, observe=observe)
+    modes = selected_relocation_parameters("test_relocation_svg_l3_benchmark_uses_declared_figures", "mode")
+    baseline_attempts = []
+    candidate_attempts = [[] for _ in modes]
+    trials = [
+        {"files": layout_for(mode),
+         "observe_candidate": partial(observe, attempts=attempts, change_cwd=True, shadow=mode == "shadow")}
+        for mode, attempts in zip(modes, candidate_attempts, strict=True)
+    ]
+    reports = probe.relocation_probe_batch(
+        root, trials, observe=partial(observe, attempts=baseline_attempts, change_cwd=False, shadow=False))
+    assert len(baseline_attempts) == 1
+    assert [report["baseline_reused"] for report in reports] == [False] + [True] * (len(modes) - 1)
+    assert inputs == {name: (root / name).read_bytes() for name in inputs}
+    assert (ROOT / entry).read_bytes() == inputs[entry]
+    return {mode: (report, baseline_attempts + attempts)
+            for mode, report, attempts in zip(modes, reports, candidate_attempts, strict=True)}
+
+
+@pytest.mark.parametrize("mode", ["cwd", "coordinated", "shadow"])
+def test_relocation_svg_l3_benchmark_uses_declared_figures(record_property, mode, svg_figure_relocation_batch):
+    report, attempts = svg_figure_relocation_batch[mode]
     record_property("svg_l3_benchmark_relocation", json.dumps(report, sort_keys=True))
     assert report["status"] == "pass" and report["candidate_attempted"] is True, report
     assert report["baseline_sha256"] == report["relocated_sha256"]
     assert len(attempts) == 2 and all(not workspace.exists() for workspace in attempts)
-    assert inputs == {name: (root / name).read_bytes() for name in inputs}
-    assert (ROOT / entry).read_bytes() == inputs[entry]
 
 
 @pytest.mark.parametrize("directory", ["missing", "empty", "populated"])

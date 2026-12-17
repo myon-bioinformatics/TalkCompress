@@ -27,6 +27,15 @@ def renderer():
     r.close()
 
 
+@pytest.fixture(scope="module")
+def selected_relocation_parameters(request):
+    """Batch only collected cases of this test, preserving their JUnit node IDs."""
+    def selected(name, parameter):
+        return [item.callspec.params[parameter] for item in request.session.items
+                if item.path == request.node.path and item.originalname == name]
+    return selected
+
+
 def pytest_addoption(parser):
     group = parser.getgroup("pd-corpus")
     group.addoption(

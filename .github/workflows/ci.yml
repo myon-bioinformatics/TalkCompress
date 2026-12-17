@@ -99,13 +99,25 @@ jobs:
           fetch-depth: 0
           path: build/onto-history
           persist-credentials: false
+      - name: Checkout pinned pytest driver
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/NagoyAction
+          ref: db94e7f14f9b14f113be6d444f3ce09edd27ccdf
+          path: build/nagoyaction
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /nagoyaction.py
+            /nagoyalib/__init__.py
+            /vendor/cli_args.py
       - name: Test with JUnit
         env:
           TALKCOMPRESS_ONTO_HISTORY_ROOT: ${{ needs.changes.outputs.run_all != 'false' && matrix.lane == 'main' && 'build/onto-history' || '' }}
           TALKCOMPRESS_ONTO_HISTORY_REPORT: build/measurements/onto-snapshot-history.json
           RUN_ALL: ${{ needs.changes.outputs.run_all }}
           SELECTED_SUITES: ${{ needs.changes.outputs.selected_suites }}
-        run: uv run --locked --python 3.15 python -S -m scripts.ci_checks run-tests --junitxml build/test-results/pytest-3.15${{ matrix.lane == 'heavy' && '-heavy' || '' }}.xml --lane ${{ matrix.lane }}
+        run: uv run --locked --python 3.15 python -S build/nagoyaction/nagoyaction.py localci pytest --junitxml build/test-results/pytest-3.15${{ matrix.lane == 'heavy' && '-heavy' || '' }}.xml --lane ${{ matrix.lane }}
       - name: Preserve raw JUnit
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

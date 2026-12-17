@@ -2,7 +2,7 @@
 import sys
 from pathlib import Path
 
-import pytest
+import tomllib
 
 
 WORKFLOW = Path(__file__).resolve().parents[1] / '.github/workflows/ci.yml'
@@ -22,7 +22,7 @@ def test_uv_python_is_bound_to_315_for_test_job():
     assert 'uv sync' not in test_job
     assert '$GITHUB_PATH' not in test_job
     suffix = "${{ matrix.lane == 'heavy' && '-heavy' || '' }}"
-    assert f'uv run --locked --python 3.15 python -S -m scripts.ci_checks run-tests --junitxml build/test-results/pytest-3.15{suffix}.xml --lane ${{{{ matrix.lane }}}}\n' in test_job
+    assert f'uv run --locked --python 3.15 python -S build/nagoyaction/nagoyaction.py localci pytest --junitxml build/test-results/pytest-3.15{suffix}.xml --lane ${{{{ matrix.lane }}}}\n' in test_job
     assert f'          name: junit-py3.15{suffix}\n          path: build/test-results/pytest-3.15{suffix}.xml\n' in test_job
     collector = text.split('\n  failure-identity:\n', 1)[1]
     assert ('"junit-py3.15/pytest-3.15.xml"{0}' in collector
@@ -30,49 +30,14 @@ def test_uv_python_is_bound_to_315_for_test_job():
     assert 'uv run --locked pytest ' not in test_job
 
 
-@pytest.mark.parametrize(("run_all", "suites", "expected"), [
-    ("false", '["ci"]', ["tests/test_ci_python_matrix.py", "tests/test_fleet.py"]),
-    ("false", '["svg"]', [
-        "tests/test_ci_python_matrix.py", "tests/test_fleet.py", "tests/test_svg_render.py", "tests/test_svg_figure.py",
-    ]),
-    ("true", '["ci"]', []),
-    ("false", '["unrecognized"]', []),
-    ("", "", []),
-])
-def test_junit_runs_only_the_selected_files_or_falls_back(run_all, suites, expected):
-    from scripts import ci_checks
-    assert ci_checks.select_pytest_targets(run_all, suites) == expected
-
-
-def test_full_suite_lanes_partition_every_test_file():
-    from scripts import ci_checks
+def test_declared_lanes_reference_real_files():
     root = WORKFLOW.parents[2]
-    heavy = ci_checks.select_pytest_targets("true", "[]", "heavy")
-    assert heavy == list(ci_checks.HEAVY_TEST_FILES) and len(set(heavy)) == len(heavy) > 0
-    assert all((root / path).is_file() and path.startswith("tests/test_") for path in heavy)
-    # main ignores exactly the heavy files, so each test file runs in one lane and none is dropped.
-    assert ci_checks.select_pytest_targets("true", "[]", "main") == [f"--ignore={path}" for path in heavy]
-    assert ci_checks.select_pytest_targets("", "", "main") == [f"--ignore={path}" for path in heavy]
-    assert ci_checks.select_pytest_targets("false", '["ci"]', "main") == ci_checks.select_pytest_targets("false", '["ci"]')
-    for run_all, lane in (("false", "heavy"), ("true", "other")):
-        with pytest.raises(ValueError):
-            ci_checks.select_pytest_targets(run_all, "[]", lane)
-
-
-def test_runtime_guard_accepts_actual_interpreter(capsys):
-    from scripts import ci_checks
-    ci_checks.check_runtime_python(f'{sys.version_info.major}.{sys.version_info.minor}')
-    assert sys.executable in capsys.readouterr().out
-
-
-def test_runtime_guard_rejects_mislabeled_interpreter():
-    from scripts import ci_checks
-    wrong_minor = sys.version_info.minor + 1
-    try:
-        ci_checks.check_runtime_python(f'{sys.version_info.major}.{wrong_minor}')
-    except AssertionError:
-        return
-    raise AssertionError('expected AssertionError for mismatched UV_PYTHON')
+    config = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["nagoyaction"]["pytest"]
+    heavy = config["heavy"]
+    assert len(set(heavy)) == len(heavy) > 0
+    common = ["tests/test_ci_python_matrix.py", "tests/test_fleet.py"]
+    assert config["suites"] == {"ci": common, "svg": [*common, "tests/test_svg_render.py", "tests/test_svg_figure.py"]}
+    assert all((root / path).is_file() for path in heavy + config["suites"]["svg"])
 
 
 def test_shared_failure_handoff_includes_change_detection():
@@ -139,40 +104,10 @@ def test_ci_uses_same_locked_provider_and_canonical_module_entry():
         cwd=root, timeout=15, max_output_bytes=65536,
     )
     assert result.returncode == 0, result.stderr
-    assert "run-tests" in result.stdout
+    assert "run-tests" not in result.stdout
     assert "check-python" not in result.stdout
     for path in (root / ".github/workflows").glob("*.yml"):
         assert "scripts/ci_checks.py " not in path.read_text(encoding="utf-8"), path
-
-
-def test_ci_python_version_check_and_pytest_share_interpreter(monkeypatch, tmp_path):
-    from scripts import ci_checks
-    from types import SimpleNamespace
-
-    calls = []
-
-    def observe(command, **kwargs):
-        calls.append((command.argv, kwargs))
-        return SimpleNamespace(returncode=0)
-
-    monkeypatch.setattr(ci_checks, "ROOT", tmp_path)
-    monkeypatch.setattr(ci_checks, "run_command", observe)
-    version = f"{sys.version_info.major}.{sys.version_info.minor}"
-    assert ci_checks.cmd_run_tests(
-        run_all="true", selected_suites="[]", junitxml=Path("reports/test.xml"),
-        uv_python=version,
-    ) == 0
-    assert calls == [(ci_checks.Command([
-        sys.executable, "-m", "pytest", "-q", f"--junitxml={tmp_path / 'reports/test.xml'}",
-    ]).argv, {"check": True, "capture": False, "cwd": tmp_path})]
-    assert (tmp_path / "reports").is_dir()
-    with pytest.raises(AssertionError):
-        ci_checks.cmd_run_tests(
-            run_all="true", selected_suites="[]", junitxml=Path("wrong/test.xml"),
-            uv_python=f"{sys.version_info.major}.{sys.version_info.minor + 1}",
-        )
-    assert len(calls) == 1
-    assert not (tmp_path / "wrong").exists()
 
 
 def test_single_command_steps_use_native_providers_without_local_wrappers():

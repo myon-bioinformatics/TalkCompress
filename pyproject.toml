@@ -36,3 +36,17 @@ default-groups = ["dev"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+
+[tool.nagoyaction.pytest]
+heavy = [
+    "tests/test_roundtrip_reaudit.py",
+    "tests/test_final_pass_guards.py",
+    "tests/test_paragraph_roundtrip.py",
+    "tests/test_pd_corpus_extended.py",
+    "tests/test_morpho_articles.py",
+    "tests/test_roundtrip_gates.py",
+]
+
+[tool.nagoyaction.pytest.suites]
+ci = ["tests/test_ci_python_matrix.py", "tests/test_fleet.py"]
+svg = ["tests/test_ci_python_matrix.py", "tests/test_fleet.py", "tests/test_svg_render.py", "tests/test_svg_figure.py"]
