@@ -207,4 +207,4 @@ def test_model_jobs_call_existing_cli_and_native_cleanup_directly():
     assert "uv sync --locked --only-group judge" in air
     assert "uv run --no-sync python -m talklib.ai_readability judge merged/readability.json" in air
     assert '--out "out/judge-$RESTORER-$JUDGE-$SHARD.json"' in air
-    assert "if: always()\n        continue-on-error: true\n        run: docker rm -f svg-l3-model" in svg
+    assert "if: always()\n        continue-on-error: true\n        run: python -S -m talklib.ai_readability stop --log out/llama-server.log" in svg
