@@ -130,7 +130,7 @@
     {
       "repository": "myon-bioinformatics/MAKIMONO",
       "ref": "main",
-      "commit": "d649f5f306531d9e6584a121f2af8200e3c331e2",
+      "commit": "8e9c22b3fd62d218c26ac9f193f46ccb2b6951d4",
       "source": "LICENSE",
       "destination": "vendor/MAKIMONO-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
