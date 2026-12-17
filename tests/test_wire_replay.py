@@ -99,25 +99,84 @@ class RequestReplay(unittest.TestCase):
         print(json.dumps(report, ensure_ascii=False))
 
 
-def test_real_tiktoken_ids(record_property):
-    if not importlib.util.find_spec('tiktoken'):
-        import pytest
-        pytest.skip('optional tiktoken')
-    import tiktoken
+def wire_evidence(name, reference):
+    """Compare real ID sequences and warmed exact-request cache costs.
+
+    The cache holds the two complete request strings. Timings exclude loading
+    the model assets, and do not represent generation latency or energy.
+    """
+    from time import perf_counter_ns, process_time_ns
     from talklib.tokenizer import tokenizer_provenance
 
     before, wire = request_pair()
-    for name in ('o200k_base', 'cl100k_base'):
-        exact = exact_wire_encoder(name)
-        cached = exact_wire_encoder(name, cache=True)
+    exact = exact_wire_encoder(name)
+    cached = exact_wire_encoder(name, cache=True)
+    evidence = {"source": tokenizer_provenance(name), "chat_template": False}
+    for side, value in (("before", before), ("after", wire), ("mixed", "が か\u3099 👩‍💻\r\n")):
+        expected = tuple(reference(value))
+        assert exact(value) == cached(value) == cached(value) == expected
+        evidence[side] = {"tokens": len(expected), "utf8_bytes": len(value.encode()),
+                          "ids_sha256": hashlib.sha256(json.dumps(expected).encode()).hexdigest()}
+    assert cached.cache_info().hits == 3
+    assert cached.cache_info().currsize == 2
+    evidence["cache"] = cached.cache_info()._asdict()
+
+    # Two fixed requests fit in the bounded cache; no new tokenizer load.
+    inputs = (before, wire)
+    expected = tuple(exact(value) for value in inputs)
+    cached.cache_clear()
+    for value in inputs:
+        cached(value)
+    samples = {"uncached": [], "warm_cache": []}
+    for trial in range(3):
+        order = (("uncached", exact), ("warm_cache", cached))
+        if trial % 2:
+            order = order[::-1]
+        for label, encode in order:
+            wall, cpu = perf_counter_ns(), process_time_ns()
+            for _ in range(32):
+                assert tuple(encode(value) for value in inputs) == expected
+            samples[label].append({"wall_ns": perf_counter_ns() - wall,
+                                   "cpu_ns": process_time_ns() - cpu})
+    assert cached.cache_info().hits == 3 * 32 * 2
+    assert cached.cache_info().misses == 2
+    evidence["timing"] = {"calls_per_sample": 64, "samples": samples,
+                          "cache_after": cached.cache_info()._asdict(),
+                          "energy_joules": None}
+    assert restore(wire).encode() == before.encode()
+    return evidence
+
+
+def test_real_tiktoken_ids(record_property):
+    if not importlib.util.find_spec("tiktoken"):
+        import pytest
+        pytest.skip("optional tiktoken")
+    import tiktoken
+    for name in ("o200k_base", "cl100k_base"):
         reference = tiktoken.get_encoding(name)
-        evidence = {'source': tokenizer_provenance(name), 'chat_template': False}
-        for side, value in (('before', before), ('after', wire), ('mixed', 'が か\u3099 👩‍💻\r\n')):
-            expected = tuple(reference.encode_ordinary(value))
-            assert exact(value) == cached(value) == cached(value) == expected
-            evidence[side] = {'tokens': len(expected), 'utf8_bytes': len(value.encode()),
-                              'ids_sha256': hashlib.sha256(json.dumps(expected).encode()).hexdigest()}
-        assert cached.cache_info().hits == 3
-        assert cached.cache_info().currsize == 2
-        evidence['cache'] = cached.cache_info()._asdict()
+        evidence = wire_evidence(name, reference.encode_ordinary)
         record_property(name, json.dumps(evidence, sort_keys=True))
+
+
+def test_real_qwen3_ids(record_property):
+    if not importlib.util.find_spec("tokenizers"):
+        import pytest
+        pytest.skip("optional tokenizers")
+    from tokenizers import Tokenizer
+    from talklib.tokenizer import CACHE, HF_TOKENIZERS
+
+    name = "qwen3"
+    counter, error = load_counter(name, exact_wire=True)
+    if counter is None:
+        import pytest
+        record_property("qwen3_unavailable", error)
+        pytest.skip(error)
+    _, revision = HF_TOKENIZERS[name]
+    path = CACHE / name / revision / "tokenizer.json"
+    reference = Tokenizer.from_file(str(path))
+    evidence = wire_evidence(name, lambda text: reference.encode(text, add_special_tokens=False).ids)
+    evidence["source"]["tokenizer_json_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+    before, wire = request_pair()
+    assert evidence["before"]["tokens"] == counter(before)
+    assert evidence["after"]["tokens"] == counter(wire)
+    record_property(name, json.dumps(evidence, sort_keys=True))
