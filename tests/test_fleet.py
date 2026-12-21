@@ -44,3 +44,22 @@ class ScriptsDescribeThemselves(unittest.TestCase):
     def test_no_top_level_vendor_package_imports(self):
         # 📦 vendored modules load by path under a repo-unique name (cli_args README: Loading a vendored copy)
         self.assertEqual(fleet.check_no_vendor_package_imports(ROOT), [])
+
+
+def test_historical_qa_fidelity_replay_receipt_is_frozen():
+    """Historic offline rescoring is not fresh model or functional evidence."""
+    import hashlib
+
+    assert not (ROOT / "docs/qa-fidelity-validation.md").exists()
+    assert not (ROOT / "docs/qa-fidelity-replay.json").exists()
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    marker = "#### QA fidelity replay receipt\n"
+    assert readme.count(marker) == 1
+    _, _, rest = readme.partition(marker)
+    _, opening, rest = rest.partition("\n~~~toon\n")
+    evidence, closing, _ = rest.partition("\n~~~\n")
+    assert opening and closing
+    assert hashlib.sha256(evidence.encode("utf-8")).hexdigest() == (
+        "85a0d433470ddac40a40a2fd1521f52d79268d2ca87a646df1d1f85a239bed93"
+    )
+

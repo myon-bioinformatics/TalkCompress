@@ -122,11 +122,104 @@ G1・G5〜G8 の残りは、同じ入力で G3 と G4 を通して比べるの�
 | 共有台帳と LLM 同士の交渉 | [RulePeerCodec](RulePeerCodec/README.md)、[交渉の診断と実測](docs/rule-peer-codec-negotiation-feedback.md) |
 | トークン・多言語短形の比較 | [tokenizer 間の互換レポート](docs/tokenizer-compat.md)、[人称・時制行列](docs/tense-matrix.md) |
 | トークン数推定（`estimate_tokens`）の較正と限界 | [Unicode 推定器のレビュー](docs/unicode-estimate-review-20261104.md)（自然文向けの目安で、安全な上限ではない）、[不可視制御文字の扱い](docs/invisible-controls-comparison.md) |
-| 保持項目と QA 評価の範囲 | [keep-check](shared/keep_check.py)、[QA fidelity](shared/qa_fidelity.py)、[採点の検証記録](docs/qa-fidelity-validation.md) |
+| 保持項目と QA 評価の範囲 | [keep-check](shared/keep_check.py)、[QA fidelity](shared/qa_fidelity.py)、[採点の検証記録](#qa-fidelity-scoring-correction) |
 | 文法・文型による省略と復元 | [文型表記の実験記録](docs/syntax-pattern-encoding.md)、[往復チェックの記録](docs/roundtrip-impact.md) |
 | 図の意味をテキストで往復する実験 | [SVG L3 の手順・実測・限界](docs/l3-run.md) |
 
 Python 中心で、基本ランタイムの必須依存は現在ありません。テスト・実トークン計測・ライブ翻訳・描画・LLM 実測では用途別の追加ツールを使います。旧 NFD 文字列鍵の互換性維持・回復機能の拡充は、今後の研究要件に含めません。
+
+### QA fidelity scoring correction
+
+Historical validation dated 2026-10-30.
+
+#### Historical measurements
+
+[Original validation](https://github.com/myon-bioinformatics/TalkCompress/pull/43#issuecomment-6514000115)
+used head `db035aa04fa0d2e7b47ab18878e44347fcfd735f`.
+The unmodified scorer accepted substring matches, reasoning text and truncated
+HTTP output. Its scores must not be interpreted as completed-answer fidelity.
+The previously returned local correction ran 1646 tests successfully (1 xfailed),
+and Qwen2.5 1.5B completed 29/29 requests with `finish_reason=stop`.
+That correction reported 6/7 for each of prose, bullets and newline-only text.
+Those are historical local-patch measurements, not fresh inference on this commit.
+
+#### Incorporated correction
+
+The original four-file patch was reused. Questions enumerate values by kind
+without embedding expected identifiers. Calendar dates accept validated ISO,
+slash-separated, Japanese and English full-month forms. Exact values use
+boundaries; paths, URLs and supplied identifiers retain case sensitivity.
+Reasoning blocks are excluded. Empty or reasoning-only answers raise errors.
+The HTTP wrapper requires `finish_reason=stop`; length, null and other reasons
+are errors, not incorrect answers. Arbitrary commands must themselves reject
+incomplete generation: stdout alone cannot convey a model's finish reason.
+
+Language labels such as `ES/DE/FR` no longer create path probes. This is a
+limited explicit language-code heuristic (ES, DE, FR, EN, JA, PT, IT, ZH, KO).
+Use an explicit `./` prefix for a real path consisting only of these codes.
+Zero probes produce `status=not_applicable`, `score=null`, `total=0`, with no
+model call. A scored zero remains `status=scored`, `score=0.0`.
+
+#### Offline replay after correction
+
+The [historical replay receipt](#qa-fidelity-replay-receipt) records offline rescoring of existing Qwen2.5 answers,
+including the source answer-log SHA-256. No model was rerun. All surviving
+questions are identical to the previous local-patch questions.
+
+| Form | Previous local-patch score | Current offline replay |
+| --- | --- | --- |
+| Prose | 6/7 | 6/6 |
+| Bullets | 6/7 | 6/6 |
+| Newlines only | 6/7 | 6/6 |
+
+The denominator changed because the spurious language-label path was removed;
+this is not evidence of improved model capability. Samples s2, s3 and s4 now
+have zero probes and are not applicable. Existing s1 results stay 4/4 in each
+form. Historical empty-context and value-removal controls remain historical
+0/4 results; no new inference is claimed here. This metric tests retrieval of
+protected values, not general meaning, negation, conditions or answer precision.
+
+#### Review and verification
+
+Regression tests cover longer identifiers, numeric boundaries, case-sensitive
+paths/URLs, equivalent and invalid dates, think blocks, incomplete HTTP responses,
+answer leakage through questions, language labels and zero-probe behavior.
+Independent review found additional numeric/case/URL boundary issues, which were
+fixed; re-review ran 28 relevant tests successfully and found no blocking issue.
+Full pytest and GitHub Actions results are recorded on the PR for the final head.
+
+The original six fixed G1 inputs are retained byte-for-byte under
+[`tests/fixtures/g1_bullets/`](tests/fixtures/g1_bullets/); the historical
+replay and its provenance are unchanged.
+
+#### QA fidelity replay receipt
+
+Original [validation prose](https://github.com/myon-bioinformatics/TalkCompress/blob/ab2447f3f9469b6dd1c099715cd968f9e1faf2eb/docs/qa-fidelity-validation.md) and [JSON replay](https://github.com/myon-bioinformatics/TalkCompress/blob/ab2447f3f9469b6dd1c099715cd968f9e1faf2eb/docs/qa-fidelity-replay.json), frozen by SHA-256 in the existing fleet test.
+
+~~~toon
+method: Offline rescoring of previously recorded Qwen2.5 answers; no new inference
+original_head: db035aa04fa0d2e7b47ab18878e44347fcfd735f
+answer_log_sha256: ffb611209ab283993bdedcb4dc93dceb13b5142100767cde6c686e14a5517ed0
+results[18]{sample,form,hits,total,status}:
+  s1_en_notes,prose,4,4,scored
+  s2_readme_intro,prose,0,0,not_applicable
+  s3_layer_e_principle,prose,0,0,not_applicable
+  s4_issue40_ja_goal,prose,0,0,not_applicable
+  s5_todo_rule_peer_codec,prose,1,1,scored
+  s6_en_chat,prose,1,1,scored
+  s1_en_notes,bullet,4,4,scored
+  s2_readme_intro,bullet,0,0,not_applicable
+  s3_layer_e_principle,bullet,0,0,not_applicable
+  s4_issue40_ja_goal,bullet,0,0,not_applicable
+  s5_todo_rule_peer_codec,bullet,1,1,scored
+  s6_en_chat,bullet,1,1,scored
+  s1_en_notes,no_dash,4,4,scored
+  s2_readme_intro,no_dash,0,0,not_applicable
+  s3_layer_e_principle,no_dash,0,0,not_applicable
+  s4_issue40_ja_goal,no_dash,0,0,not_applicable
+  s5_todo_rule_peer_codec,no_dash,1,1,scored
+  s6_en_chat,no_dash,1,1,scored
+~~~
 
 ## 圧縮の4層
 
