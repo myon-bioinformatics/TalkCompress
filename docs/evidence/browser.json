@@ -1,8 +1,8 @@
 {
   "schema": "btk-evidence-gif/2",
   "gif": "browser.gif",
-  "bytes": 595055,
-  "sha256": "9b51bd03a429353466b168c0d2226b872dbf56af65cf9e8aa3d6fd799fb19220",
+  "bytes": 610871,
+  "sha256": "2f81ebc1be0ee123fb40a5e1ff825868d6e1f245f5176e215e677ee09c02ebee",
   "frames": 18,
   "canvas": "720x512",
   "browser": "chromium 159.0.8154.58",
@@ -11,29 +11,29 @@
     "path": "/usr/bin/google-chrome"
   },
   "recorded": "2026-12-21",
-  "commit": "b989f230edd59c8c4f3e1a71315086aefa0bee79",
+  "commit": "59d2a8e3cda178362c6711fa16323728ad09d179",
   "stills": {
     "dir": null,
     "files": []
   },
   "encoder": {
     "module": "PySaiyanWeBoo gif.js",
-    "web_ui": "5de1678610f550fc9befb9366333aa2ca0ad61f0",
-    "bytes": 595055,
+    "web_ui": "348489a04c3ef456e00ffc3ef9fa2c62c195c2f9",
+    "bytes": 610871,
     "frames": 18,
     "colors": 127,
     "thin": 0,
     "attempts": 2,
     "stored": 18,
     "merged": 0,
-    "buckets": 22692,
+    "buckets": 16631,
     "overBudget": false,
-    "encodeMs": 644,
+    "encodeMs": 601,
     "images": 9,
     "reused": 0,
     "patches": 0,
     "synthesized": 9,
-    "capture_s": 13.3
+    "capture_s": 4.8
   },
   "limits": {
     "colors": 255,
@@ -43,12 +43,12 @@
   },
   "transfer": {
     "screenshots": 9,
-    "png_bytes": 971706,
+    "png_bytes": 999103,
     "identical": 0,
     "patches": 0,
     "calls": 2,
-    "sent_bytes": 1295624,
-    "gif_bytes": 595055
+    "sent_bytes": 1332148,
+    "gif_bytes": 610871
   },
   "mapped": [],
   "summary": {
@@ -71,7 +71,7 @@
       "errors": [],
       "allowed": [],
       "external": [],
-      "generator": "pysaiyanweboo 5de1678610f550fc9befb9366333aa2ca0ad61f0",
+      "generator": "pysaiyanweboo 348489a04c3ef456e00ffc3ef9fa2c62c195c2f9",
       "overlay": null
     },
     {
@@ -86,7 +86,7 @@
       "errors": [],
       "allowed": [],
       "external": [],
-      "generator": "pysaiyanweboo 5de1678610f550fc9befb9366333aa2ca0ad61f0",
+      "generator": "pysaiyanweboo 348489a04c3ef456e00ffc3ef9fa2c62c195c2f9",
       "overlay": null
     }
   ],
