@@ -63,3 +63,21 @@ def test_historical_qa_fidelity_replay_receipt_is_frozen():
         "85a0d433470ddac40a40a2fd1521f52d79268d2ca87a646df1d1f85a239bed93"
     )
 
+
+def test_historical_g4_live_receipt_is_frozen():
+    """Keep the historical model, policy and all per-trial results together."""
+    import hashlib
+
+    assert not (ROOT / "docs/measurements/g4-live-20261122.json").exists()
+    report = (ROOT / "docs/measurements/g4-live.md").read_text(encoding="utf-8")
+    marker = "## Historical per-trial receipt\n"
+    assert report.count(marker) == 1
+    assert "[per-trial report](#historical-per-trial-receipt)" in report
+    _, _, rest = report.partition(marker)
+    _, opening, rest = rest.partition("\n~~~toon\n")
+    evidence, closing, _ = rest.partition("\n~~~\n")
+    assert opening and closing
+    assert hashlib.sha256(evidence.encode("utf-8")).hexdigest() == (
+        "9184a839c73240c8708b192bbb7603a3ac5c550f6ad58bc43a789e51c11fd88d"
+    )
+
