@@ -192,7 +192,7 @@ jobs:
 
   # Route comparison has no dependency edge to merge or judge.
   route:
-    if: github.event.schedule != '47 0-19,21-23 * * *'
+    if: ${{ github.event.schedule != '47 0-19,21-23 * * *' && needs.plan.outputs.route_matrix != '{"include":[]}' }}
     needs: [plan, weights, llama]
     runs-on: ubuntu-24.04
     timeout-minutes: 45

@@ -57,6 +57,9 @@ def test_presets_are_catalog_driven_and_shards_cover_once():
     assert [(x["restorer"], x["shard"]) for x in json.loads(pair["route_matrix"])["include"]] == [
         (r, "route") for r in ("qwen3-0.6b", "qwen3-1.7b")]
     assert json.loads(pair["restorer_matrix"]) == {"restorer": ["qwen3-0.6b", "qwen3-1.7b"]}
+    # push (accuracy, qwen3-1.7b) never finished the route probe in 900 s: no route job; the weekly 0.6b run keeps it
+    assert json.loads(ar.plan("accuracy")["route_matrix"]) == {"include": []}
+    assert [x["shard"] for x in json.loads(ar.plan("full")["route_matrix"])["include"]] == ["route"]
     for name, cfg in ar.PRESETS.items():  # every preset resolves against the catalog
         assert all(k in model_files.load() for k in [*cfg["restorers"], *ar.DEFAULTS["judges"]]), name
     items = ar.select(ar.pr.load_json(ar.pr.path("pack", 1)), 1)
@@ -428,6 +431,7 @@ def test_route_workflow_keeps_restore_dependency_and_artifacts_independent():
     merge = text.split("\n  merge:\n", 1)[1].split("\n  judge:\n", 1)[0]
     assert "needs: [plan, weights, llama]" in restore and "needs: [plan, weights, llama]" in route
     assert "outputs.restore_matrix" in restore and "outputs.route_matrix" in route
+    assert "needs.plan.outputs.route_matrix != '{\"include\":[]}'" in route  # an empty matrix skips the job
     assert "steps: &restore_steps" in restore and "steps: *restore_steps" in route
     assert "if: always()" in restore and "ai_readability stop" in restore and "name: air-shard-" in restore
     assert "needs: [plan, restore]" in merge and "route" not in merge

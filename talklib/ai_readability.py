@@ -75,11 +75,12 @@ DEFAULTS = {
 # Named presets: models per purpose (t1234u). The restorer default is 暫定 (myon has not decided):
 # Qwen3-0.6B Q8_0, recommended by 2bot's restorer bench; Qwen2.5-1.5B paraphrased even the control.
 # per_lang = paragraphs per language (0 = all 60 paragraphs = 180 items). Every field can be overridden per run.
+# route = False skips the tool-route probe (qwen3-1.7b never finished it within 900 s on push; the weekly 0.6b run does).
 # candidates = also run DEFAULTS["judge_candidates"]. On in pr-smoke too: the NLI jobs run in parallel with the
 # default judge (int8 ~10 s, MiniLM ~3 s for 192 pairs on the box) and add 0.8 GB to the 10 GB cache.
 PRESETS = {
     "pr-smoke": {"restorers": ["qwen3-0.6b"], "per_lang": 1, "shards": 4, "llama": "build", "candidates": True},
-    "accuracy": {"restorers": ["qwen3-1.7b"], "per_lang": 2, "shards": 8, "llama": "build", "candidates": True},
+    "accuracy": {"restorers": ["qwen3-1.7b"], "per_lang": 2, "shards": 8, "llama": "build", "candidates": True, "route": False},
     "full": {"restorers": ["qwen3-0.6b"], "per_lang": 0, "shards": 8, "llama": "build", "candidates": True},
     "full-pair": {"restorers": ["qwen3-0.6b", "qwen3-1.7b"], "per_lang": 0, "shards": 8, "llama": "build", "candidates": True},
 }
@@ -156,6 +157,7 @@ def plan(preset: str = DEFAULT_PRESET, *, restorers: list[str] | None = None, ju
         raise SystemExit(f"unknown preset {preset!r}; choose from {', '.join(PRESETS)}")
     cfg = {**PRESETS[preset]}
     cfg["judges"] = [*DEFAULTS["judges"], *(DEFAULTS["judge_candidates"] if cfg.pop("candidates", False) else [])]
+    route = cfg.pop("route", True)
     for k, v in {"restorers": restorers, "judges": judges, "per_lang": per_lang, "shards": shards, "llama": llama}.items():
         if v not in (None, [], ""):
             cfg[k] = v
@@ -167,7 +169,7 @@ def plan(preset: str = DEFAULT_PRESET, *, restorers: list[str] | None = None, ju
     c = lambda o: json.dumps(o, separators=(",", ":"))  # noqa: E731
     sha = lambda k: cat[k]["sha256"]  # noqa: E731
     restore_jobs = [{"restorer": r, "sha256": sha(r), "cache_key": cache_key(r), "shard": s}
-                    for r in cfg["restorers"] for s in (*range(cfg["shards"]), "route")]
+                    for r in cfg["restorers"] for s in (*range(cfg["shards"]), *(["route"] if route else []))]
     return {"preset": preset, **cfg, "llama_commit": DEFAULTS["llama_commit"], "items_per_restorer": n,
             "models": c({"include": [{"model": k, "sha256": sha(k), "cache_key": cache_key(k)}
                                      for k in dict.fromkeys([*cfg["restorers"], *cfg["judges"]])]}),
