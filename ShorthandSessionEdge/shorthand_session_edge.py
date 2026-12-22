@@ -484,7 +484,7 @@ def main(argv: list[str] | None = None) -> int:
         action="append",
         default=None,
         dest="pack",
-        help="domain pack name under packs/ (repeatable: dev, mcp, ...)",
+        help="domain pack name under packs/ (repeatable: chat, dev, mcp)",
     )
     p.add_argument("--export-lexicon", dest="export_lexicon", help="write effective map JSON to PATH")
     p.add_argument(
