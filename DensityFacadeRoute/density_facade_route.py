@@ -884,7 +884,7 @@ def process_jsonl(
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
-        description="DensityFacadeRoute: density façade + route TalkCompress layers A–E / 1–4",
+        description="DensityFacadeRoute: density façade + route TalkCompress layers A/B/C/E",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""examples:
   uv run python DensityFacadeRoute/density_facade_route.py --layer C --text "as soon as possible"
@@ -899,11 +899,11 @@ def build_parser() -> argparse.ArgumentParser:
     g = p.add_mutually_exclusive_group(required=False)
     g.add_argument(
         "--layer",
-        help="1–4, A–E, or names: rule_peer_codec|mosaic|shorthand|density|morpho",
+        help="canonical layer: A, B, C, E, identity, or B-final-token",
     )
     g.add_argument(
         "--pipeline",
-        help="comma-separated layers to run in sequence (e.g. C,E). A needs --key",
+        help="comma-separated canonical layers (e.g. C,E). A needs --rule-state and/or --key/--key-file",
     )
     g.add_argument(
         "--compare",
@@ -1043,7 +1043,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="append",
         default=None,
         dest="pack",
-        help="ShorthandSessionEdge domain pack (repeatable: dev, mcp)",
+        help="ShorthandSessionEdge domain pack (repeatable: chat, dev, mcp)",
     )
     p.add_argument(
         "--protect-regex",
