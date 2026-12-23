@@ -169,8 +169,16 @@ def test_unexpected_configuration_is_refused():
         ra.measure(bad, FAST_CMD)
 
 
-def test_main_write_and_check(monkeypatch, tmp_path, capsys):
+@pytest.fixture(scope="module")
+def measured():
+    """The 13-form replay, computed once per run: write, check and the committed file are all judged by it."""
+    return ra.measure(rt.load(), FAST_CMD)
+
+
+def test_main_write_and_check(monkeypatch, tmp_path, capsys, measured):
     expected = ra.RESULTS.read_bytes()
+    monkeypatch.setattr(ra, "measure", lambda data, cmd: copy.deepcopy(measured))
+    assert ra.main(["--check"], FAST_CMD) == 0 and "up to date" in capsys.readouterr().err
     out = tmp_path / "results.json"
     monkeypatch.setattr(ra, "RESULTS", out)
     assert ra.main(["--write"], FAST_CMD) == 0
@@ -181,12 +189,16 @@ def test_main_write_and_check(monkeypatch, tmp_path, capsys):
     assert ra.main(["--check"], FAST_CMD) == 1 and "drifted" in capsys.readouterr().err
 
 
-def test_script_entry_point_checks_committed_results(monkeypatch, capsys):
-    monkeypatch.setattr(sys, "argv", [str(ROOT / "scripts/reaudit_a_3bot_roundtrip.py"), "--check"])
+def test_script_entry_point_reaches_main(monkeypatch, capsys):
+    # The replay itself is covered once above; here only that the file runs as a script into main().
+    script = str(ROOT / "scripts/reaudit_a_3bot_roundtrip.py")
     monkeypatch.chdir(ROOT)
-    with pytest.raises(SystemExit) as exc:
-        runpy.run_path(str(ROOT / "scripts/reaudit_a_3bot_roundtrip.py"), run_name="__main__")
-    assert exc.value.code == 0 and "up to date" in capsys.readouterr().err
+    for argv, code, stream, text in (([], 2, "err", "one of the arguments --write --check is required"),
+                                      (["--help"], 0, "out", "--check")):
+        monkeypatch.setattr(sys, "argv", [script, *argv])
+        with pytest.raises(SystemExit) as exc:
+            runpy.run_path(script, run_name="__main__")
+        assert exc.value.code == code and text in getattr(capsys.readouterr(), stream)
 
 
 # ──── reaudit_b_4bot_context_roundtrip_gate ───────────────────────
