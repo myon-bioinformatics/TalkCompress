@@ -30,6 +30,70 @@ def test_uv_python_is_bound_to_315_for_test_job():
     assert 'uv run --locked pytest ' not in test_job
 
 
+def _assert_sentinel_gate(job):
+    # 🐺 Err-o-RoadRunner watches each lane's one suite run; 🎭 NagoyAction gates the declared propositions on its observation.
+    deps, facts = "build/sentinel-deps", "build/sentinel/sentinel-facts.json"
+    suffix = "${{ matrix.lane == 'heavy' && '-heavy' || '' }}"
+    junit = f"build/test-results/pytest-3.15{suffix}.xml"
+    suite = f"uv run --locked --python 3.15 python -S build/nagoyaction/nagoyaction.py localci pytest --junitxml {junit} --lane ${{{{ matrix.lane }}}}"
+    observed = "        if: ${{ !cancelled() && hashFiles('build/sentinel/sentinel-facts.json') != '' }}"
+    steps = job.split("\n      - ")
+    run = next(i for i, step in enumerate(steps) if "          " + suite in step.splitlines())
+    folded = lambda step: " ".join(line.strip() for line in step.split("        run: >-\n", 1)[1].splitlines() if line.startswith("          "))
+    assert folded(steps[run]) == (  # default --exit-mode child: the step's exit code is the suite's
+        f"python -S {deps}/erroroadrunner/erroroadrunner.py run --timeout 600 --summary"
+        f" --junit {junit} --report-json build/sentinel/sentinel.json --facts-json {facts}"
+        ' --require "finishes=timed_out == false" --require "not_hung=hung == false"'
+        f' --expect "keeps_talking=longest_silence_seconds < 120" -- {suite}')
+    gate, keep, raw = steps[run + 1], steps[run + 2], steps[run + 3]
+    assert observed in gate.splitlines() and "continue-on-error" not in gate
+    assert folded(gate) == (
+        f"python -S {deps}/nagoyaction/nagoyaction.py role-report {facts} --observation run={facts}"
+        ' --scope "${{ github.run_id }}/attempt-${{ github.run_attempt }}/py3.15-${{ matrix.lane }}"'
+        f" --onto-source {deps}/onto/onto.py --pyth-source {deps}/pythdragoras/pythlib/conditions.py"
+        f" --saka-source {deps}/sakanalytics/sakalib/metrics.py --report build/sentinel/role-report.json")
+    # Not junit-py*: the collector's expected reports and artifact pattern stay exact.
+    for expected in ("uses: actions/upload-artifact@", observed.strip(), f"          name: sentinel-py3.15{suffix}",
+                     "          path: build/sentinel/", "          if-no-files-found: error", "          retention-days: 14"):
+        assert expected in keep
+    assert raw.startswith("name: Preserve raw JUnit\n        if: always()\n") and f"          path: {junit}\n" in raw
+    providers = {}
+    for step in steps[:run]:
+        if f"          path: {deps}/" in step:
+            providers[step.split("          repository: ", 1)[1].splitlines()[0]] = step
+    assert sorted(providers) == [f"myon-bioinformatics/{name}" for name in (
+        "Err-o-RoadRunner", "NagoyAction", "ONTO", "PythDRagoras", "SakAnalytics")]
+    for step in providers.values():  # 🔁 own sources follow main; only the files the two commands load
+        for expected in ("          ref: main", "          sparse-checkout: |", "          sparse-checkout-cone-mode: false",
+                         "          persist-credentials: false"):
+            assert expected in step.splitlines()
+
+
+def test_suite_runs_under_the_sentinel_and_its_propositions_gate_the_job():
+    import pytest
+
+    text = WORKFLOW.read_text(encoding="utf-8")
+    job = text.split("\n  test:\n", 1)[1].split("\n  browser:", 1)[0]
+    _assert_sentinel_gate(job)
+    assert "build/" in (WORKFLOW.parents[2] / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert 'artifact-pattern: "junit-py*"' in text and "timeout-minutes: 15" in job
+    gate_if = ("      - name: Gate the suite observation on its declared propositions\n"
+               "        if: ${{ !cancelled() && hashFiles('build/sentinel/sentinel-facts.json') != '' }}")
+    for old, new in (
+            (' --require "not_hung=hung == false"', ""),
+            ("run --timeout 600 --summary", "run --timeout 600 --summary --exit-mode signal"),
+            (gate_if, gate_if + "\n        continue-on-error: true"),
+            ("--observation run=build/sentinel/sentinel-facts.json", "--observation run=build/other.json"),
+            ("python -S build/sentinel-deps/nagoyaction/nagoyaction.py role-report", "python -S build/nagoyaction/nagoyaction.py role-report"),
+            ("name: sentinel-py3.15", "name: junit-py3.15-sentinel"),
+            ("--lane ${{ matrix.lane }}\n", "--lane ${{ matrix.lane }} || true\n"),
+            ("repository: myon-bioinformatics/PythDRagoras\n          ref: main", "repository: myon-bioinformatics/PythDRagoras\n          ref: v1")):
+        mutated = job.replace(old, new)
+        assert mutated != job, old
+        with pytest.raises((AssertionError, StopIteration)):
+            _assert_sentinel_gate(mutated)
+
+
 def test_declared_lanes_reference_real_files():
     root = WORKFLOW.parents[2]
     config = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["nagoyaction"]["pytest"]
