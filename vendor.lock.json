@@ -31,16 +31,16 @@
     {
       "repository": "myon-bioinformatics/ONTO",
       "ref": "main",
-      "commit": "a761675a3b692849542426a76502ac58eb6d029c",
+      "commit": "3c2426e8bd489cf4bf26948cea820edcfe67460b",
       "source": "onto.py",
       "destination": "vendor/onto.py",
-      "blob_sha": "cd8ae44dc645f0fb652dc47e098130a31e8f7a6c",
-      "sha256": "b415e3e78539e628ca9a6e81148bb0409b98223eae3e4744b6d548bb43f73701"
+      "blob_sha": "f9684576d5b95745e4c04603d7a8f9775bf737e4",
+      "sha256": "874eb6b5174c8cebde69d83f001ed90458cbaed7e417c39828fc8550a4f45efa"
     },
     {
       "repository": "myon-bioinformatics/ONTO",
       "ref": "main",
-      "commit": "a761675a3b692849542426a76502ac58eb6d029c",
+      "commit": "3c2426e8bd489cf4bf26948cea820edcfe67460b",
       "source": "LICENSE",
       "destination": "vendor/onto-typed-graph-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
@@ -94,11 +94,11 @@
     {
       "repository": "myon-bioinformatics/Ironmate",
       "ref": "main",
-      "commit": "24e57f2ea3cbf408a36df06ff57b5357cfb77742",
+      "commit": "b4bc5674834f0ea5e7aa0749f6e9e9e4749674b5",
       "source": "ironlib/svg_dsl.py",
       "destination": "shared/svg_dsl.py",
-      "blob_sha": "338ab6811628abb1e37a4648ed7bb76ac3f1a285",
-      "sha256": "ab1e0ea3d870a14ae68d0f5962c0b6985ccb1e82a5039f310ccfaa3d132483d6"
+      "blob_sha": "150cf55a5e2407e8992a2f7dfc07a4d569688628",
+      "sha256": "dda53e5779725d40f23a140d7377bd4ab0b8d4aeb3823a36067d1e878a684cc1"
     },
     {
       "repository": "myon-bioinformatics/CaChereCyCle",
