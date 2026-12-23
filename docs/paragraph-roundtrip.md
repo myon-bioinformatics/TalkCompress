@@ -237,9 +237,7 @@ is not independent.
 | preset | restorers | paragraphs | items per restorer | shards | use |
 |---|---|---|---|---|---|
 | `pr-smoke` | `qwen3-0.6b` | 1 per language | 39 | 4 | pull requests: the pipeline still works end to end |
-| `accuracy` | `qwen3-1.7b` | 2 per language | 78 | 8 | accuracy check with the larger Qwen3 |
-| `full` | `qwen3-0.6b` | all | 180 | 8 | the full measurement |
-| `full-pair` | `qwen3-0.6b`, `qwen3-1.7b` | all | 180 each | 8 each | both restorers side by side in one matrix |
+| `full` | `qwen3-0.6b`, `qwen3-1.7b` | all | 180 each | 8 each | the full measurement, both restorers side by side (route probe: `qwen3-0.6b` only) |
 
 **Triggers (no manual runs).** The GitHub event picks the preset (`EVENT_PRESETS` in the script;
 the workflow only passes `--event "$GITHUB_EVENT_NAME"`):
@@ -247,11 +245,12 @@ the workflow only passes `--event "$GITHUB_EVENT_NAME"`):
 | event | preset | why |
 |---|---|---|
 | `pull_request` touching the pipeline (path filter) | `pr-smoke` | proves the pipeline still works, about 5 minutes |
-| `push` to `main` touching the same paths | `accuracy` | each merged change gets the larger-restorer check |
-| `schedule`, weekly (Sunday 03:17 JST) | `full` | all 180 items without a manual trigger and without tying it to every merge |
+| `schedule`, weekly (Sunday 03:17 JST) | `full` | all 180 items with both restorers, without a manual trigger and without tying it to every merge |
 
 `full` runs on a schedule rather than on push because one weekly full measurement is enough to
-follow drift, keeps merge-time cost small, and needs no inputs or extra env vars. `full-pair` and any
+follow drift, keeps merge-time cost small, and needs no inputs or extra env vars. A push to `main` runs
+nothing: the pull request already ran `pr-smoke`, and the `qwen3-1.7b` check (16-24 minutes per push) is part
+of the weekly `full`. Any
 override (`--restorers`, `--judges`, `--shards`, `--per-lang`, `--llama`) are for the CLI (local,
 olnm, agents): `plan --preset <name>` prints the same matrices. Normal `ci.yml` only runs the
 offline plumbing test (`tests/test_ai_readability.py`, a fake server). Low scores never fail a job.

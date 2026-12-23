@@ -199,7 +199,7 @@ def test_model_jobs_call_existing_cli_and_native_cleanup_directly():
     model_paths = ( "talklib/model_jobs.py", "vendor/makimonolib/__init__.py",
                    "vendor/makimonolib/_cacherecycle.py", "vendor/makimonolib/model_prepare.py",
                    "vendor/makimonolib/model_runtime.py")
-    for workflow, events in ((air, ("pull_request", "push")), (svg, ("pull_request",))):
+    for workflow, events in ((air, ("pull_request",)), (svg, ("pull_request",))):
         for event in events:
             block = workflow.split(f"\n  {event}:\n", 1)[1].split("    paths:\n", 1)[1]
             paths = []

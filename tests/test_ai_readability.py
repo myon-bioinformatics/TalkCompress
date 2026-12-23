@@ -49,17 +49,15 @@ def test_presets_are_catalog_driven_and_shards_cover_once():
     llm = json.loads(ar.plan("pr-smoke", judges=["lfm2.5-1.2b-qad"])["judge_matrix"])["include"]
     assert [(x["backend"], x["shard"], x["shards"]) for x in llm] == [("llm-logprob", s, 4) for s in range(4)]
     assert all(x["sha256"] == model_files.load()[x["model"]]["sha256"] for x in json.loads(p["models"])["include"])
-    pair = ar.plan("full-pair", shards=2, judges=["qwen-0.5b"])
+    pair = ar.plan("full", shards=2, judges=["qwen-0.5b"])
     assert pair["items_per_restorer"] == 180
     # Every restore shard exactly once; route probes use a separate dependency barrier.
     assert [(x["restorer"], x["shard"]) for x in json.loads(pair["restore_matrix"])["include"]] == [
         (r, s) for r in ("qwen3-0.6b", "qwen3-1.7b") for s in (0, 1)]
-    assert [(x["restorer"], x["shard"]) for x in json.loads(pair["route_matrix"])["include"]] == [
-        (r, "route") for r in ("qwen3-0.6b", "qwen3-1.7b")]
+    # qwen3-1.7b never finished the route probe in 900 s: only the 0.6b restorer gets a route job
+    assert [(x["restorer"], x["shard"]) for x in json.loads(pair["route_matrix"])["include"]] == [("qwen3-0.6b", "route")]
     assert json.loads(pair["restorer_matrix"]) == {"restorer": ["qwen3-0.6b", "qwen3-1.7b"]}
-    # push (accuracy, qwen3-1.7b) never finished the route probe in 900 s: no route job; the weekly 0.6b run keeps it
-    assert json.loads(ar.plan("accuracy")["route_matrix"]) == {"include": []}
-    assert [x["shard"] for x in json.loads(ar.plan("full")["route_matrix"])["include"]] == ["route"]
+    assert [x["restorer"] for x in json.loads(ar.plan("pr-smoke")["route_matrix"])["include"]] == ["qwen3-0.6b"]
     for name, cfg in ar.PRESETS.items():  # every preset resolves against the catalog
         assert all(k in model_files.load() for k in [*cfg["restorers"], *ar.DEFAULTS["judges"]]), name
     items = ar.select(ar.pr.load_json(ar.pr.path("pack", 1)), 1)
@@ -80,7 +78,7 @@ def test_ci_event_picks_preset(tmp_path, capsys):
         lines = dict(line.split("=", 1) for line in gh.read_text(encoding="utf-8").splitlines())
         assert lines["preset"] == preset
     with pytest.raises(SystemExit):
-        ar.main(["plan", "--event", "push", "--preset", "full"])
+        ar.main(["plan", "--event", "schedule", "--preset", "full"])
 
 
 def test_restore_merge_judge_report_end_to_end(tmp_path, url):

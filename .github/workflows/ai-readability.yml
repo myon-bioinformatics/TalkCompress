@@ -4,7 +4,8 @@ name: ai-readability
 # then the rules (exact / notation_tolerant, baseline) and an LLM judge score every sentence pair.
 # Models are catalog keys (shared/l3_models.json); presets live in talklib/ai_readability.py.
 # No manual runs: the event picks the preset (EVENT_PRESETS in the script):
-#   pull_request (paths below) -> pr-smoke, push to main (same paths) -> accuracy, weekly schedule -> full.
+#   pull_request (paths below) -> pr-smoke, weekly schedule -> full (both restorers). Push runs nothing:
+#   the PR already proved the pipeline, and the larger restorer's accuracy is followed weekly.
 # This file only fans out; all logic is in the script. Low scores never fail a job.
 on:
   pull_request:
@@ -24,26 +25,8 @@ on:
       - shared/l3_models.json
       - SentenceCalibratedMosaic/fixtures/paragraph_judge/**
       - uv.lock
-  push:
-    branches: [main]
-    paths:
-      - .github/workflows/ai-readability.yml
-      - talklib/ai_readability.py
-      - talklib/model_jobs.py
-      - pipelines/air.toml
-      - talklib/fetch_l3_model.py
-      - vendor/makimonolib/__init__.py
-      - vendor/makimonolib/_cacherecycle.py
-      - vendor/makimonolib/model_prepare.py
-      - vendor/makimonolib/model_runtime.py
-      - talklib/route_benchmark.py
-      - talklib/paragraph_roundtrip.py
-      - shared/llama_cmd.py
-      - shared/l3_models.json
-      - SentenceCalibratedMosaic/fixtures/paragraph_judge/**
-      - uv.lock
   schedule:
-    - cron: "17 18 * * 6" # Sunday 03:17 JST, weekly full run
+    - cron: "17 18 * * 6" # Sunday 03:17 JST, weekly full run (qwen3-0.6b + qwen3-1.7b)
     - cron: "47 20 * * *" # 🔁 follow-main daily (05:47 JST); the readability run stays weekly
     - cron: "47 0-19,21-23 * * *"  # 📜 hourly: follow main only when the parent's AGENTS.md template moved
 
