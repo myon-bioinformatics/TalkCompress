@@ -198,11 +198,6 @@ def _estimator() -> Any:
     return token_cost_heuristic
 
 
-def _mosaic() -> Any:
-    from SentenceCalibratedMosaic import sentence_calibrated_mosaic
-    return sentence_calibrated_mosaic
-
-
 def _morpho() -> Any:
     from MorphoGrammarMinimal import morpho_grammar_minimal
     return morpho_grammar_minimal
