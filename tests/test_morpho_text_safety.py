@@ -129,8 +129,8 @@ def test_pattern_source_keeps_hand_written_text():
             assert "(?a:" not in M.pattern_source(pat)
 
 
-def test_build_surface_re_ascii_case_only():
-    pat = M._build_surface_re(["kind", "cafés", "∅", ""])
+def test_ci_compile_ascii_case_only():
+    pat = M._ci_compile(r"cafés|\bkind\b", re.I)
     assert pat.fullmatch("KIND") and pat.fullmatch("CAFÉS")
     assert not pat.fullmatch("Kınd") and not pat.fullmatch("\u212aind")
     assert M.pattern_source(pat) == r"cafés|\bkind\b"

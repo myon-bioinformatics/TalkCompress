@@ -192,21 +192,6 @@ def _norm_surface(form: str) -> str:
     return key.replace("\u2019", "'").replace("'", "'")
 
 
-def _build_surface_re(surfaces: list[str]) -> re.Pattern[str]:
-    """Longest-first alternation; ASCII wordish surfaces get \\b."""
-    parts: list[str] = []
-    for s in sorted(set(surfaces), key=len, reverse=True):
-        if not s or s == "∅":
-            continue
-        if s.isascii() and re.match(r"^[\w']+$", s):
-            parts.append(rf"\b{re.escape(s)}\b")
-        else:
-            parts.append(re.escape(s))
-    if not parts:
-        return re.compile(r"(?!)")  # never matches
-    return _ci_compile("|".join(parts), re.I)
-
-
 # --- pronoun -----------------------------------------------------------------
 # Case axis (主格/所有格/目的格): do **not** collapse across case.
 # Rows (nom–poss–obj): I–my–me | we–our–us | U–your–you | y'all–y'all's–y'all |
