@@ -1,6 +1,6 @@
 # 絵文字・記号の o200k 評価メモ
 
-台帳（`ShorthandSessionEdge/ledger/conventions.json`）への採用規則（cheapest-form rule: トークン優先、次にバイト）:
+台帳（`ShorthandSessionEdge/ledger/conventions.toon`）への採用規則（cheapest-form rule: トークン優先、次にバイト）:
 - o200k で英語より**トークンが少ない**、または
 - **トークン同数で utf8 バイトが厳密に少ない**
 

@@ -1,6 +1,6 @@
 """ShorthandSessionEdge (C) agreed-convention ledger loader.
 
-C owns ``ShorthandSessionEdge/ledger/conventions.json`` as the source of truth for
+C owns ``ShorthandSessionEdge/ledger/conventions.toon`` (📜 TOON original) as the source of truth for
 already-decided lex replacements and policy notes (first-round registration).
 ShorthandSessionEdge applies lex entries during compress by default.
 
@@ -45,7 +45,7 @@ Breakdown (``breakdown``, 内訳): one flat compact string on ``kind=lex`` — p
 
 from __future__ import annotations
 
-import json, re, sys
+import importlib.util, json, re, sys
 from functools import lru_cache; from pathlib import Path; from typing import Any
 # ⚡ compiled once per pattern: these loops build more patterns than re's own cache keeps (512),
 # so re.sub / re.search recompiled on almost every call (95% of the pipeline's time)
@@ -56,7 +56,17 @@ if __name__ == '__main__' and not __package__:
 from shared import unicode_boundary
 
 _ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_LEDGER_PATH = _ROOT / "ShorthandSessionEdge" / "ledger" / "conventions.json"
+DEFAULT_LEDGER_PATH = _ROOT / "ShorthandSessionEdge" / "ledger" / "conventions.toon"
+
+
+@lru_cache(maxsize=None)
+def _json_structure():
+    """📜 Ironmate's JSON/TOON reader and writer, pinned in vendor.lock.json (codec beside it in vendor/ironmate/toon_format)."""
+    path = _ROOT / "vendor/ironmate/ironlib/json_structure.py"
+    spec = importlib.util.spec_from_file_location("talkcompress_json_structure", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 # --- Dual metrics (token = B, bit = E); C records both on lex registration -----
 
@@ -524,10 +534,7 @@ def sync_abbrev_contraction_lex(
     except (TypeError, ValueError):
         data["version"] = 2
     if write:
-        p.write_text(
-            json.dumps(data, ensure_ascii=False, indent=2) + "\n",
-            encoding="utf-8",
-        )
+        _write_ledger(p, data)
     return data
 
 
@@ -621,10 +628,7 @@ def sync_emoji_lex(
     except (TypeError, ValueError):
         data["version"] = 2
     if write:
-        p.write_text(
-            json.dumps(data, ensure_ascii=False, indent=2) + "\n",
-            encoding="utf-8",
-        )
+        _write_ledger(p, data)
     return data
 
 
@@ -711,10 +715,7 @@ def sync_symbol_lex(
     except (TypeError, ValueError):
         data["version"] = 2
     if write:
-        p.write_text(
-            json.dumps(data, ensure_ascii=False, indent=2) + "\n",
-            encoding="utf-8",
-        )
+        _write_ledger(p, data)
     return data
 
 
@@ -723,7 +724,7 @@ def backfill_ledger_metrics(
     *,
     write: bool = True,
 ) -> dict[str, Any]:
-    """Fill dual metrics on every lex convention; optionally write JSON.
+    """Fill dual metrics on every lex convention; optionally write the TOON ledger.
 
     Policy rows get ``metrics: null`` when absent. Bumps ``version`` to ≥2 and
     ensures a meta note about dual metrics.
@@ -752,10 +753,7 @@ def backfill_ledger_metrics(
     except (TypeError, ValueError):
         data["version"] = 2
     if write:
-        p.write_text(
-            json.dumps(data, ensure_ascii=False, indent=2) + "\n",
-            encoding="utf-8",
-        )
+        _write_ledger(p, data)
     return data
 
 
@@ -763,15 +761,29 @@ def default_ledger_path() -> Path:
     return DEFAULT_LEDGER_PATH
 
 
-def load_ledger(path: str | Path | None = None) -> dict[str, Any]:
-    """Load the ShorthandSessionEdge conventions ledger JSON (source of truth under C)."""
-    p = Path(path) if path is not None else DEFAULT_LEDGER_PATH
-    data = json.loads(p.read_text(encoding="utf-8"))
+def _write_ledger(p: Path, data: dict[str, Any]) -> None:
+    """📜 Write the ledger as TOON (dump_toon refuses anything that would not read back the same)."""
+    p.write_text(_json_structure().dump_toon(data), encoding="utf-8")
+
+
+def _checked(data: Any, p: Path) -> dict[str, Any]:
     if not isinstance(data, dict):
-        raise ValueError(f"ledger must be a JSON object: {p}")
+        raise ValueError(f"ledger must be a TOON object: {p}")
     if "conventions" not in data or not isinstance(data["conventions"], list):
         raise ValueError(f"ledger missing conventions list: {p}")
     return data
+
+
+def load_ledger(path: str | Path | None = None) -> dict[str, Any]:
+    """Load the ShorthandSessionEdge conventions ledger (📜 TOON original, source of truth under C)."""
+    p = Path(path) if path is not None else DEFAULT_LEDGER_PATH
+    return _checked(_json_structure().parse_toon(p.read_text(encoding="utf-8")), p)
+
+
+@lru_cache(maxsize=4)
+def _parsed_once(text: str) -> Any:
+    """⚡ apply_ledger_lex runs per line and only reads the rows: each ledger text is parsed once (an edit is new text)."""
+    return _json_structure().parse_toon(text)
 
 
 def list_conventions(
@@ -781,7 +793,10 @@ def list_conventions(
     apply_layer: str | None = None,
 ) -> list[dict[str, Any]]:
     """Return convention entries, optionally filtered by kind / apply_layer."""
-    data = load_ledger(path)
+    return _rows(load_ledger(path), kind, apply_layer)
+
+
+def _rows(data: dict[str, Any], kind: str | None, apply_layer: str | None) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     for c in data["conventions"]:
         if not isinstance(c, dict):
@@ -881,7 +896,8 @@ def apply_ledger_lex(
     # Emoji two-step: alias→pivot then pivot→emoji
     emoji_alias: list[tuple[str, str, dict[str, Any]]] = []
     emoji_pivot: list[tuple[str, str, dict[str, Any]]] = []
-    for c in list_conventions(path, kind="lex", apply_layer=apply_layer):
+    p = Path(path) if path is not None else DEFAULT_LEDGER_PATH
+    for c in _rows(_checked(_parsed_once(p.read_text(encoding="utf-8")), p), "lex", apply_layer):
         if c.get("ledger_apply") is False:
             continue  # registration-only (e.g. EN contractions via apply_en_contractions)
         to = str(c.get("to", ""))
@@ -946,7 +962,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument(
         "--path",
         default=None,
-        help="ledger JSON (default: ShorthandSessionEdge/ledger/conventions.json)",
+        help="ledger TOON (default: ShorthandSessionEdge/ledger/conventions.toon)",
     )
     p.add_argument("--list", action="store_true", help="list convention ids / summaries")
     p.add_argument("--apply", metavar="TEXT", help="apply C-layer lex replacements to TEXT")

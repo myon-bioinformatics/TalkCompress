@@ -8,7 +8,7 @@
 
 lex の **`breakdown`（内訳）**: 短形1つ — 品詞 `代`/`示`/`助`/`前`/…、否则 `連`/`熟`/`俗`/`頭`/`略`/`↓T`（長いENは共有短形へ；列を増やし過ぎない）。
 
-ソース・オブ・トゥルースは [`ledger/conventions.json`](ledger/conventions.json)。読込は `shared/ledger.py`。C が compress 時に適用（`--no-ledger` でオフ）。
+ソース・オブ・トゥルースは [`ledger/conventions.toon`](ledger/conventions.toon)（📜 TOON 原本）。読込は `shared/ledger.py`。C が compress 時に適用（`--no-ledger` でオフ）。
 
 | kind | 役割 |
 | --- | --- |
@@ -148,7 +148,7 @@ Shorthand is not lossless: `got it` and `good game` both shorten to `gg`; expans
 
 ## Ambiguity gate / furniture table
 
-Owned entirely by C (`shared/ledger.py` + `ledger/conventions.json`).
+Owned entirely by C (`shared/ledger.py` + `ledger/conventions.toon`).
 
 | Rule | Behavior |
 | --- | --- |

@@ -4,12 +4,12 @@ o200k_base で先頭スペース込み (' word') を数える。出力が英語�
 記号の英語正規形）より多トークンなら NG。同トークンは UTF-8 バイトが真に
 少ない場合のみ許可。対象: MorphoGrammarMinimal の _SUBS / _PHRASE_GRAMMAR /
 _COUNTER_SUBS（リテラル入力のみ）、*_CANONICAL / *_EXTENDED 在庫、
-C ledger (conventions.json) の from→to。
+C ledger (conventions.toon) の from→to。
 """
 
 from __future__ import annotations
 
-import json, re
+import re
 
 import pytest
 
@@ -145,7 +145,7 @@ def collect_canonical_losers(m) -> list[str]:
 
 
 def collect_ledger_losers(m) -> list[str]:
-    data = json.loads((ROOT / "ShorthandSessionEdge/ledger/conventions.json").read_text(encoding="utf-8"))
+    data = load("shared.ledger").load_ledger()
     bad = []
     for c in data["conventions"]:
         to = c.get("to")
