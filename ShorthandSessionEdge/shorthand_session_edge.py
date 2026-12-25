@@ -10,7 +10,7 @@ ambiguity gate for wavy conjunction shortenings).
 
 from __future__ import annotations
 
-import argparse, json, re, sys, unicodedata
+import argparse, re, sys, unicodedata
 from pathlib import Path
 from functools import lru_cache
 # ⚡ compiled once per pattern: these loops build more patterns than re's own cache keeps (512),
@@ -138,8 +138,8 @@ class Session:
             self.map[_norm_phrase(str(k))] = str(v)
 
     def load_lexicon(self, path: str | Path) -> None:
-        """Load extra lexicon JSON: flat {long: short} or {\"map\": {...}}."""
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        """Load an extra 📜 TOON lexicon: flat ``long: short`` lines or a ``map`` object (as --export-lexicon writes)."""
+        data = _read_toon(Path(path))
         if isinstance(data, dict) and "map" in data and isinstance(data["map"], dict):
             self.merge_lexicon(data["map"])
         elif isinstance(data, dict):
@@ -153,14 +153,12 @@ class Session:
         self.merge_lexicon(merge_packs(names))
 
     def save(self, path: str | Path) -> None:
-
-        Path(path).write_text(
-            json.dumps({"conventions": self.conventions}, ensure_ascii=False, indent=2) + "\n",
-            encoding="utf-8",
-        )
+        """📜 Write the session's conventions as TOON (dump_toon refuses anything that would not read back the same)."""
+        Path(path).write_text(_json_structure().dump_toon({"conventions": self.conventions}), encoding="utf-8")
 
     def load(self, path: str | Path) -> None:
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        """Read the 📜 TOON session ``save`` writes (``conventions`` object; a flat ``long: short`` file too)."""
+        data = _read_toon(Path(path))
         conv = data.get("conventions") or data
         if isinstance(conv, dict):
             for k, v in conv.items():
@@ -176,10 +174,8 @@ class Session:
         }
 
     def export_lexicon_to(self, path: str | Path) -> None:
-        Path(path).write_text(
-            json.dumps(self.export_lexicon(), ensure_ascii=False, indent=2) + "\n",
-            encoding="utf-8",
-        )
+        """📜 Write the effective map as a TOON lexicon (``--lexicon`` reads it back)."""
+        Path(path).write_text(_json_structure().dump_toon(self.export_lexicon()), encoding="utf-8")
 
 
 def compress(
@@ -349,8 +345,8 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description="ShorthandSessionEdge: layer-3 human shorthand")
     p.add_argument("mode", nargs="?", default="compress", choices=("compress", "expand", "suggest"))
     p.add_argument("--text", help="input; else stdin")
-    p.add_argument("--state", help="JSON file for session conventions (read+write on compress)")
-    p.add_argument("--lexicon", help="extra lexicon JSON to merge into session map")
+    p.add_argument("--state", help="📜 TOON file for session conventions (read+write on compress)")
+    p.add_argument("--lexicon", help="extra 📜 TOON lexicon to merge into session map")
     p.add_argument(
         "--pack",
         action="append",
@@ -358,7 +354,7 @@ def main(argv: list[str] | None = None) -> int:
         dest="pack",
         help="domain pack name under packs/ (repeatable: chat, dev, mcp)",
     )
-    p.add_argument("--export-lexicon", dest="export_lexicon", help="write effective map JSON to PATH")
+    p.add_argument("--export-lexicon", dest="export_lexicon", help="write effective map as 📜 TOON to PATH")
     p.add_argument(
         "--apply-suggestions",
         action="store_true",

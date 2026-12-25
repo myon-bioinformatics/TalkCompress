@@ -329,7 +329,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument(
         "--state",
-        help="RuleBook JSON path (required for rule-* modes)",
+        help="📜 RuleBook TOON path (required for rule-* modes)",
     )
     p.add_argument("--long", dest="rule_long", help="rule-declare: long form")
     p.add_argument("--short", dest="rule_short", help="rule-declare: short token")
@@ -351,18 +351,18 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument(
         "--export",
         dest="export_path",
-        help="rule-export: write rules dump to PATH (default stdout JSON)",
+        help="rule-export: write rules dump to PATH (default stdout, 📜 TOON)",
     )
     p.add_argument(
         "--import",
         dest="import_path",
-        help="rule-import / rule-negotiate: peer export JSON path (repeat via --peer)",
+        help="rule-import / rule-negotiate: peer export 📜 TOON path (repeat via --peer)",
     )
     p.add_argument(
         "--peer",
         action="append",
         default=[],
-        help="rule-negotiate: additional peer export JSON (repeatable)",
+        help="rule-negotiate: additional peer export 📜 TOON (repeatable)",
     )
     p.add_argument(
         "--replace",
@@ -488,7 +488,7 @@ def main(argv: list[str] | None = None) -> int:
             dest = args.export_path or args.out
             payload = book.export_rules(dest)
             if not dest:
-                print(_json.dumps(payload, ensure_ascii=False, indent=2))
+                print(rb._toon().dump_toon(payload), end="")
             else:
                 print(dest)
             if args.stats:

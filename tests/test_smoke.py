@@ -141,10 +141,11 @@ def test_shorthand_hereafter_convention():
 
 def test_shorthand_state_file(tmp_path):
     s = _load("ShorthandSessionEdge.shorthand_session_edge")
-    path = tmp_path / "state.json"
+    path = tmp_path / "state.toon"
     sess = s.Session()
     s.compress("hereafter unit test=UT\nok", session=sess)
     sess.save(path)
+    assert path.read_text(encoding="utf-8") == 'conventions:\n  "unit test": UT\n'  # 📜 TOON session
     sess2 = s.Session()
     sess2.load(path)
     assert "UT" in s.compress("run the unit test", session=sess2)

@@ -1,6 +1,6 @@
 """RulePeerCodec shared rule ledger: grow slang-like shortenings across turns.
 
-Both peers load the same JSON RuleBook. Early turns stay long while rules are
+Both peers load the same 📜 TOON RuleBook. Early turns stay long while rules are
 declared or auto-adopted from repeated phrases; later turns replace long forms
 with opaque short tokens (r1, r2, …). Optional crypto envelope stays in
 rule_peer_codec.encode/decode — RuleBook is the evolving content channel.
@@ -8,7 +8,7 @@ rule_peer_codec.encode/decode — RuleBook is the evolving content channel.
 
 from __future__ import annotations
 
-import json, re
+import re
 from dataclasses import dataclass, field; from pathlib import Path; from typing import Any
 
 RULEBOOK_VERSION = 1
@@ -23,6 +23,12 @@ _DECLARE_RE = re.compile(
 _WORD_RE = re.compile(r"\w+")
 # Word chars that need a boundary (kana/CJK are written without spaces).
 _SPACED_WORD = r"[^\W\u3040-\u30ff\u3400-\u9fff]"
+
+
+def _toon():
+    """📜 Ironmate's pinned TOON reader and writer, loaded only when a book touches a file (in-memory books need none)."""
+    from shared.ledger import _json_structure
+    return _json_structure()
 
 
 def _ascii_case_match(found: str, phrase: str) -> bool:
@@ -100,7 +106,7 @@ class RuleBook:
         if not p.is_file():
             book = cls(path=p, threshold=threshold or DEFAULT_THRESHOLD)
             return book
-        data = json.loads(p.read_text(encoding="utf-8"))
+        data = _toon().parse_toon(p.read_text(encoding="utf-8"))
         rules = [Rule.from_dict(r) for r in data.get("rules", [])]
         next_id = int(data.get("next_id", 1))
         if rules:
@@ -139,7 +145,7 @@ class RuleBook:
             "proposals": self.proposals,
         }
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        p.write_text(_toon().dump_toon(payload), encoding="utf-8")
         return p
 
     def stats(self) -> dict[str, Any]:
@@ -306,7 +312,7 @@ class RuleBook:
     def export_rules(self, path: str | Path | None = None) -> dict[str, Any]:
         """Export rules (+ meta) for sharing / negotiation merge.
 
-        Writes JSON when ``path`` is given. Returns the payload dict.
+        Writes 📜 TOON when ``path`` is given. Returns the payload dict.
         """
         payload = {
             "version": self.version,
@@ -319,10 +325,7 @@ class RuleBook:
         if path is not None:
             p = Path(path)
             p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(
-                json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
-                encoding="utf-8",
-            )
+            p.write_text(_toon().dump_toon(payload), encoding="utf-8")
         return payload
 
     def import_rules(
@@ -342,7 +345,7 @@ class RuleBook:
         if isinstance(source, dict):
             data = source
         else:
-            data = json.loads(Path(source).read_text(encoding="utf-8"))
+            data = _toon().parse_toon(Path(source).read_text(encoding="utf-8"))
         added = 0
         updated = 0
         if not merge:

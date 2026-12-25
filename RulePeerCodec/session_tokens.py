@@ -76,7 +76,7 @@ def main(argv=None) -> int:
         "implementation_sha256": {
             name: hashlib.sha256(Path(name).read_bytes()).hexdigest()
             for name in ("RulePeerCodec/session_tokens.py", "RulePeerCodec/session_cost.py",
-                         "RulePeerCodec/rulebook.py", "shared/l3_models.json",
+                         "RulePeerCodec/rulebook.py", "shared/l3_models.toon",
                          "shared/llama_tokenizer.py")
         },
         "status": "unmeasured",

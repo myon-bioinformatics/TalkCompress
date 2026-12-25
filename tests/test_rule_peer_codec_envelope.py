@@ -198,7 +198,7 @@ def test_cli_dry_run_fingerprint_uses_selected_mode(mode):
 
 @pytest.mark.parametrize("mode", ["none", "NFC"])
 def test_cli_rule_wrap_and_unwrap_forward_mode(mode, tmp_path):
-    state = tmp_path / "book.json"
+    state = tmp_path / "book.toon"
     r = cli("rule-declare", "--state", str(state), "--long", "ready and waiting", "--short", "r1")
     assert r.returncode == 0, r.stderr
     r = cli("rule-encode", "--state", str(state), "--text", "ready and waiting",

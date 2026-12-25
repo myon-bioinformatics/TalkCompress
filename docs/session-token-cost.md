@@ -11,7 +11,7 @@ or model-quality measurements.
 
 ## Reproduce
 
-The existing `shared/l3_models.json` pins Qwen2.5-0.5B-Instruct Q4_K_M to
+The existing `shared/l3_models.toon` pins Qwen2.5-0.5B-Instruct Q4_K_M to
 revision `9217f5db79a29953eb74d5343926648285ec7e67`, 491400032 bytes and
 SHA-256 `74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db`.
 `fetch_l3_model.prepare` verifies size and SHA-256, including cache hits.

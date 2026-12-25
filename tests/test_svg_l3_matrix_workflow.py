@@ -20,7 +20,12 @@ run_cli = _cli_args.run_cli
 run_command = _cli_args.run_command
 
 WORKFLOW = ROOT / ".github/workflows/svg-l3-matrix.yml"
-MODELS = json.loads((ROOT / "shared/l3_models.json").read_text(encoding="utf-8"))
+from talklib.fetch_l3_model import load as _load_catalog  # noqa: E402
+MODELS = _load_catalog()
+_TOON = load_vendored("talkcompress_json_structure", "vendor/ironmate/ironlib/json_structure.py")
+# 📜 the provider reads the catalog with Ironmate's pinned TOON reader, staged beside it
+_READER = ("shared/__init__.py", "vendor/cli_args.py", "vendor/ironmate/ironlib/json_structure.py",
+           *(p.relative_to(ROOT).as_posix() for p in sorted((ROOT / "vendor/ironmate/toon_format").glob("*.py"))))
 
 
 def test_catalog_has_seven_pinned_models_about_6_86_gb():
@@ -76,8 +81,8 @@ def test_relocation_svg_l3_matrix_requires_declared_models(tmp_path, event, choi
     cwd.mkdir()
     entry = "scripts/svg_l3_bench.py"
     provider = "talklib/fetch_l3_model.py"
-    inputs = {name: (ROOT / name).read_bytes() for name in (entry, provider)}
-    inputs["shared/l3_models.json"] = json.dumps(catalog).encode("utf-8")
+    inputs = {name: (ROOT / name).read_bytes() for name in (entry, provider, *_READER)}
+    inputs["shared/l3_models.toon"] = _TOON.dump_toon(catalog).encode("utf-8")
     for name, data in inputs.items():
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -138,11 +143,12 @@ def svg_matrix_relocation_batch(tmp_path_factory, selected_relocation_parameters
     probe = _MATRIX_PROBE
     entry = "scripts/svg_l3_bench.py"
     provider = "talklib/fetch_l3_model.py"
-    catalog = "shared/l3_models.json"
+    catalog = "shared/l3_models.toon"
     models = {"qwen-0.5b": {}, "probe-other": {"lanes": ["svg-l3"]},
               "readability": {"lanes": ["readability"]}}
     inputs = {entry: (ROOT / entry).read_bytes(), provider: (ROOT / provider).read_bytes(),
-              catalog: json.dumps(models).encode()}
+              catalog: _TOON.dump_toon(models).encode(),
+              **{name: (ROOT / name).read_bytes() for name in _READER}}
     root = tmp_path_factory.mktemp("matrix-relocation")
     for name, data in inputs.items():
         path = root / name
@@ -186,7 +192,7 @@ def svg_matrix_relocation_batch(tmp_path_factory, selected_relocation_parameters
         if shadow:
             fake = cwd / catalog
             fake.parent.mkdir(parents=True)
-            fake.write_text('{"shadow":{}}', encoding="utf-8")
+            fake.write_text("shadow:\n", encoding="utf-8")
         env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ}
         env.update({key: str(cwd) for key in ("HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR")})
         result = _cli_args.run_command_bytes(
@@ -233,7 +239,7 @@ def svg_matrix_relocation_batch(tmp_path_factory, selected_relocation_parameters
     "provider-combined", "provider-uncoordinated",
 ])
 def test_relocation_svg_l3_benchmark_matrix_uses_provider(record_property, mode, svg_matrix_relocation_batch):
-    catalog = "shared/l3_models.json"
+    catalog = "shared/l3_models.toon"
     (layout, renames, _, deleted), report, attempts = svg_matrix_relocation_batch[mode]
     case = _MATRIX_FACTOR_CASES.get(mode)
     if case is not None:

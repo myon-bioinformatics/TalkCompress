@@ -1017,11 +1017,17 @@ def apply_etymon_align(text: str) -> str:
     return out
 
 
-# --- JSON policy load/dump (process-local override) ---
+# --- 📜 TOON policy load/dump (process-local override) ---
+
+
+def _toon():
+    """Ironmate's pinned TOON reader and writer (shared.ledger loads it; imported late, ledger imports this module)."""
+    from shared.ledger import _json_structure
+    return _json_structure()
 
 
 def dump_policy() -> dict[str, Any]:
-    """Serialize current FILLERS / UNIQUE / ETYMON tables to a JSON-friendly dict."""
+    """Serialize current FILLERS / UNIQUE / ETYMON tables to a dict (``--dump`` writes it as TOON)."""
     return {
         "fillers_en": list(FILLERS_EN),
         "fillers_ja": list(FILLERS_JA),
@@ -1033,7 +1039,7 @@ def dump_policy() -> dict[str, Any]:
 
 
 def load_policy(path: str | Path) -> dict[str, Any]:
-    """Load JSON policy and override module-level tables in-process.
+    """Load a 📜 TOON policy and override module-level tables in-process.
 
     Keys (all optional): fillers_en, fillers_ja, unique_readings, unique_compact,
     etymon_align, aggressive_only. Missing keys leave current values unchanged.
@@ -1041,9 +1047,9 @@ def load_policy(path: str | Path) -> dict[str, Any]:
     """
     global FILLERS_EN, FILLERS_JA, UNIQUE_READINGS, UNIQUE_COMPACT, ETYMON_ALIGN, _AGGRESSIVE_ONLY
 
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    data = _toon().parse_toon(Path(path).read_text(encoding="utf-8"))
     if not isinstance(data, dict):
-        raise ValueError("lex policy JSON must be an object")
+        raise ValueError("lex policy TOON must be an object")
 
     applied: dict[str, Any] = {}
     if "fillers_en" in data:
@@ -1084,7 +1090,7 @@ def diff_policy(
     a: dict[str, Any] | str | Path,
     b: dict[str, Any] | str | Path,
 ) -> dict[str, dict[str, list[str]]]:
-    """Diff two lex policies (dicts or JSON paths).
+    """Diff two lex policies (dicts or 📜 TOON paths).
 
     Returns ``{section: {"added": [...], "removed": [...]}}`` for
     fillers_en/ja, unique_readings, unique_compact, etymon_align, aggressive_only.
@@ -1095,7 +1101,7 @@ def diff_policy(
     def _load(x: dict[str, Any] | str | Path) -> dict[str, Any]:
         if isinstance(x, dict):
             return x
-        return json.loads(Path(x).read_text(encoding="utf-8"))
+        return _toon().parse_toon(Path(x).read_text(encoding="utf-8"))
 
     left = _load(a)
     right = _load(b)
@@ -1123,25 +1129,24 @@ def main(argv: list[str] | None = None) -> int:
     import argparse
 
     p = argparse.ArgumentParser(description="TalkCompress shared lexeme policy tools")
-    p.add_argument("--dump", action="store_true", help="print current policy JSON to stdout")
+    p.add_argument("--dump", action="store_true", help="print current policy as 📜 TOON to stdout")
     p.add_argument(
         "--diff",
-        metavar="OTHER.json",
-        help="diff current (or --base) policy keys against OTHER.json",
+        metavar="OTHER.toon",
+        help="diff current (or --base) policy keys against OTHER.toon (JSON report on stdout)",
     )
     p.add_argument(
         "--base",
-        metavar="BASE.json",
-        help="with --diff: use BASE.json instead of in-process dump as left side",
+        metavar="BASE.toon",
+        help="with --diff: use BASE.toon instead of in-process dump as left side",
     )
     args = p.parse_args(argv)
 
     if args.dump:
-        print(json.dumps(dump_policy(), ensure_ascii=False, indent=2))
+        print(_toon().dump_toon(dump_policy()), end="")
         return 0
     if args.diff:
-        left = json.loads(Path(args.base).read_text(encoding="utf-8")) if args.base else dump_policy()
-        result = diff_policy(left, args.diff)
+        result = diff_policy(args.base or dump_policy(), args.diff)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
     p.print_help()

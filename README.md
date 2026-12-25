@@ -335,8 +335,8 @@ uv sync
 uv run python talkcompress.py text --layer 3 --text "as soon as possible"
 uv run python talkcompress.py text --layer A --key 'shared' --text "hello bots"
 # A 共有ルール台帳（鍵なしでも可。頻出フレーズが r1… に育つ）
-uv run python RulePeerCodec/rule_peer_codec.py rule-sim --state /tmp/book.json --threshold 3 --text $'ready and waiting\nready and waiting\nready and waiting\nready and waiting'
-uv run python talkcompress.py text --layer A --rule-state /tmp/book.json --text "ready and waiting"
+uv run python RulePeerCodec/rule_peer_codec.py rule-sim --state /tmp/book.toon --threshold 3 --text $'ready and waiting\nready and waiting\nready and waiting\nready and waiting'
+uv run python talkcompress.py text --layer A --rule-state /tmp/book.toon --text "ready and waiting"
 uv run python talkcompress.py text --layer E --stats --text "私は ready and waiting"
 
 # パイプライン（層を順に適用）
@@ -363,12 +363,12 @@ uv run python talkcompress.py text --layer C --file in.txt --out out.txt
 uv run python talkcompress.py text --layer A --key-file ./key.txt --aad chat --file plain.txt --out env.txt
 
 # 語彙ポリシー上書き（プロセス内） / MorphoGrammarMinimal 16進・expand
-uv run python talkcompress.py text --layer E --lex-policy policy.json --text "..."
+uv run python talkcompress.py text --layer E --lex-policy policy.toon --text "..."
 uv run python MorphoGrammarMinimal/morpho_grammar_minimal.py --mode expand --text "3匹"
 uv run python MorphoGrammarMinimal/morpho_grammar_minimal.py --hex-nums --text "retry 255 times"
 
 # ShorthandSessionEdge 語彙エクスポート / hereafter 提案
-uv run python ShorthandSessionEdge/shorthand_session_edge.py compress --text "..." --export-lexicon out.json
+uv run python ShorthandSessionEdge/shorthand_session_edge.py compress --text "..." --export-lexicon out.toon
 uv run python ShorthandSessionEdge/shorthand_session_edge.py suggest --text "continuous integration ... continuous integration"
 
 # SentenceCalibratedMosaic 段落保持 / RulePeerCodec 複数フレーム
@@ -396,7 +396,7 @@ uv run pytest -q
 uv run python talkcompress.py text --pipeline C,E --jsonl --window 3 --keep-system \
   --file tests/fixtures/window_chat.jsonl
 
-# 名前付きプロファイル（CLI が上書き）。profiles/mcp-short.json など
+# 名前付きプロファイル（CLI が上書き）。profiles/mcp-short.toon など
 uv run python talkcompress.py text --profile mcp-short --text "um thank you for your information"
 uv run python talkcompress.py text --profile chat-mosaic --text "Hello. こんにちは。"
 
@@ -413,17 +413,17 @@ uv run python RulePeerCodec/rule_peer_codec.py fingerprint --key 'shared'
 uv run python RulePeerCodec/rule_peer_codec.py encode --key k --dry-run --stats --text hello
 
 # 語彙ポリシー差分
-uv run python shared/lex_policy.py --diff other_policy.json
+uv run python shared/lex_policy.py --diff other_policy.toon
 ```
 
 ### Round-4 追加
 
 ```bash
 # A: RuleBook の export / import / threshold / 複数ピア交渉マージ
-uv run python RulePeerCodec/rule_peer_codec.py rule-export --state book.json --export /tmp/rules.json
-uv run python RulePeerCodec/rule_peer_codec.py rule-import --state book.json --import /tmp/peer.json
-uv run python RulePeerCodec/rule_peer_codec.py rule-threshold --state book.json --threshold 2
-uv run python RulePeerCodec/rule_peer_codec.py rule-negotiate --state book.json --import /tmp/p1.json --peer /tmp/p2.json
+uv run python RulePeerCodec/rule_peer_codec.py rule-export --state book.toon --export /tmp/rules.toon
+uv run python RulePeerCodec/rule_peer_codec.py rule-import --state book.toon --import /tmp/peer.toon
+uv run python RulePeerCodec/rule_peer_codec.py rule-threshold --state book.toon --threshold 2
+uv run python RulePeerCodec/rule_peer_codec.py rule-negotiate --state book.toon --import /tmp/p1.toon --peer /tmp/p2.toon
 
 # B: 翻訳トークン最短をハブ経由（D は配線のみ）
 uv run python talkcompress.py text --layer B --translate-min --text "Good morning. See you later."
@@ -444,9 +444,9 @@ uv run python MorphoGrammarMinimal/morpho_grammar_minimal.py --text "I have 3 ca
 送受信が同じ JSON 台帳をロードし、宣言（`rule: long => short`）や反復観察で短いトークンを育てます。暗号封筒は `--key` があるときだけ巻きます。詳細は [RulePeerCodec/README.md](RulePeerCodec/README.md)。
 
 ```bash
-uv run python RulePeerCodec/rule_peer_codec.py rule-declare --state book.json --long 'status update complete' --short r1
-uv run python RulePeerCodec/rule_peer_codec.py rule-observe --state book.json --text 'status update complete please'
-uv run python RulePeerCodec/rule_peer_codec.py rule-encode --state book.json --text 'status update complete'
+uv run python RulePeerCodec/rule_peer_codec.py rule-declare --state book.toon --long 'status update complete' --short r1
+uv run python RulePeerCodec/rule_peer_codec.py rule-observe --state book.toon --text 'status update complete please'
+uv run python RulePeerCodec/rule_peer_codec.py rule-encode --state book.toon --text 'status update complete'
 ```
 
 ## Focused test discovery
