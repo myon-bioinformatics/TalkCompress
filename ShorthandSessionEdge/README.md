@@ -127,11 +127,11 @@ uv run python -m shared.ledger --apply 'いいね / on fire'
 
 ## Domain packs
 
-Built-in packs under `packs/` (`dev`, `mcp`). `--pack NAME` (repeatable) merges into the session map.
+Built-in packs under `packs/` (`chat`, `dev`, `mcp`; 📜 TOON originals). `--pack NAME` (repeatable) merges into the session map. `DEFAULT_MAP` is read from 📜 `default_map.toon` (sections and per-entry notes inside).
 
 ## Round-4
 
-台帳に左右・前後・内外・大小・接続詞英語短形・家具 table→机/桌ほか多言語の机相当（SQL スキップ）・曖昧さゲート。`packs/chat.json`。
+台帳に左右・前後・内外・大小・接続詞英語短形・家具 table→机/桌ほか多言語の机相当（SQL スキップ）・曖昧さゲート。`packs/chat.toon`。
 
 
 ## Ambiguity gate / furniture table

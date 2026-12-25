@@ -10,7 +10,7 @@ ambiguity gate for wavy conjunction shortenings).
 
 from __future__ import annotations
 
-import argparse, json, re, sys, unicodedata
+import argparse, importlib.util, json, re, sys, unicodedata
 from pathlib import Path
 from functools import lru_cache
 # ⚡ compiled once per pattern: these loops build more patterns than re's own cache keeps (512),
@@ -31,157 +31,26 @@ from shared.lex_policy import (  # noqa: E402
     strip_fillers,
 )
 
-# phrase (lowercase) → short form. Longer keys win via sorted replace.
+
+@lru_cache(maxsize=None)
+def _json_structure():
+    """📜 Ironmate's JSON/TOON reader, pinned in vendor.lock.json (codec beside it in vendor/ironmate/toon_format)."""
+    path = _ROOT / "vendor/ironmate/ironlib/json_structure.py"
+    spec = importlib.util.spec_from_file_location("talkcompress_json_structure", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _read_toon(path: Path):
+    return _json_structure().parse_toon(path.read_text(encoding="utf-8"))
+
+
+# 📜 phrase → short form: default_map.toon is the original (its note, sections and per-entry notes say why).
 DEFAULT_MAP: dict[str, str] = {
-    # EN common
-    "as soon as possible": "ASAP",
-    "for your information": "FYI",
-    "also known as": "aka",
-    "a.k.a.": "aka",
-    "by the way": "BTW",
-    "in my opinion": "IMO",
-    "in my humble opinion": "IMHO",
-    "for what it's worth": "FWIW",
-    "to be honest": "TBH",
-    "laughing out loud": "lol",
-    "oh my god": "omg",
-    "I don't know": "idk",
-    "i don't know": "idk",
-    "thank you": "ty",
-    "thanks": "thx",
-    "you are welcome": "yw",
-    "you're welcome": "yw",
-    "see you": "cu",
-    "be right back": "brb",
-    "talk to you later": "ttyl",
-    "in real life": "IRL",
-    "do not disturb": "DND",
-    "please": "pls",
-    "people": "ppl",
-    "because": "cuz",
-    "before": "b4",
-    "great": "gr8",
-    "never mind": "nvm",
-    "no problem": "np",
-    "right now": "rn",
-    "what the hell": "wth",
-    "what the fuck": "wtf",
-    # expanded EN / MCP / chat
-    "let me know": "lmk",
-    "to be fair": "tbf",
-    "in case you missed it": "ICYMI",
-    "too long; didn't read": "TL;DR",
-    "too long didnt read": "TL;DR",
-    "too long didn't read": "TL;DR",
-    "as far as i know": "AFAIK",
-    "as far as i can tell": "AFAICT",
-    "for the win": "FTW",
-    "on my way": "omw",
-    "got it": "gg",
-    "good game": "gg",
-    "pull request": "PR",
-    "merge request": "MR",
-    "continuous integration": "CI",
-    "continuous deployment": "CD",
-    "continuous delivery": "CD",
-    "continuous integration and continuous delivery": "CI/CD",
-    "continuous integration and continuous deployment": "CI/CD",
-    "continuous integration / continuous delivery": "CI/CD",
-    "continuous integration/continuous delivery": "CI/CD",
-    "work in progress": "WIP",
-    "not applicable": "N/A",
-    "end of day": "EOD",
-    "end of week": "EOW",
-    "end of file": "EOF",
-    "end of line": "EOL",
-    "frequently asked questions": "FAQ",
-    # eng/dev + QED-style (ledger family=abbrev)
-    "quod erat demonstrandum": "QED",
-    "which was to be shown": "QED",
-    "which was to be demonstrated": "QED",
-    "q.e.d.": "QED",
-    "looks good to me": "LGTM",
-    "sounds good to me": "SGTM",
-    "please take a look": "PTAL",
-    "what do you think": "WDYT",
-    "works for me": "WFM",
-    "if i recall correctly": "IIRC",
-    "to be determined": "TBD",
-    "to be announced": "TBA",
-    "estimated time of arrival": "ETA",
-    "read the fine manual": "RTFM",
-    "read the fucking manual": "RTFM",
-    "do not repeat yourself": "DRY",
-    "don't repeat yourself": "DRY",
-    "you aren't gonna need it": "YAGNI",
-    "you are not going to need it": "YAGNI",
-    "u r not going to need it": "YAGNI",  # after you are→u r contraction
-    "keep it simple, stupid": "KISS",
-    "keep it simple stupid": "KISS",
-    "proof of concept": "PoC",
-    "minimum viable product": "MVP",
-    "out of memory": "OOM",
-    "null pointer exception": "NPE",
-    "segmentation fault": "segfault",
-    "test driven development": "TDD",
-    "test-driven development": "TDD",
-    "semantic versioning": "semver",
-    "point of view": "POV",
-    "out of office": "OOO",
-    "direct message": "DM",
-    "call me back": "CMB",
-    "sounds good": "sg",
-    "looking forward to": "lft",
-    "by the way": "BTW",
-    "just so you know": "JSYK",
-    "in other words": "IOW",
-    "at the moment": "ATM",
-    "away from keyboard": "AFK",
-    "rolling on the floor laughing": "rofl",
-    "shaking my head": "smh",
-    "in my experience": "IME",
-    "your mileage may vary": "YMMV",
-    "fear of missing out": "FOMO",
-    "fear of better options": "FOBO",
-    "do it yourself": "DIY",
-    "original poster": "OP",
-    "thanks in advance": "TIA",
-    "best regards": "BR",
-    "kind regards": "KR",
-    # JA 略語
-    "よろしくお願いします": "よろ",
-    "ありがとうございます": "あざす",
-    "すみません": "すまん",
-    "承知しました": "りょ",
-    "了解です": "りょ",
-    "了解しました": "りょ",
-    "お疲れ様です": "おつ",
-    "どうでもいい": "どうでも",
-    "おはようございます": "おは",
-    "おやすみなさい": "おや",
-    "おめでとうございます": "おめ",
-    "大丈夫です": "だいじょぶ",
-    "問題ありません": "もんな",
-    "確認します": "かくにん",
-    "確認しました": "かくにん済",
-    "よろしくお願いします": "よろ",
-    "申し訳ございません": "めんご",
-    "とんでもないです": "とんでも",
-    "お疲れ様でした": "おつ",
-    # round-4 growth
-    "please advise": "PA",
-    "as discussed": "AD",
-    "as mentioned": "AM",
-    "per our conversation": "perconvo",  # was POC; PoC reserved for proof of concept
-    "looking forward to hearing from you": "LFTHFY",
-    "to whom it may concern": "TWIMC",
-    "for your reference": "FYR",
-    "for your consideration": "FYC",
-    "with regard to": "WRT",
-    "with respect to": "WRT",
-    "on the other hand": "OTOH",
-    "at this time": "ATM",
-    "as soon as you can": "ASAYC",
+    long: short
+    for part in _read_toon(Path(__file__).resolve().parent / "default_map.toon")["sections"]
+    for long, short in part["map"].items()
 }
 
 _HEREAFTER_RE = re.compile(
@@ -201,10 +70,10 @@ _PACKS_DIR = Path(__file__).resolve().parent / "packs"
 
 
 def list_packs() -> list[str]:
-    """Built-in pack names (stem of JSON files under packs/)."""
+    """Built-in pack names (stem of 📜 TOON files under packs/)."""
     if not _PACKS_DIR.is_dir():
         return []
-    return sorted(p.stem for p in _PACKS_DIR.glob("*.json"))
+    return sorted(p.stem for p in _PACKS_DIR.glob("*.toon"))
 
 
 def load_pack(name: str) -> dict[str, str]:
@@ -213,18 +82,18 @@ def load_pack(name: str) -> dict[str, str]:
     Returns a flat long→short map.
     """
     candidate = Path(name)
-    if candidate.suffix == ".json" and candidate.is_file():
+    if candidate.suffix == ".toon" and candidate.is_file():
         path = candidate
     else:
-        path = _PACKS_DIR / f"{name}.json"
+        path = _PACKS_DIR / f"{name}.toon"
         if not path.is_file():
             raise FileNotFoundError(f"unknown shorthand pack: {name} (looked in {_PACKS_DIR})")
-    data = json.loads(path.read_text(encoding="utf-8"))
+    data = _read_toon(path)
     if isinstance(data, dict) and "map" in data and isinstance(data["map"], dict):
         return {str(k): str(v) for k, v in data["map"].items()}
     if isinstance(data, dict):
         return {str(k): str(v) for k, v in data.items() if k != "conventions"}
-    raise ValueError(f"pack {name} must be a JSON object")
+    raise ValueError(f"pack {name} must be a TOON object")
 
 
 def merge_packs(names: list[str]) -> dict[str, str]:
