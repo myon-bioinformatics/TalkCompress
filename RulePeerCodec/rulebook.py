@@ -27,8 +27,8 @@ _SPACED_WORD = r"[^\W\u3040-\u30ff\u3400-\u9fff]"
 
 def _toon():
     """📜 Ironmate's pinned TOON reader and writer, loaded only when a book touches a file (in-memory books need none)."""
-    from shared.ledger import _json_structure
-    return _json_structure()
+    from shared import json_structure
+    return json_structure()
 
 
 def _ascii_case_match(found: str, phrase: str) -> bool:

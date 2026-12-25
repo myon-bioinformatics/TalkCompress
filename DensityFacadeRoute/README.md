@@ -75,7 +75,7 @@ uv run python DensityFacadeRoute/density_facade_route.py --layer B --stats --tex
 
 ## テスト
 
-**D 所有の pytest は実質ゼロ。** 層単体はリポ直下 `tests/`、またぎは `tests/integration/`（結合・総合）。詳細は [`DensityFacadeRoute/tests/README.md`](tests/README.md)。
+**D 所有の pytest は実質ゼロ。** 層単体はリポ直下 `tests/`（D の CLI 回帰は `tests/test_density_facade_route.py`）、またぎは `tests/integration/`（結合・総合）。
 
 ## Round-4
 

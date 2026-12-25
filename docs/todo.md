@@ -2,7 +2,7 @@
 
 - **D (DensityFacadeRoute):** 横断オーケストレーション + density 指標ファサード（Hub は使わない）。合意台帳は C / ShorthandSessionEdge が所有。RulePeerCodec (A) / MorphoGrammarMinimal (E) と名前を混同しない。
 
-- **D pytest ≈ 0:** DensityFacadeRoute 専用スイートは持たない。層単体は `tests/test_*.py`（A–E）、またぎは `tests/integration/`（結合・総合）。同一ケースの二重断言は層単体 1 箇所＋integration に揃える。`DensityFacadeRoute/tests/` は README のみ。
+- **D pytest ≈ 0:** DensityFacadeRoute 専用スイートは持たない。層単体は `tests/test_*.py`（A–E）、またぎは `tests/integration/`（結合・総合）。同一ケースの二重断言は層単体 1 箇所＋integration に揃える。`DensityFacadeRoute/` にテストは置かない。
 
 - **B live MT:** `--translate-engine=argos` needs `argostranslate` installed by hand (heavy packs; not in the lock).
 

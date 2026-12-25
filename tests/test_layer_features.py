@@ -1248,7 +1248,7 @@ def test_shorthand_export_lexicon(tmp_path):
     assert data["conventions"]["special widget"] == "SW"
     path = tmp_path / "lex.toon"
     sess.export_lexicon_to(path)
-    loaded = s._json_structure().parse_toon(path.read_text(encoding="utf-8"))  # 📜 TOON lexicon
+    loaded = s.json_structure().parse_toon(path.read_text(encoding="utf-8"))  # 📜 TOON lexicon
     assert loaded == data and "as soon as possible" in loaded["map"]
     back = s.Session()
     back.load_lexicon(path)  # --export-lexicon output reads back as --lexicon
@@ -1306,7 +1306,7 @@ def test_lex_policy_load_dump(tmp_path):
     assert "hello" in out
     # restore a fuller policy so other tests in same process aren't wrecked if order varies
     restore = tmp_path / "restore.toon"
-    restore.write_text(lp._toon().dump_toon(dumped), encoding="utf-8")
+    restore.write_text(lp.json_structure().dump_toon(dumped), encoding="utf-8")
     lp.load_policy(restore)
 
 
@@ -1407,7 +1407,7 @@ def test_shorthand_guide_corpus_is_runnable():
     s = _load("ShorthandSessionEdge.shorthand_session_edge")
     guide = (ROOT / "ShorthandSessionEdge" / "README.md").read_text(encoding="utf-8")
     sample = guide.split("## Domain packs", 1)[1].split("```toon\n", 1)[1].split("```", 1)[0]
-    corpus = s._json_structure().parse_toon(sample)
+    corpus = s.json_structure().parse_toon(sample)
     assert corpus["schema"] == otl.CONCEPT_SCHEMA
     assert {row["id"] for row in corpus["concepts"]} == set(corpus["names"]) == {"c-aka"}
     assert {edge["kind"] for edge in otl.concept_edges(corpus)["edges"]} == {"hasName"}
@@ -1466,7 +1466,7 @@ def test_policy_diff_smoke(tmp_path):
     other["unique_readings"] = dict(base["unique_readings"])
     other["unique_readings"].pop(next(iter(other["unique_readings"])), None)
     path = tmp_path / "other.toon"
-    path.write_text(lp._toon().dump_toon(other), encoding="utf-8")
+    path.write_text(lp.json_structure().dump_toon(other), encoding="utf-8")
     diff = lp.diff_policy(base, path)
     assert "brand_new_filler_xyz" in diff["fillers_en"]["added"]
     assert diff["fillers_en"]["removed"] == []
@@ -1481,7 +1481,7 @@ def test_policy_diff_cli(tmp_path, capsys):
     other = lp.dump_policy()
     other["fillers_ja"] = list(other["fillers_ja"]) + ["新しいフィラー"]
     path = tmp_path / "o.toon"
-    path.write_text(lp._toon().dump_toon(other), encoding="utf-8")
+    path.write_text(lp.json_structure().dump_toon(other), encoding="utf-8")
     rc = lp.main(["--diff", str(path)])
     assert rc == 0
     data = json.loads(capsys.readouterr().out)

@@ -217,7 +217,7 @@ def test_convo_lex_policy_flag(tmp_path):
         assert rc == 0
     finally:
         restore = tmp_path / "restore.toon"
-        restore.write_text(lp._toon().dump_toon(backup), encoding="utf-8")
+        restore.write_text(lp.json_structure().dump_toon(backup), encoding="utf-8")
         lp.load_policy(restore)
 
 

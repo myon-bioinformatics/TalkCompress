@@ -23,7 +23,7 @@ _rx = lru_cache(maxsize=8192)(re.compile)
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from shared.romance_gate import apply_outside_romance
-from shared import unicode_boundary
+from shared import json_structure, unicode_boundary
 
 # Light fillers / interjections to drop while compressing (case-insensitive for Latin).
 # Keep content words; only strip discourse grease.
@@ -1020,12 +1020,6 @@ def apply_etymon_align(text: str) -> str:
 # --- 📜 TOON policy load/dump (process-local override) ---
 
 
-def _toon():
-    """Ironmate's pinned TOON reader and writer (shared.ledger loads it; imported late, ledger imports this module)."""
-    from shared.ledger import _json_structure
-    return _json_structure()
-
-
 def dump_policy() -> dict[str, Any]:
     """Serialize current FILLERS / UNIQUE / ETYMON tables to a dict (``--dump`` writes it as TOON)."""
     return {
@@ -1047,7 +1041,7 @@ def load_policy(path: str | Path) -> dict[str, Any]:
     """
     global FILLERS_EN, FILLERS_JA, UNIQUE_READINGS, UNIQUE_COMPACT, ETYMON_ALIGN, _AGGRESSIVE_ONLY
 
-    data = _toon().parse_toon(Path(path).read_text(encoding="utf-8"))
+    data = json_structure().parse_toon(Path(path).read_text(encoding="utf-8"))
     if not isinstance(data, dict):
         raise ValueError("lex policy TOON must be an object")
 
@@ -1101,7 +1095,7 @@ def diff_policy(
     def _load(x: dict[str, Any] | str | Path) -> dict[str, Any]:
         if isinstance(x, dict):
             return x
-        return _toon().parse_toon(Path(x).read_text(encoding="utf-8"))
+        return json_structure().parse_toon(Path(x).read_text(encoding="utf-8"))
 
     left = _load(a)
     right = _load(b)
@@ -1143,7 +1137,7 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
 
     if args.dump:
-        print(_toon().dump_toon(dump_policy()), end="")
+        print(json_structure().dump_toon(dump_policy()), end="")
         return 0
     if args.diff:
         result = diff_policy(args.base or dump_policy(), args.diff)

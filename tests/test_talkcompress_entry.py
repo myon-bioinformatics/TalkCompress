@@ -305,7 +305,7 @@ def test_relocation_ai_readability_package_model_fetcher(tmp_path, record_proper
     """Exercise the real model-fetch CLI offline; a cwd shadow is not a provider asset."""
     import os
     from hashlib import sha256
-    from shared import load_vendored
+    from shared import json_structure, load_vendored
 
     probe = load_vendored("talkcompress_xprobe", "vendor/xprobe.py")
     cli = load_vendored("talkcompress_cli_args", "vendor/cli_args.py")
@@ -316,8 +316,7 @@ def test_relocation_ai_readability_package_model_fetcher(tmp_path, record_proper
     model = {"url": "https://example.invalid/never", "bytes": len(weights),
              "sha256": sha256(weights).hexdigest(), "template": template}
     inputs = {entry: (ROOT / entry).read_bytes(),
-              catalog: load_vendored("talkcompress_json_structure", "vendor/ironmate/ironlib/json_structure.py")
-              .dump_toon({"test": model}).encode("utf-8"), template: authored}
+              catalog: json_structure().dump_toon({"test": model}).encode("utf-8"), template: authored}
     for name in ("shared/__init__.py", "vendor/cli_args.py", "vendor/ironmate/ironlib/json_structure.py",
                  *(p.relative_to(ROOT).as_posix() for p in sorted((ROOT / "vendor/ironmate/toon_format").glob("*.py"))),
                  "vendor/makimonolib/__init__.py", "vendor/makimonolib/model_runtime.py", "vendor/makimonolib/model_prepare.py", "vendor/makimonolib/_cacherecycle.py"):
