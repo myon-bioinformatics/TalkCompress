@@ -239,7 +239,8 @@ def test_relocation_ai_readability_package(record_property):
     files = (
         entry, "talklib/paragraph_roundtrip.py", "talklib/route_benchmark.py",
         "talklib/tokenizer.py", "scripts/roundtrip.py", "talklib/fetch_l3_model.py",
-        "shared/l3_models.json",
+        "shared/l3_models.toon", "shared/__init__.py", "vendor/cli_args.py", "vendor/ironmate/ironlib/json_structure.py",
+        *(p.relative_to(ROOT).as_posix() for p in sorted((ROOT / "vendor/ironmate/toon_format").glob("*.py"))),
         "SentenceCalibratedMosaic/fixtures/paragraph_judge/sources.json",
         "SentenceCalibratedMosaic/fixtures/paragraph_judge/para20261113_seed1_pack.json",
     )
@@ -309,14 +310,16 @@ def test_relocation_ai_readability_package_model_fetcher(tmp_path, record_proper
     probe = load_vendored("talkcompress_xprobe", "vendor/xprobe.py")
     cli = load_vendored("talkcompress_cli_args", "vendor/cli_args.py")
     entry = "talklib/fetch_l3_model.py"
-    catalog = "shared/l3_models.json"
+    catalog = "shared/l3_models.toon"
     template = "shared/l3_templates/probe.jinja"
     weights, authored = b"GOOD", b"canonical template\n"
     model = {"url": "https://example.invalid/never", "bytes": len(weights),
              "sha256": sha256(weights).hexdigest(), "template": template}
     inputs = {entry: (ROOT / entry).read_bytes(),
-              catalog: json.dumps({"test": model}).encode("utf-8"), template: authored}
-    for name in ("shared/__init__.py", "vendor/cli_args.py",
+              catalog: load_vendored("talkcompress_json_structure", "vendor/ironmate/ironlib/json_structure.py")
+              .dump_toon({"test": model}).encode("utf-8"), template: authored}
+    for name in ("shared/__init__.py", "vendor/cli_args.py", "vendor/ironmate/ironlib/json_structure.py",
+                 *(p.relative_to(ROOT).as_posix() for p in sorted((ROOT / "vendor/ironmate/toon_format").glob("*.py"))),
                  "vendor/makimonolib/__init__.py", "vendor/makimonolib/model_runtime.py", "vendor/makimonolib/model_prepare.py", "vendor/makimonolib/_cacherecycle.py"):
         inputs[name] = (ROOT / name).read_bytes()
     root = tmp_path / "declared"
@@ -335,7 +338,7 @@ def test_relocation_ai_readability_package_model_fetcher(tmp_path, record_proper
         cwd = workspace / "別 作業" if candidate else placements[entry].parent.parent
         cwd.mkdir(exist_ok=True)
         if candidate and mode in ("shadow", "missing-template"):
-            for name, data in ((catalog, json.dumps({"test": dict(model, marker="shadow")}).encode()),
+            for name, data in ((catalog, b"shadow:\n"),
                                (template, b"wrong template\n")):
                 path = cwd / name
                 path.parent.mkdir(parents=True, exist_ok=True)

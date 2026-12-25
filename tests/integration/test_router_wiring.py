@@ -72,8 +72,8 @@ def test_route_rule_peer_codec_via_density_facade_route():
 
 def test_convo_lexicon_flag(tmp_path):
     c = load("DensityFacadeRoute.density_facade_route")
-    lex = tmp_path / "lex.json"
-    lex.write_text(json.dumps({"special phrase": "SP"}), encoding="utf-8")
+    lex = tmp_path / "lex.toon"
+    lex.write_text('"special phrase": SP\n', encoding="utf-8")  # 📜 TOON lexicon
     out = c.transform_line("C", "use the special phrase now", ns(lexicon=str(lex)))
     assert "SP" in out
 
@@ -210,17 +210,14 @@ def test_convo_lex_policy_flag(tmp_path):
 
     backup = lp.dump_policy()
     c = load("DensityFacadeRoute.density_facade_route")
-    pol = tmp_path / "p.json"
-    pol.write_text(
-        json.dumps({"fillers_en": ["zzzzz"], "fillers_ja": []}),
-        encoding="utf-8",
-    )
+    pol = tmp_path / "p.toon"
+    pol.write_text("fillers_en[1]: zzzzz\nfillers_ja[0]:\n", encoding="utf-8")  # 📜 TOON policy
     try:
         rc = c.main(["--layer", "E", "--lex-policy", str(pol), "--text", "zzzzz hello"])
         assert rc == 0
     finally:
-        restore = tmp_path / "restore.json"
-        restore.write_text(json.dumps(backup), encoding="utf-8")
+        restore = tmp_path / "restore.toon"
+        restore.write_text(lp._toon().dump_toon(backup), encoding="utf-8")
         lp.load_policy(restore)
 
 
@@ -405,7 +402,7 @@ def test_fingerprint_key_cli(capsys):
 def test_density_facade_route_rule_state_without_key(tmp_path):
     c = load("DensityFacadeRoute.density_facade_route")
     rb = load("RulePeerCodec.rulebook")
-    state = tmp_path / "book.json"
+    state = tmp_path / "book.toon"
     book = rb.RuleBook.load(state)
     book.declare("alpha beta gamma", "r1")
     book.save()

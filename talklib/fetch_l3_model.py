@@ -12,11 +12,14 @@ from importlib import import_module
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-CATALOG = ROOT / "shared/l3_models.json"
+CATALOG = ROOT / "shared/l3_models.toon"
 
 
 def load() -> dict:
-    return json.loads(CATALOG.read_text(encoding="utf-8"))
+    """📜 The model catalog's TOON original, read with Ironmate's pinned reader."""
+    load_vendored = runpy.run_path(str(ROOT / "shared/__init__.py"))["load_vendored"]
+    reader = load_vendored("talkcompress_json_structure", "vendor/ironmate/ironlib/json_structure.py")
+    return reader.parse_toon(CATALOG.read_text(encoding="utf-8"))
 
 
 def file_sha(path: Path) -> str:
@@ -73,7 +76,7 @@ def prepare(key: str, dest: Path) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("model", nargs="?", help="model key from shared/l3_models.json")
+    parser.add_argument("model", nargs="?", help="model key from shared/l3_models.toon")
     parser.add_argument("dest", nargs="?", type=Path)
     parser.add_argument("--list", action="store_true", help="print the matrix for all models")
     parser.add_argument("--github-output", type=Path)

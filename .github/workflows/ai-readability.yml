@@ -2,7 +2,7 @@ name: ai-readability
 
 # AI readability of control / CEF / BEF paragraphs: pinned small GGUFs restore them on CPU runners,
 # then the rules (exact / notation_tolerant, baseline) and an LLM judge score every sentence pair.
-# Models are catalog keys (shared/l3_models.json); presets live in talklib/ai_readability.py.
+# Models are catalog keys (shared/l3_models.toon); presets live in talklib/ai_readability.py.
 # No manual runs: the event picks the preset (EVENT_PRESETS in the script):
 #   pull_request (paths below) -> pr-smoke, weekly schedule -> full (both restorers). Push runs nothing:
 #   the PR already proved the pipeline, and the larger restorer's accuracy is followed weekly.
@@ -22,7 +22,9 @@ on:
       - talklib/route_benchmark.py
       - talklib/paragraph_roundtrip.py
       - shared/llama_cmd.py
-      - shared/l3_models.json
+      - shared/l3_models.toon
+      - vendor/ironmate/ironlib/json_structure.py
+      - vendor/ironmate/toon_format/**
       - SentenceCalibratedMosaic/fixtures/paragraph_judge/**
       - uv.lock
   schedule:

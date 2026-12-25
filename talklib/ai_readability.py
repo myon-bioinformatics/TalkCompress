@@ -6,7 +6,7 @@ unchanged: the same pack items (control / CEF / BEF) and the same rule scores (e
 semantic_rule, notation_tolerant, error labels). New here: the restorer is a local model behind
 llama.cpp ``llama-server`` on CPU, sent ``RESTORE_PROMPT`` (the pack prompt with the input sentences
 numbered, so that it answers one sentence per line; numbers are stripped before scoring), and an LLM judge re-reads every aligned sentence pair, reported
-next to the rules with its agreement. Models are catalog keys (``shared/l3_models.json``), so the
+next to the rules with its agreement. Models are catalog keys (``shared/l3_models.toon``), so the
 restorer and the judge can be swapped without code changes. Judges are plug-ins (``JUDGE_BACKENDS``:
 ``nli-onnx``, ``llm-logprob``) that return a confidence in [0, 1]; YES/NO comes from a threshold in
 ``report``. Only the NLI backend imports third-party packages (onnxruntime, tokenizers, numpy, uv group

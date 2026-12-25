@@ -550,7 +550,8 @@ def test_pipeline_runs_end_to_end_and_records_cut_off_answers(stub_url, tmp_path
 
 def test_minicpm_template_is_shared_and_matches_frozen_rule_peer_evidence():
     root = Path(__file__).resolve().parents[1]
-    models = json.loads((root / "shared/l3_models.json").read_text(encoding="utf-8"))
+    from talklib.fetch_l3_model import load
+    models = load()
     template = root / models["minicpm5-2b"]["template"]
     assert template == root / "shared/l3_templates/minicpm5_nonthinking.jinja"
     assert not (root / "RulePeerCodec/templates/minicpm5_json_nonthinking.jinja").exists()

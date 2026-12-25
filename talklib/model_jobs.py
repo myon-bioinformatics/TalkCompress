@@ -94,10 +94,10 @@ def cmd_air_report(*, model: str) -> int:
 
 
 def cmd_svg_l3_start(*, model: str, llama_image: str, llama_context: str) -> int:
-    models = json.loads((ROOT / "shared" / "l3_models.json").read_text(encoding="utf-8"))
-    template = models[model].get("template") or ""
+    from talklib.fetch_l3_model import load, model_runtime
+
+    template = load()[model].get("template") or ""
     extra = ["--chat-template-file", f"/lab/{template}"] if template else []
-    from talklib.fetch_l3_model import model_runtime
 
     runtime = model_runtime()
     runtime.start_detached_model([

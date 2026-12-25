@@ -1,0 +1,3 @@
+layer: A
+auto_machine: true
+comment: Requires --key or --key-file. Fails clearly when absent.

@@ -59,8 +59,8 @@ def test_layer_ownership_matrix_classic_example():
 
 def test_shorthand_lexicon_load(tmp_path):
     s = _load("ShorthandSessionEdge.shorthand_session_edge")
-    lex = tmp_path / "lex.json"
-    lex.write_text(json.dumps({"continuous delivery": "CDel", "hello world": "hw"}), encoding="utf-8")
+    lex = tmp_path / "lex.toon"
+    lex.write_text('"continuous delivery": CDel\n"hello world": hw\n', encoding="utf-8")  # 📜 TOON lexicon
     sess = s.Session()
     sess.load_lexicon(lex)
     out = s.compress("please start continuous delivery", session=sess)
@@ -1246,10 +1246,13 @@ def test_shorthand_export_lexicon(tmp_path):
     assert "map" in data
     assert "conventions" in data
     assert data["conventions"]["special widget"] == "SW"
-    path = tmp_path / "lex.json"
+    path = tmp_path / "lex.toon"
     sess.export_lexicon_to(path)
-    loaded = json.loads(path.read_text(encoding="utf-8"))
-    assert "as soon as possible" in loaded["map"]
+    loaded = s._json_structure().parse_toon(path.read_text(encoding="utf-8"))  # 📜 TOON lexicon
+    assert loaded == data and "as soon as possible" in loaded["map"]
+    back = s.Session()
+    back.load_lexicon(path)  # --export-lexicon output reads back as --lexicon
+    assert back.map["special widget"] == "SW"
 
 
 def test_shorthand_suggest_hereafter():
@@ -1293,20 +1296,17 @@ def test_lex_policy_load_dump(tmp_path):
     dumped = lp.dump_policy()
     assert "fillers_en" in dumped
     assert "etymon_align" in dumped
-    path = tmp_path / "pol.json"
-    # Override fillers to a tiny set
-    path.write_text(
-        json.dumps({"fillers_en": ["xyzzy_filler"], "fillers_ja": []}),
-        encoding="utf-8",
-    )
+    path = tmp_path / "pol.toon"
+    # Override fillers to a tiny set (📜 TOON policy)
+    path.write_text("fillers_en[1]: xyzzy_filler\nfillers_ja[0]:\n", encoding="utf-8")
     applied = lp.load_policy(path)
     assert applied["fillers_en"] == ["xyzzy_filler"]
     out = lp.strip_fillers("hello xyzzy_filler world")
     assert "xyzzy_filler" not in out
     assert "hello" in out
     # restore a fuller policy so other tests in same process aren't wrecked if order varies
-    restore = tmp_path / "restore.json"
-    restore.write_text(json.dumps(dumped), encoding="utf-8")
+    restore = tmp_path / "restore.toon"
+    restore.write_text(lp._toon().dump_toon(dumped), encoding="utf-8")
     lp.load_policy(restore)
 
 
@@ -1465,8 +1465,8 @@ def test_policy_diff_smoke(tmp_path):
     other["fillers_en"] = list(base["fillers_en"]) + ["brand_new_filler_xyz"]
     other["unique_readings"] = dict(base["unique_readings"])
     other["unique_readings"].pop(next(iter(other["unique_readings"])), None)
-    path = tmp_path / "other.json"
-    path.write_text(json.dumps(other), encoding="utf-8")
+    path = tmp_path / "other.toon"
+    path.write_text(lp._toon().dump_toon(other), encoding="utf-8")
     diff = lp.diff_policy(base, path)
     assert "brand_new_filler_xyz" in diff["fillers_en"]["added"]
     assert diff["fillers_en"]["removed"] == []
@@ -1480,8 +1480,8 @@ def test_policy_diff_cli(tmp_path, capsys):
     importlib.reload(lp)
     other = lp.dump_policy()
     other["fillers_ja"] = list(other["fillers_ja"]) + ["新しいフィラー"]
-    path = tmp_path / "o.json"
-    path.write_text(json.dumps(other), encoding="utf-8")
+    path = tmp_path / "o.toon"
+    path.write_text(lp._toon().dump_toon(other), encoding="utf-8")
     rc = lp.main(["--diff", str(path)])
     assert rc == 0
     data = json.loads(capsys.readouterr().out)
@@ -1530,13 +1530,13 @@ if str(ROOT) not in sys.path:
 
 def test_rulebook_export_import_merge(tmp_path):
     rb = _load("RulePeerCodec.rulebook")
-    alice = rb.RuleBook.load(tmp_path / "alice.json", threshold=3)
+    alice = rb.RuleBook.load(tmp_path / "alice.toon", threshold=3)
     alice.declare("status update complete", "r1")
     alice.declare("ready and waiting", "r2")
-    dump = tmp_path / "alice_export.json"
+    dump = tmp_path / "alice_export.toon"
     alice.export_rules(dump)
 
-    bob = rb.RuleBook.load(tmp_path / "bob.json", threshold=2)
+    bob = rb.RuleBook.load(tmp_path / "bob.toon", threshold=2)
     bob.declare("ping pong match", "r1")  # different long, same short preferred
     info = bob.import_rules(dump, merge=True)
     assert info["added"] >= 2
@@ -1551,31 +1551,31 @@ def test_rulebook_export_import_merge(tmp_path):
 
 def test_rulebook_set_threshold_and_cli(tmp_path, capsys):
     rb = _load("RulePeerCodec.rulebook")
-    book = rb.RuleBook.load(tmp_path / "book.json", threshold=5)
+    book = rb.RuleBook.load(tmp_path / "book.toon", threshold=5)
     book.set_threshold(2)
     assert book.threshold == 2
     book.save()
 
     z = _load("RulePeerCodec.rule_peer_codec")
     rc = z.main(
-        ["rule-threshold", "--state", str(tmp_path / "book.json"), "--threshold", "4"]
+        ["rule-threshold", "--state", str(tmp_path / "book.toon"), "--threshold", "4"]
     )
     assert rc == 0
     assert capsys.readouterr().out.strip() == "4"
-    reloaded = rb.RuleBook.load(tmp_path / "book.json")
+    reloaded = rb.RuleBook.load(tmp_path / "book.toon")
     assert reloaded.threshold == 4
 
 
 def test_rulebook_negotiate_multi_peer(tmp_path):
     rb = _load("RulePeerCodec.rulebook")
-    hub = rb.RuleBook.load(tmp_path / "hub.json")
+    hub = rb.RuleBook.load(tmp_path / "hub.toon")
     p1 = rb.RuleBook()
     p1.declare("continuous integration pipeline", "ci")
     p2 = rb.RuleBook()
     p2.declare("end to end test suite", "e2e")
     p2.proposals.append({"long": "definition of done", "short": "dod", "count": 2})
-    e1 = tmp_path / "p1.json"
-    e2 = tmp_path / "p2.json"
+    e1 = tmp_path / "p1.toon"
+    e2 = tmp_path / "p2.toon"
     p1.export_rules(e1)
     p2.export_rules(e2)
     info = hub.negotiate([e1, e2], adopt_proposals=True)
@@ -1585,7 +1585,7 @@ def test_rulebook_negotiate_multi_peer(tmp_path):
     assert hub._find_by_long("definition of done")
     # CLI path
     z = _load("RulePeerCodec.rule_peer_codec")
-    state = tmp_path / "cli_hub.json"
+    state = tmp_path / "cli_hub.toon"
     rb.RuleBook.load(state).save()
     rc = z.main(
         [

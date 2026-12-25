@@ -26,7 +26,7 @@ import pytest
 
 def test_rulebook_grows_after_repeated_phrases(tmp_path):
     rb = _load("RulePeerCodec.rulebook")
-    book = rb.RuleBook.load(tmp_path / "book.json", threshold=3)
+    book = rb.RuleBook.load(tmp_path / "book.toon", threshold=3)
     phrase = "ready and waiting"
     for _ in range(2):
         info = book.observe(f"please stay {phrase} now")
@@ -36,12 +36,12 @@ def test_rulebook_grows_after_repeated_phrases(tmp_path):
     assert info["adopted"], "third sighting should auto-adopt"
     assert any(phrase.lower() in r.long.lower() for r in book.rules)
     book.save()
-    assert (tmp_path / "book.json").is_file()
+    assert (tmp_path / "book.toon").is_file()
 
 
 def test_rulebook_encode_decode_roundtrip(tmp_path):
     rb = _load("RulePeerCodec.rulebook")
-    book = rb.RuleBook.load(tmp_path / "book.json")
+    book = rb.RuleBook.load(tmp_path / "book.toon")
     book.declare("status update complete", "r1")
     book.save()
     encoded = book.encode_with_rules("please status update complete thanks")
@@ -63,7 +63,7 @@ def test_rulebook_declare_formats():
 
 def test_rule_sim_shortens_after_threshold(tmp_path, capsys):
     z = _load("RulePeerCodec.rule_peer_codec")
-    state = tmp_path / "sim.json"
+    state = tmp_path / "sim.toon"
     corpus = tmp_path / "corpus.txt"
     line = "agents stay ready and waiting forever"
     corpus.write_text("\n".join([line] * 5) + "\n", encoding="utf-8")
@@ -90,14 +90,14 @@ def test_rule_sim_shortens_after_threshold(tmp_path, capsys):
     assert "r1" in last or "r2" in last or any(
         tok.startswith("r") and tok[1:].isdigit() for tok in last.split()
     )
-    data = json.loads(state.read_text(encoding="utf-8"))
-    assert data["rules"], "sim should have adopted at least one rule"
+    data = _load("RulePeerCodec.rulebook").RuleBook.load(state)  # 📜 TOON state written by the CLI
+    assert data.rules, "sim should have adopted at least one rule"
 
 
 def test_rule_encode_with_optional_key(tmp_path, capsys):
     z = _load("RulePeerCodec.rule_peer_codec")
     rb = _load("RulePeerCodec.rulebook")
-    state = tmp_path / "book.json"
+    state = tmp_path / "book.toon"
     book = rb.RuleBook.load(state)
     book.declare("ping pong", "r1")
     book.save()

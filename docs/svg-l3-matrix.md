@@ -2,13 +2,13 @@
 
 ワークフロー: `.github/workflows/svg-l3-matrix.yml`（GitHub 上の名前は `svg-l3-matrix`。ひとつの workflow と matrix。MAKIMONO #182 の方式）
 
-モデルの key・pin（revision、bytes、SHA-256）は `shared/l3_models.json`。ヘルパーは `scripts/svg_l3_bench.py`（`matrix` と `summarize`）。
+モデルの key・pin（revision、bytes、SHA-256）は `shared/l3_models.toon`。ヘルパーは `scripts/svg_l3_bench.py`（`matrix` と `summarize`）。
 
 ## 実行
 
 - pull_request: 関連ファイルが変わったときだけ、既定の 1 モデル（`qwen-0.5b`）を回す。全モデルは回さない。手動の `workflow_dispatch` は置かない。
 
-現在の 7 キー（`shared/l3_models.json` の順）:
+現在の 7 キー（`shared/l3_models.toon` の順）:
 
 `qwen-1.5b`, `qwen-0.5b`, `minicpm5-2b`, `lfm2.5-350m-qad`, `lfm2.5-1.2b-qad`, `lfm2.5-2.6b`, `lfm3-1.7b`
 
@@ -17,7 +17,7 @@
 ## 設定
 
 - `LLAMA_MAX_TOKENS=2048`、llama.cpp は `-c 4096`、CPU、reasoning off。
-- モデルと pin（revision、bytes、SHA-256）は `shared/l3_models.json`。可読性専用の `qwen3-0.6b` / `qwen3-1.7b` / `mdeberta-xnli-onnx` は `"lanes": ["readability"]` を持ち、この lane の `all` には入らない（`svg_models`）。この lane の 7 件は MAKIMONO の `fixtures/budget_compression/models.json` と同じ 7 件・同じ値（テンプレートのパスのみ本リポジトリ内）。キャッシュヒット時も再ハッシュする。
+- モデルと pin（revision、bytes、SHA-256）は `shared/l3_models.toon`。可読性専用の `qwen3-0.6b` / `qwen3-1.7b` / `mdeberta-xnli-onnx` は `lanes[1]: readability` を持ち、この lane の `all` には入らない（`svg_models`）。この lane の 7 件は MAKIMONO の `fixtures/budget_compression/models.json` と同じ 7 件・同じ値（テンプレートのパスのみ本リポジトリ内）。キャッシュヒット時も再ハッシュする。
 - キャッシュはモデルごとに 1 エントリ。7 件合計で約 6.86 GB（リポジトリ既定の上限 10 GB 未満）。
 
 ## 合否

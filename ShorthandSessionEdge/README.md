@@ -37,8 +37,8 @@ uv run python ShorthandSessionEdge/shorthand_session_edge.py compress --text 'be
 - 合意台帳 lex: `under`/`below`→`下`、家具 `table`→`机`（同等に `桌`/`桌子` や mesa/Tisch/tavolo/tafel/τραπέζι 可・SQL/tech は残す）、`デコボコ`/`bumpy`→`凹凸` など
 - 曖昧さゲート: `moreover`→`also` 等は衝突時または `--prefer-precision` で原文維持（C 所有）
 - `hereafter X=Y` / `∴ X=Y` / `以降 X=Y` をセッション規約として取り込み（パイプラインでも有効）
-- `--lexicon PATH` で追加語彙 JSON（`{long: short}` または `{"map": {...}}`）をマージ
-- 任意で `--state` JSON に規約を永続化
+- `--lexicon PATH` で追加語彙 📜 TOON（`long: short` の行、または `map:` の下に並べる。`--export-lexicon` の出力をそのまま読める）をマージ
+- 任意で `--state` 📜 TOON（`conventions:` の下に `"pull request": PR`）に規約を永続化
 - `compress` / `expand` 双方向
 
 ```bash
@@ -47,8 +47,8 @@ uv run python ShorthandSessionEdge/shorthand_session_edge.py compress --text 'um
 # → pls ascrt the answer
 uv run python ShorthandSessionEdge/shorthand_session_edge.py compress --text 'um 私は will find out about three animals'
 # → I'll ascrt about 3 animals
-uv run python ShorthandSessionEdge/shorthand_session_edge.py compress --lexicon extra.json --text 'special phrase here'
-uv run python ShorthandSessionEdge/shorthand_session_edge.py compress --state /tmp/sh.json --text $'hereafter pull request=PR\nopen a pull request'
+uv run python ShorthandSessionEdge/shorthand_session_edge.py compress --lexicon extra.toon --text 'special phrase here'
+uv run python ShorthandSessionEdge/shorthand_session_edge.py compress --state /tmp/sh.toon --text $'hereafter pull request=PR\nopen a pull request'
 ```
 
 

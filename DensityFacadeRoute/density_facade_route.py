@@ -122,18 +122,19 @@ _PROFILE_FLAG_KEYS = (
 
 
 def load_profile(name: str | None = None, path: str | None = None) -> dict[str, Any]:
-    """Load a JSON profile from ``profiles/<name>.json`` or an explicit path."""
+    """Load a 📜 TOON profile from ``profiles/<name>.toon`` or an explicit path."""
     if path:
         p = pathlib.Path(path)
     elif name:
-        p = ROOT / "profiles" / f"{name}.json"
+        p = ROOT / "profiles" / f"{name}.toon"
     else:
         raise SystemExit("profile requires --profile NAME or --profile-file PATH")
     if not p.is_file():
         raise SystemExit(f"profile not found: {p}")
-    data = json.loads(p.read_text(encoding="utf-8"))
+    from shared.ledger import _json_structure
+    data = _json_structure().parse_toon(p.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
-        raise SystemExit(f"profile must be a JSON object: {p}")
+        raise SystemExit(f"profile must be a TOON object: {p}")
     # drop documentation-only keys
     return {k: v for k, v in data.items() if not str(k).startswith("comment") and k != "comment"}
 
@@ -143,7 +144,7 @@ def apply_profile(args: argparse.Namespace, profile: dict[str, Any], *, cli_expl
 
     ``cli_explicit`` is the set of dest names the user passed on the command line.
     """
-    # Map profile JSON keys (kebab or snake) → argparse dest
+    # Map profile keys (kebab or snake) → argparse dest
     aliases = {
         "role-layers": "role_layers",
         "auto-machine": "auto_machine",
@@ -954,7 +955,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--rule-state",
         dest="rule_state",
-        help="RulePeerCodec RuleBook JSON path (shared-rule slang ledger; key optional)",
+        help="RulePeerCodec RuleBook 📜 TOON path (shared-rule slang ledger; key optional)",
     )
     p.add_argument(
         "--aad",
@@ -968,12 +969,12 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="SentenceCalibratedMosaic: keep blank-line paragraph breaks",
     )
-    p.add_argument("--state", help="ShorthandSessionEdge session JSON path")
-    p.add_argument("--lexicon", help="ShorthandSessionEdge extra lexicon JSON to merge")
+    p.add_argument("--state", help="ShorthandSessionEdge session 📜 TOON path")
+    p.add_argument("--lexicon", help="ShorthandSessionEdge extra 📜 TOON lexicon to merge")
     p.add_argument(
         "--export-lexicon",
         dest="export_lexicon",
-        help="ShorthandSessionEdge: dump effective lexicon JSON to PATH after compress",
+        help="ShorthandSessionEdge: dump effective lexicon as 📜 TOON to PATH after compress",
     )
     p.add_argument("--stats", action="store_true", help="MorphoGrammarMinimal/SentenceCalibratedMosaic/budget stats on stderr")
     p.add_argument(
@@ -1008,7 +1009,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--hex-bare", action="store_true", help="MorphoGrammarMinimal: bare hex (no 0x)")
     p.add_argument(
         "--lex-policy",
-        help="JSON path to override shared FILLERS/UNIQUE/ETYMON (process-local)",
+        help="📜 TOON path to override shared FILLERS/UNIQUE/ETYMON (process-local)",
     )
     p.add_argument(
         "--window",
@@ -1031,12 +1032,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--profile",
         default=None,
-        help="load profiles/<NAME>.json (CLI flags override profile values)",
+        help="load profiles/<NAME>.toon (CLI flags override profile values)",
     )
     p.add_argument(
         "--profile-file",
         default=None,
-        help="load a profile JSON from PATH",
+        help="load a 📜 TOON profile from PATH",
     )
     p.add_argument(
         "--pack",

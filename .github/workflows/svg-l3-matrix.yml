@@ -21,7 +21,9 @@ on:
       - shared/svg_dsl.py
       - shared/llama_cmd.py
       - shared/qa_fidelity.py
-      - shared/l3_models.json
+      - shared/l3_models.toon
+      - vendor/ironmate/ironlib/json_structure.py
+      - vendor/ironmate/toon_format/**
       - shared/l3_templates/**
       - tests/fixtures/svg_l3/*.svg
 
@@ -89,7 +91,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: models/model.gguf
-          key: svg-l3-matrix-${{ matrix.model }}-${{ hashFiles('shared/l3_models.json') }}
+          key: svg-l3-matrix-${{ matrix.model }}-${{ hashFiles('shared/l3_models.toon') }}
       - name: Measure every figure (verify weights, start, measure, summarize)
         env:
           MODEL: ${{ matrix.model }}

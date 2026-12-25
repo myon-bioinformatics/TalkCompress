@@ -1,0 +1,3 @@
+pipeline: "C,E"
+aggressive_fillers: true
+pack[2]: mcp,dev

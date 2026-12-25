@@ -165,7 +165,7 @@ word order and paraphrases fail the rules even when the meaning is kept). `repor
 
 | piece | where |
 |---|---|
-| restorer and judge models, weights pins (revision, bytes, SHA-256) | catalog keys in `shared/l3_models.json` (shared with SVG L3) |
+| restorer and judge models, weights pins (revision, bytes, SHA-256) | catalog keys in `shared/l3_models.toon` (shared with SVG L3) |
 | defaults | `DEFAULTS` at the top of the script: judge `mdeberta-xnli-onnx` (MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7 @`b5113eb3`, fp32 ONNX, **暫定**: not decided by myon; 3bot's comparison (judge-model/3bot `9c8d7d8`) found 88.2% agreement with its reference labels and 0 output tokens) |
 | presets (models per purpose) | `PRESETS` in the script, see below; restorer default `qwen3-0.6b` (Qwen3-0.6B Q8_0, **暫定**, from 2bot's restorer bench; Qwen2.5-1.5B paraphrased even the control) |
 | llama.cpp | `image`: official b12004 by OCI digest (commit `3c809f44`); `build`: `build-llama` compiles `llama-server` from pinned commit `9d925e7c` (b12381, the build 2bot used for Qwen3; CPU, portable AVX2), cached by commit. Presets use `build` |
@@ -285,5 +285,5 @@ uv run python -m talklib.ai_readability restore --per-lang 1 --out out/shard-0.j
 uv run python -m talklib.ai_readability stop
 ```
 
-To swap a model, add it to `shared/l3_models.json` (revision, bytes, SHA-256) and pass its key.
+To swap a model, add it to `shared/l3_models.toon` (revision, bytes, SHA-256) and pass its key.
 Greedy decoding repeats answers, so this pipeline has one seed.

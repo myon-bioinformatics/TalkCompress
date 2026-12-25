@@ -36,22 +36,22 @@ JSON 状態例:
 
 ```bash
 # 宣言
-uv run python RulePeerCodec/rule_peer_codec.py rule-declare --state book.json \
+uv run python RulePeerCodec/rule_peer_codec.py rule-declare --state book.toon \
   --long 'ready and waiting' --short r1
 
 # 観察（回数を増やし、閾値で自動採用。変換後テキスト + stderr JSON）
-uv run python RulePeerCodec/rule_peer_codec.py rule-observe --state book.json \
+uv run python RulePeerCodec/rule_peer_codec.py rule-observe --state book.toon \
   --text 'please stay ready and waiting now'
 
 # 符号化 / 復号（--key があれば封筒も）
-uv run python RulePeerCodec/rule_peer_codec.py rule-encode --state book.json --text '...'
-uv run python RulePeerCodec/rule_peer_codec.py rule-decode --state book.json --text '...'
+uv run python RulePeerCodec/rule_peer_codec.py rule-encode --state book.toon --text '...'
+uv run python RulePeerCodec/rule_peer_codec.py rule-decode --state book.toon --text '...'
 
 # コーパス行ごとに observe+encode（短縮の育ちをデモ）
-uv run python RulePeerCodec/rule_peer_codec.py rule-sim --state book.json --corpus turns.txt
+uv run python RulePeerCodec/rule_peer_codec.py rule-sim --state book.toon --corpus turns.txt
 ```
 
-DensityFacadeRoute からは `--layer A --rule-state book.json`（鍵は任意）。
+DensityFacadeRoute からは `--layer A --rule-state book.toon`（鍵は任意）。
 
 ## 任意: MAC 封筒（stdlib のみ）
 
