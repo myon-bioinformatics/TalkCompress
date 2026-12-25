@@ -200,14 +200,8 @@ class RuleBook:
 
     def ingest_line(self, line: str) -> Rule | None:
         """Parse ``rule: long => short`` or ``:: long = short``. Returns Rule or None."""
-        m = _DECLARE_RE.match(line.strip())
-        if not m:
-            return None
-        long = (m.group(1) or m.group(3) or "").strip()
-        short = (m.group(2) or m.group(4) or "").strip()
-        if not long or not short:
-            return None
-        return self.declare(long, short)
+        pair = parse_declare(line)
+        return self.declare(*pair) if pair else None
 
     def _find_by_long(self, long_n: str) -> Rule | None:
         for r in self.rules:

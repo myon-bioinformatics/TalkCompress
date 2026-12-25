@@ -482,14 +482,19 @@ def _norm_lookup_key(s: str) -> str:
     return s
 
 
+def _load_bank(path: str | Path | None, default: Path, label: str) -> dict[str, Any]:
+    """Read one candidate bank (JSON object with ``entries``); ``label`` names it in the error."""
+    p = Path(path) if path is not None else default
+    data = json.loads(p.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or "entries" not in data:
+        raise ValueError(f"{label} missing entries: {p}")
+    return data
+
+
 @lru_cache(maxsize=4)
 def load_translation_bank(path: str | None = None) -> dict[str, Any]:
     """Load deterministic translation candidate bank (JSON)."""
-    p = Path(path) if path is not None else DEFAULT_TRANSLATION_BANK
-    data = json.loads(p.read_text(encoding="utf-8"))
-    if not isinstance(data, dict) or "entries" not in data:
-        raise ValueError(f"translation bank missing entries: {p}")
-    return data
+    return _load_bank(path, DEFAULT_TRANSLATION_BANK, "translation bank")
 
 
 def translation_index(
@@ -881,52 +886,31 @@ def minify_by_translation(
 @lru_cache(maxsize=4)
 def load_zh_de_phrase_bank(path: str | None = None) -> dict[str, Any]:
     """Load final-token phrase bank (ZH/DE compounds, EN acronyms, densifiers)."""
-    p = Path(path) if path is not None else DEFAULT_ZH_DE_PHRASE_BANK
-    data = json.loads(p.read_text(encoding="utf-8"))
-    if not isinstance(data, dict) or "entries" not in data:
-        raise ValueError(f"zh/de phrase bank missing entries: {p}")
-    return data
+    return _load_bank(path, DEFAULT_ZH_DE_PHRASE_BANK, "zh/de phrase bank")
 
 
 @lru_cache(maxsize=4)
 def load_es_fr_tense_bank(path: str | None = None) -> dict[str, Any]:
     """Load curated short conjugations for tense token control (es/fr/pt/nl/el)."""
-    p = Path(path) if path is not None else DEFAULT_ES_FR_TENSE_BANK
-    data = json.loads(p.read_text(encoding="utf-8"))
-    if not isinstance(data, dict) or "entries" not in data:
-        raise ValueError(f"es/fr tense bank missing entries: {p}")
-    return data
+    return _load_bank(path, DEFAULT_ES_FR_TENSE_BANK, "es/fr tense bank")
 
 
 @lru_cache(maxsize=4)
 def load_pt_el_latin_phrase_bank(path: str | None = None) -> dict[str, Any]:
     """Load sibling phrase bank: pt/el/it/living-la shorts (additive to zh_de_phrases)."""
-    p = Path(path) if path is not None else DEFAULT_PT_EL_LATIN_PHRASE_BANK
-    data = json.loads(p.read_text(encoding="utf-8"))
-    if not isinstance(data, dict) or "entries" not in data:
-        raise ValueError(f"pt/el/latin phrase bank missing entries: {p}")
-    return data
+    return _load_bank(path, DEFAULT_PT_EL_LATIN_PHRASE_BANK, "pt/el/latin phrase bank")
 
 
 @lru_cache(maxsize=4)
 def load_pt_el_latin_tense_bank(path: str | None = None) -> dict[str, Any]:
     """Load sibling tense bank: pt/el gaps not already in es_fr_tense.json."""
-    p = Path(path) if path is not None else DEFAULT_PT_EL_LATIN_TENSE_BANK
-    data = json.loads(p.read_text(encoding="utf-8"))
-    if not isinstance(data, dict) or "entries" not in data:
-        raise ValueError(f"pt/el/latin tense bank missing entries: {p}")
-    return data
+    return _load_bank(path, DEFAULT_PT_EL_LATIN_TENSE_BANK, "pt/el/latin tense bank")
 
 
 def load_tense_matrix_bank(path: str | None = None) -> dict[str, Any]:
     """Load generated person × tense matrix bank (scripts/tense_matrix.py)."""
     p = Path(path) if path is not None else DEFAULT_TENSE_MATRIX_BANK
-    if not p.exists():
-        return {"entries": []}
-    data = json.loads(p.read_text(encoding="utf-8"))
-    if not isinstance(data, dict) or "entries" not in data:
-        raise ValueError(f"tense matrix bank missing entries: {p}")
-    return data
+    return _load_bank(p, p, "tense matrix bank") if p.exists() else {"entries": []}
 
 
 def tense_matrix_pairs(path: str | Path | None = None) -> list[tuple[str, str, str]]:
