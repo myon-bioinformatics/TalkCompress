@@ -1400,6 +1400,24 @@ def test_shorthand_concepts_are_an_ontautology_corpus():
     assert sum(len(s.load_pack(name)) for name in s.list_packs()) == 234  # every pack phrase resolves
 
 
+def test_shorthand_guide_corpus_is_runnable():
+    from shared import load_vendored
+
+    otl = load_vendored("talkcompress_ontautology", "vendor/ontautology.py")
+    s = _load("ShorthandSessionEdge.shorthand_session_edge")
+    guide = (ROOT / "ShorthandSessionEdge" / "README.md").read_text(encoding="utf-8")
+    sample = guide.split("## Domain packs", 1)[1].split("```toon\n", 1)[1].split("```", 1)[0]
+    corpus = s._json_structure().parse_toon(sample)
+    assert corpus["schema"] == otl.CONCEPT_SCHEMA
+    assert {row["id"] for row in corpus["concepts"]} == set(corpus["names"]) == {"c-aka"}
+    assert {edge["kind"] for edge in otl.concept_edges(corpus)["edges"]} == {"hasName"}
+    shorts, defaults = s._phrase_maps(corpus)
+    assert shorts == defaults == {"also known as": "aka", "a.k.a.": "aka"}
+    assert all(s.DEFAULT_MAP[phrase] == short for phrase, short in defaults.items())
+    assert s.compress("got it") == s.compress("good game") == "gg"
+    assert s.expand("gg") == "good game"
+
+
 # --- fingerprint ---
 
 
