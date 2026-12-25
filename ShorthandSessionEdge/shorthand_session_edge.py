@@ -46,12 +46,25 @@ def _read_toon(path: Path):
     return _json_structure().parse_toon(path.read_text(encoding="utf-8"))
 
 
-# 📜 phrase → short form: default_map.toon is the original (its note, sections and per-entry notes say why).
-DEFAULT_MAP: dict[str, str] = {
-    long: short
-    for part in _read_toon(Path(__file__).resolve().parent / "default_map.toon")["sections"]
-    for long, short in part["map"].items()
-}
+# 📜 default_map.toon is the original: one OnTautoLogy concept corpus (ontautology-concepts/1). Each concept row
+# (id, section, note) hangs its names off the id: 英名 / 和名 are phrases, 略語 is the short form they become.
+# Rows with a section are DEFAULT_MAP in file order; packs/*.toon switch further phrases on by name.
+def _phrase_maps(corpus: dict) -> tuple[dict[str, str], dict[str, str]]:
+    """(every phrase → its concept's 略語, DEFAULT_MAP) from the concept corpus."""
+    shorts: dict[str, str] = {}
+    default: dict[str, str] = {}
+    for concept in corpus["concepts"]:
+        names = [name.split(":", 1) for name in corpus["names"][concept["id"]]]
+        short = next(form for kind, form in names if kind == "略語")
+        for kind, phrase in names:
+            if kind in ("英名", "和名"):
+                shorts[phrase] = short
+                if concept["section"]:
+                    default[phrase] = short
+    return shorts, default
+
+
+_SHORT, DEFAULT_MAP = _phrase_maps(_read_toon(Path(__file__).resolve().parent / "default_map.toon"))
 
 _HEREAFTER_RE = re.compile(
     r"(?i)^\s*(?:hereafter|以降)\s+(.+?)\s*=\s*(.+?)\s*$"
@@ -77,9 +90,10 @@ def list_packs() -> list[str]:
 
 
 def load_pack(name: str) -> dict[str, str]:
-    """Load a domain pack by name (``dev``, ``mcp``, ...) or absolute/relative path.
+    """Load a domain pack by name (``dev``, ``mcp``, ...) or a path to a pack ``.toon``.
 
-    Returns a flat long→short map.
+    A pack lists phrases (rows of ``phrases``); each becomes its concept's 略語 in default_map.toon.
+    Returns a flat long→short map in the pack's order.
     """
     candidate = Path(name)
     if candidate.suffix == ".toon" and candidate.is_file():
@@ -88,12 +102,11 @@ def load_pack(name: str) -> dict[str, str]:
         path = _PACKS_DIR / f"{name}.toon"
         if not path.is_file():
             raise FileNotFoundError(f"unknown shorthand pack: {name} (looked in {_PACKS_DIR})")
-    data = _read_toon(path)
-    if isinstance(data, dict) and "map" in data and isinstance(data["map"], dict):
-        return {str(k): str(v) for k, v in data["map"].items()}
-    if isinstance(data, dict):
-        return {str(k): str(v) for k, v in data.items() if k != "conventions"}
-    raise ValueError(f"pack {name} must be a TOON object")
+    rows = _read_toon(path)["phrases"]
+    unknown = [row["phrase"] for row in rows if row["phrase"] not in _SHORT]
+    if unknown:
+        raise ValueError(f"pack {name} names phrases no concept in default_map.toon has: {unknown}")
+    return {row["phrase"]: _SHORT[row["phrase"]] for row in rows}
 
 
 def merge_packs(names: list[str]) -> dict[str, str]:

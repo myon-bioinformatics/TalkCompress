@@ -1371,6 +1371,35 @@ def test_pack_dev_loads():
     assert "MCP" in out or "PR" in out
 
 
+
+def test_shorthand_concepts_are_an_ontautology_corpus():
+    """📜 default_map.toon is one OnTautoLogy concept corpus: each phrase names exactly one concept, its 略語 is
+    the short form, a ledger id shortens as its ledger row does, and every pack phrase is one of those names."""
+    from shared import load_vendored
+
+    otl = load_vendored("talkcompress_ontautology", "vendor/ontautology.py")
+    s = _load("ShorthandSessionEdge.shorthand_session_edge")
+    corpus = s._read_toon(ROOT / "ShorthandSessionEdge" / "default_map.toon")
+    assert corpus["schema"] == otl.CONCEPT_SCHEMA
+    assert {edge["kind"] for edge in otl.concept_edges(corpus)["edges"]} == {"hasName"}  # TaxOntOy lists it
+    names = otl.ConceptNames(corpus)
+    ledger = json.loads((ROOT / "ShorthandSessionEdge" / "ledger" / "conventions.json").read_text(encoding="utf-8"))
+    ledger_to = {row["id"]: row["to"] for row in ledger["conventions"] if row.get("kind") == "lex"}
+    sections: list[str] = []
+    for concept in corpus["concepts"]:
+        forms = [name.split(":", 1) for name in corpus["names"][concept["id"]]]
+        shorts = [form for kind, form in forms if kind == "略語"]
+        assert len(shorts) == 1 and {kind for kind, _ in forms} <= {"英名", "和名", "略語"}, concept["id"]
+        for kind, phrase in forms:
+            if kind != "略語":
+                assert names.winner(names.lookup(phrase)) == concept["id"], phrase
+        assert ledger_to.get(concept["id"], shorts[0]) == shorts[0], concept["id"]
+        if concept["section"] and sections[-1:] != [concept["section"]]:
+            sections.append(concept["section"])
+    assert len(sections) == len(set(sections)) == 5  # each section is one run of rows
+    assert sum(len(s.load_pack(name)) for name in s.list_packs()) == 234  # every pack phrase resolves
+
+
 # --- fingerprint ---
 
 

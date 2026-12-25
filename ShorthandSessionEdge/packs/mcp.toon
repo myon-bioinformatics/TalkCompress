@@ -1,25 +1,25 @@
-map:
-  "model context protocol": MCP
-  "tool call": TC
-  "tool result": TR
-  "function call": FC
-  "json rpc": JSON-RPC
-  "server sent events": SSE
-  "stdio transport": stdio
-  "resource uri": RURI
-  "prompt template": PT
-  "sampling request": SAMP
-  "list tools": LT
-  "call tool": CT
-  "list resources": LR
-  "read resource": RR
-  "list prompts": LP
-  "get prompt": GP
-  "context window": CW
-  "token budget": TB
-  "system prompt": SP
-  "user prompt": UP
-  "assistant message": AM
-  "retrieval augmented generation": RAG
-  "large language model": LLM
-  "multi agent": MA
+phrases[24]{phrase}:
+  model context protocol
+  tool call
+  tool result
+  function call
+  json rpc
+  server sent events
+  stdio transport
+  resource uri
+  prompt template
+  sampling request
+  list tools
+  call tool
+  list resources
+  read resource
+  list prompts
+  get prompt
+  context window
+  token budget
+  system prompt
+  user prompt
+  assistant message
+  retrieval augmented generation
+  large language model
+  multi agent
