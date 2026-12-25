@@ -31,11 +31,11 @@
     {
       "repository": "myon-bioinformatics/ONTO",
       "ref": "main",
-      "commit": "3c2426e8bd489cf4bf26948cea820edcfe67460b",
+      "commit": "ad6e2012473315d9b75a2d6eaed2e61cf32fd72b",
       "source": "onto.py",
       "destination": "vendor/onto.py",
-      "blob_sha": "f9684576d5b95745e4c04603d7a8f9775bf737e4",
-      "sha256": "874eb6b5174c8cebde69d83f001ed90458cbaed7e417c39828fc8550a4f45efa"
+      "blob_sha": "466d777202885151de0304a739076ca6a1ebef5b",
+      "sha256": "2faddab12312273bb0c9c12166640f073cf90c1f3909f1f90aa73fddbf62befd"
     },
     {
       "repository": "myon-bioinformatics/ONTO",
@@ -49,11 +49,11 @@
     {
       "repository": "myon-bioinformatics/OnTautoLogy",
       "ref": "main",
-      "commit": "9ae7dbb4f4392bbd28bd2b1a72b8b21226a65b78",
+      "commit": "b44d1a99d33a1b573848ea8fb005ad9963764948",
       "source": "ontautology.py",
       "destination": "vendor/ontautology.py",
-      "blob_sha": "9cb0187e77dad32ceba336f732389d9d8d9196d2",
-      "sha256": "baa8b89d9408d739c7cac27aed8f2f4f72c10e09994c0fb803128a95bc637131"
+      "blob_sha": "4a2556bbdcbbe938d37c87dc93ea46743c42ae2c",
+      "sha256": "ae0627b85cfd1a8da34490960e4f3c3f9d68c10092f52aaee70f94621edf9cc8"
     },
     {
       "repository": "myon-bioinformatics/OnTautoLogy",
