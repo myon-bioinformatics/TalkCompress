@@ -31,9 +31,8 @@ from dataclasses import dataclass; from decimal import Decimal, DecimalException
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from shared.qa_fidelity import Probe, make_prompt
-from shared.svg_dsl import analyze, canonicalize
+from shared.svg_dsl import VERSION as DSL_VERSION, analyze, canonicalize
 
-DSL_VERSION = "0"
 PROMPT_VERSION = "2"  # includes the probe answer contract
 SCORER_VERSION = "2"  # do not compare or reinterpret version-1 scores
 
@@ -46,6 +45,16 @@ DSL_RULES = """Write one SVG document using only these elements and attributes:
 Output the SVG only, in one code block."""
 
 _SVG_RE = re.compile(r"<svg\b[^>]*/>|<svg\b.*?</svg>", re.S)
+_THINK_TAG = re.compile(r"</?think>", re.I)
+
+
+def _think_close(text: str, depth: int = 0) -> int | None:
+    """End offset of the think tag that brings ``depth`` back to 0, or None when the block never closes."""
+    for tag in _THINK_TAG.finditer(text):
+        depth += -1 if tag.group(0).startswith("</") else 1
+        if depth == 0:
+            return tag.end()
+    return None
 
 
 class ModelExecutionError(RuntimeError):
@@ -91,16 +100,13 @@ def extract_svg(text: str) -> str:
         if not m:
             return ""
         depth = 0
-        for tag in re.finditer(r"</?think>", text[:m.start()], re.I):
+        for tag in _THINK_TAG.finditer(text, 0, m.start()):
             depth = max(0, depth - 1) if tag.group(0).startswith("</") else depth + 1
         if depth:
-            for tag in re.finditer(r"</?think>", text[m.start():], re.I):
-                depth += -1 if tag.group(0).startswith("</") else 1
-                if depth == 0:
-                    text = text[m.start() + tag.end():]
-                    break
-            else:
+            end = _think_close(text[m.start():], depth)
+            if end is None:
                 return ""
+            text = text[m.start() + end:]
             continue
         closing = re.search(r"</think>", text[m.end():], re.I)
         if closing:
@@ -163,13 +169,7 @@ def _final_payload(raw: str) -> str:
     """
     text = raw.strip()
     while text.lower().startswith("<think>"):
-        depth = 0
-        end = None
-        for match in re.finditer(r"</?think>", text, re.I):
-            depth += -1 if match.group(0).startswith("</") else 1
-            if depth == 0:
-                end = match.end()
-                break
+        end = _think_close(text)
         if end is None:
             return ""
         text = text[end:].strip()
