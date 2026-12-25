@@ -130,13 +130,16 @@ uv run python -m shared.ledger --apply 'いいね / on fire'
 📜 `default_map.toon` is one OnTautoLogy concept corpus (`ontautology-concepts/1`): each row of `concepts` is a concept `{id, section, note}` (the id is the ledger's, e.g. `c-asap`, where the ledger has one), and `names` hangs its forms off that id — `英名` / `和名` = a phrase, `略語` = the short form it becomes. Rows with a section make `DEFAULT_MAP`, in file order.
 
 ```toon
-concepts[256]{id,section,note}:
-  c-asap,EN common,""
+schema: ontautology-concepts/1
+concepts[1]{id,section,note}:
+  c-aka,EN common,""
 names:
   "c-aka"[3]: "英名:also known as","英名:a.k.a.","略語:aka"
 ```
 
 Built-in packs under `packs/` (`chat`, `dev`, `mcp`) list `phrases` by name; each phrase shortens to its concept's `略語`, so a short form lives in one place. `--pack NAME` (repeatable) merges into the session map. To add a shorthand: a concept row + its `names` line, then its phrase in a pack (or a section on the row for `DEFAULT_MAP`).
+
+Shorthand is not lossless: `got it` and `good game` both shorten to `gg`; expansion chooses a conventional long form, not the exact original phrase.
 
 ## Round-4
 
