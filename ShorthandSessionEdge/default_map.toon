@@ -1,162 +1,512 @@
-note: phrase (lowercase) → short form. Longer keys win via sorted replace.
-sections[5]:
-  - section: EN common
-    map:
-      "as soon as possible": ASAP
-      "for your information": FYI
-      "also known as": aka
-      a.k.a.: aka
-      "by the way": BTW
-      "in my opinion": IMO
-      "in my humble opinion": IMHO
-      "for what it's worth": FWIW
-      "to be honest": TBH
-      "laughing out loud": lol
-      "oh my god": omg
-      "I don't know": idk
-      "i don't know": idk
-      "thank you": ty
-      thanks: thx
-      "you are welcome": yw
-      "you're welcome": yw
-      "see you": cu
-      "be right back": brb
-      "talk to you later": ttyl
-      "in real life": IRL
-      "do not disturb": DND
-      please: pls
-      people: ppl
-      because: cuz
-      before: b4
-      great: gr8
-      "never mind": nvm
-      "no problem": np
-      "right now": rn
-      "what the hell": wth
-      "what the fuck": wtf
-    notes:
-      "by the way": "duplicate in the old Python dict literal: listed again under 'eng/dev + QED-style (ledger family=abbrev)' with the same short form BTW; the dict kept this first position and that value"
-  - section: expanded EN / MCP / chat
-    map:
-      "let me know": lmk
-      "to be fair": tbf
-      "in case you missed it": ICYMI
-      "too long; didn't read": TL;DR
-      "too long didnt read": TL;DR
-      "too long didn't read": TL;DR
-      "as far as i know": AFAIK
-      "as far as i can tell": AFAICT
-      "for the win": FTW
-      "on my way": omw
-      "got it": gg
-      "good game": gg
-      "pull request": PR
-      "merge request": MR
-      "continuous integration": CI
-      "continuous deployment": CD
-      "continuous delivery": CD
-      "continuous integration and continuous delivery": CI/CD
-      "continuous integration and continuous deployment": CI/CD
-      "continuous integration / continuous delivery": CI/CD
-      "continuous integration/continuous delivery": CI/CD
-      "work in progress": WIP
-      "not applicable": N/A
-      "end of day": EOD
-      "end of week": EOW
-      "end of file": EOF
-      "end of line": EOL
-      "frequently asked questions": FAQ
-  - section: eng/dev + QED-style (ledger family=abbrev)
-    map:
-      "quod erat demonstrandum": QED
-      "which was to be shown": QED
-      "which was to be demonstrated": QED
-      q.e.d.: QED
-      "looks good to me": LGTM
-      "sounds good to me": SGTM
-      "please take a look": PTAL
-      "what do you think": WDYT
-      "works for me": WFM
-      "if i recall correctly": IIRC
-      "to be determined": TBD
-      "to be announced": TBA
-      "estimated time of arrival": ETA
-      "read the fine manual": RTFM
-      "read the fucking manual": RTFM
-      "do not repeat yourself": DRY
-      "don't repeat yourself": DRY
-      "you aren't gonna need it": YAGNI
-      "you are not going to need it": YAGNI
-      "u r not going to need it": YAGNI
-      "keep it simple, stupid": KISS
-      "keep it simple stupid": KISS
-      "proof of concept": PoC
-      "minimum viable product": MVP
-      "out of memory": OOM
-      "null pointer exception": NPE
-      "segmentation fault": segfault
-      "test driven development": TDD
-      "test-driven development": TDD
-      "semantic versioning": semver
-      "point of view": POV
-      "out of office": OOO
-      "direct message": DM
-      "call me back": CMB
-      "sounds good": sg
-      "looking forward to": lft
-      "just so you know": JSYK
-      "in other words": IOW
-      "at the moment": ATM
-      "away from keyboard": AFK
-      "rolling on the floor laughing": rofl
-      "shaking my head": smh
-      "in my experience": IME
-      "your mileage may vary": YMMV
-      "fear of missing out": FOMO
-      "fear of better options": FOBO
-      "do it yourself": DIY
-      "original poster": OP
-      "thanks in advance": TIA
-      "best regards": BR
-      "kind regards": KR
-    notes:
-      "u r not going to need it": after you are→u r contraction
-  - section: JA 略語
-    map:
-      "よろしくお願いします": よろ
-      "ありがとうございます": あざす
-      "すみません": すまん
-      "承知しました": りょ
-      "了解です": りょ
-      "了解しました": りょ
-      "お疲れ様です": おつ
-      "どうでもいい": どうでも
-      "おはようございます": おは
-      "おやすみなさい": おや
-      "おめでとうございます": おめ
-      "大丈夫です": だいじょぶ
-      "問題ありません": もんな
-      "確認します": かくにん
-      "確認しました": かくにん済
-      "申し訳ございません": めんご
-      "とんでもないです": とんでも
-      "お疲れ様でした": おつ
-    notes:
-      "よろしくお願いします": "duplicate in the old Python dict literal: listed again under 'JA 略語' with the same short form よろ; the dict kept this first position and that value"
-  - section: round-4 growth
-    map:
-      "please advise": PA
-      "as discussed": AD
-      "as mentioned": AM
-      "per our conversation": perconvo
-      "looking forward to hearing from you": LFTHFY
-      "to whom it may concern": TWIMC
-      "for your reference": FYR
-      "for your consideration": FYC
-      "with regard to": WRT
-      "with respect to": WRT
-      "on the other hand": OTOH
-      "at this time": ATM
-      "as soon as you can": ASAYC
-    notes:
-      "per our conversation": was POC; PoC reserved for proof of concept
+schema: ontautology-concepts/1
+note: "phrase (lowercase) → short form. Longer keys win via sorted replace. Each row of concepts is one concept (its id is the TalkCompress ledger's where the ledger has one; its note is the reason kept with it); names hangs its forms off that id in OnTautoLogy's ontautology-concepts/1 shape (英名 / 和名 = a phrase, 略語 = its short form). Rows with a section are DEFAULT_MAP, in this order; packs/*.toon switch phrases on by name."
+concepts[254]{id,section,note}:
+  c-asap,EN common,""
+  c-fyi,EN common,""
+  c-aka,EN common,""
+  c-btw,EN common,"duplicate in the old Python dict literal: listed again under 'eng/dev + QED-style (ledger family=abbrev)' with the same short form BTW; the dict kept this first position and that value"
+  c-imo,EN common,""
+  c-imho,EN common,""
+  c-fwiw,EN common,""
+  c-tbh,EN common,""
+  c-lol,EN common,""
+  c-omg,EN common,""
+  c-idk,EN common,""
+  c-ty,EN common,""
+  c-thx,EN common,""
+  c-yw,EN common,""
+  c-cu,EN common,""
+  c-brb,EN common,""
+  c-ttyl,EN common,""
+  c-irl,EN common,""
+  c-dnd,EN common,""
+  c-pls,EN common,""
+  c-ppl,EN common,""
+  e-conj-because,EN common,""
+  c-b4,EN common,""
+  c-gr8,EN common,""
+  c-nvm,EN common,""
+  c-np,EN common,""
+  c-rn,EN common,""
+  c-wth,EN common,""
+  c-wtf,EN common,""
+  c-lmk,expanded EN / MCP / chat,""
+  c-tbf,expanded EN / MCP / chat,""
+  c-icymi,expanded EN / MCP / chat,""
+  c-tldr,expanded EN / MCP / chat,""
+  c-afaik,expanded EN / MCP / chat,""
+  c-afaict,expanded EN / MCP / chat,""
+  c-ftw,expanded EN / MCP / chat,""
+  c-omw,expanded EN / MCP / chat,""
+  c-gg,expanded EN / MCP / chat,""
+  c-gg-good-game,expanded EN / MCP / chat,""
+  c-pr,expanded EN / MCP / chat,""
+  c-mr,expanded EN / MCP / chat,""
+  c-ci,expanded EN / MCP / chat,""
+  c-cd,expanded EN / MCP / chat,""
+  c-cicd,expanded EN / MCP / chat,""
+  c-wip,expanded EN / MCP / chat,""
+  c-n-a,expanded EN / MCP / chat,""
+  c-eod,expanded EN / MCP / chat,""
+  c-eow,expanded EN / MCP / chat,""
+  c-eof,expanded EN / MCP / chat,""
+  c-eol,expanded EN / MCP / chat,""
+  c-faq,expanded EN / MCP / chat,""
+  c-qed,eng/dev + QED-style (ledger family=abbrev),""
+  c-lgtm,eng/dev + QED-style (ledger family=abbrev),""
+  c-sgtm,eng/dev + QED-style (ledger family=abbrev),""
+  c-ptal,eng/dev + QED-style (ledger family=abbrev),""
+  c-wdyt,eng/dev + QED-style (ledger family=abbrev),""
+  c-wfm,eng/dev + QED-style (ledger family=abbrev),""
+  c-iirc,eng/dev + QED-style (ledger family=abbrev),""
+  c-tbd,eng/dev + QED-style (ledger family=abbrev),""
+  c-tba,eng/dev + QED-style (ledger family=abbrev),""
+  c-eta,eng/dev + QED-style (ledger family=abbrev),""
+  c-rtfm,eng/dev + QED-style (ledger family=abbrev),""
+  c-dry,eng/dev + QED-style (ledger family=abbrev),""
+  c-yagni,eng/dev + QED-style (ledger family=abbrev),after you are→u r contraction
+  c-kiss,eng/dev + QED-style (ledger family=abbrev),""
+  c-poc,eng/dev + QED-style (ledger family=abbrev),""
+  c-mvp,eng/dev + QED-style (ledger family=abbrev),""
+  c-oom,eng/dev + QED-style (ledger family=abbrev),""
+  c-npe,eng/dev + QED-style (ledger family=abbrev),""
+  c-segfault,eng/dev + QED-style (ledger family=abbrev),""
+  c-tdd,eng/dev + QED-style (ledger family=abbrev),""
+  c-semver,eng/dev + QED-style (ledger family=abbrev),""
+  c-pov,eng/dev + QED-style (ledger family=abbrev),""
+  c-ooo,eng/dev + QED-style (ledger family=abbrev),""
+  c-dm,eng/dev + QED-style (ledger family=abbrev),""
+  c-cmb,eng/dev + QED-style (ledger family=abbrev),""
+  c-sg,eng/dev + QED-style (ledger family=abbrev),""
+  c-lft,eng/dev + QED-style (ledger family=abbrev),""
+  c-jsyk,eng/dev + QED-style (ledger family=abbrev),""
+  c-iow,eng/dev + QED-style (ledger family=abbrev),""
+  c-atm,eng/dev + QED-style (ledger family=abbrev),""
+  c-afk,eng/dev + QED-style (ledger family=abbrev),""
+  c-rofl,eng/dev + QED-style (ledger family=abbrev),""
+  c-smh,eng/dev + QED-style (ledger family=abbrev),""
+  c-ime,eng/dev + QED-style (ledger family=abbrev),""
+  c-ymmv,eng/dev + QED-style (ledger family=abbrev),""
+  c-fomo,eng/dev + QED-style (ledger family=abbrev),""
+  c-fobo,eng/dev + QED-style (ledger family=abbrev),""
+  c-diy,eng/dev + QED-style (ledger family=abbrev),""
+  c-op,eng/dev + QED-style (ledger family=abbrev),""
+  c-tia,eng/dev + QED-style (ledger family=abbrev),""
+  c-br,eng/dev + QED-style (ledger family=abbrev),""
+  c-kr,eng/dev + QED-style (ledger family=abbrev),""
+  c-よろ,JA 略語,"duplicate in the old Python dict literal: listed again under 'JA 略語' with the same short form よろ; the dict kept this first position and that value"
+  c-あざす,JA 略語,""
+  c-すまん,JA 略語,""
+  c-りょ,JA 略語,""
+  c-おつ,JA 略語,""
+  c-どうでも,JA 略語,""
+  c-おは,JA 略語,""
+  c-おや,JA 略語,""
+  c-おめ,JA 略語,""
+  c-だいじょぶ,JA 略語,""
+  c-もんな,JA 略語,""
+  c-かくにん,JA 略語,""
+  c-かくにん済,JA 略語,""
+  c-めんご,JA 略語,""
+  c-とんでも,JA 略語,""
+  c-おつ-お疲れ様でした,JA 略語,""
+  c-pa,round-4 growth,""
+  c-ad,round-4 growth,""
+  c-am,round-4 growth,""
+  c-perconvo,round-4 growth,was POC; PoC reserved for proof of concept
+  c-lfthfy,round-4 growth,""
+  c-twimc,round-4 growth,""
+  c-fyr,round-4 growth,""
+  c-fyc,round-4 growth,""
+  c-wrt,round-4 growth,""
+  c-otoh,round-4 growth,""
+  c-atm-at-this-time,round-4 growth,""
+  c-asayc,round-4 growth,""
+  c-gc,"",""
+  c-vm,"",""
+  c-rr,"",""
+  c-su,"",""
+  c-ttys,"",""
+  c-cyl,"",""
+  c-nw,"",""
+  c-ag,"",""
+  c-fe,"",""
+  c-ms,"",""
+  c-lss,"",""
+  c-bl,"",""
+  c-cb,"",""
+  c-tb,"",""
+  c-sync,"",""
+  c-fu,"",""
+  c-ai,"",""
+  c-ns,"",""
+  c-hu,"",""
+  c-ti,"",""
+  c-ts,"",""
+  c-msg,"",""
+  c-rply,"",""
+  c-thr,"",""
+  c-att,"",""
+  c-qt,"",""
+  c-rxn,"",""
+  c-unr,"",""
+  c-spkr,"",""
+  c-conv,"",""
+  music-aug,"",""
+  music-dim,"",""
+  c-dim7,"",""
+  music-sus,"",""
+  music-sus4,"",""
+  music-sus2,"",""
+  music-add9,"",""
+  music-maj,"",""
+  music-maj7,"",""
+  music-min,"",""
+  music-min7,"",""
+  music-ff,"",""
+  music-pp,"",""
+  music-mf,"",""
+  music-mp,"",""
+  music-sfz,"",""
+  music-cresc,"",""
+  music-rit,"",""
+  music-pizz,"",""
+  music-arp,"",""
+  c-ut,"",""
+  c-it,"",""
+  c-scm,"",""
+  c-vcs,"",""
+  c-cr,"",""
+  c-td,"",""
+  c-dod,"",""
+  c-api,"",""
+  c-sdk,"",""
+  c-dsl,"",""
+  c-iac,"",""
+  c-prs,"",""
+  c-mrs,"",""
+  path-src,"",""
+  c-doc,"",""
+  path-docs,"",""
+  path-tmp,"",""
+  path-lib,"",""
+  path-bin,"",""
+  path-dist,"",""
+  path-pkg,"",""
+  path-cfg,"",""
+  path-util,"",""
+  path-bak,"",""
+  path-incl,"",""
+  path-impl,"",""
+  path-misc,"",""
+  path-log,"",""
+  path-logs,"",""
+  path-fmt,"",""
+  path-argv,"",""
+  path-args,"",""
+  path-diff,"",""
+  path-recv,"",""
+  path-snd,"",""
+  path-cc,"",""
+  path-bcc,"",""
+  cmd-mkdir,"",""
+  cmd-rmdir,"",""
+  cmd-rm,"",""
+  cmd-ls,"",""
+  cmd-cp,"",""
+  cmd-mv,"",""
+  cmd-cd,"",""
+  cmd-pwd,"",""
+  cmd-cat,"",""
+  cmd-touch,"",""
+  cmd-ln,"",""
+  cmd-symlink,"",""
+  cmd-chmod,"",""
+  cmd-chown,"",""
+  cmd-grep,"",""
+  cmd-ps,"",""
+  cmd-kill,"",""
+  cmd-df,"",""
+  cmd-du,"",""
+  cmd-man,"",""
+  cmd-ssh,"",""
+  cmd-sudo,"",""
+  c-mcp,"",""
+  c-tc,"",""
+  c-tr,"",""
+  c-fc,"",""
+  c-json-rpc,"",""
+  c-sse,"",""
+  c-stdio,"",""
+  c-ruri,"",""
+  c-pt,"",""
+  c-samp,"",""
+  c-lt,"",""
+  c-ct,"",""
+  c-lr,"",""
+  c-rr-read-resource,"",""
+  c-lp,"",""
+  c-gp,"",""
+  c-cw,"",""
+  c-tb-token-budget,"",""
+  c-sp,"",""
+  c-up,"",""
+  c-am-assistant-message,"",""
+  c-rag,"",""
+  c-llm,"",""
+  c-ma,"",""
+names:
+  "c-asap"[2]: "英名:as soon as possible","略語:ASAP"
+  "c-fyi"[2]: "英名:for your information","略語:FYI"
+  "c-aka"[3]: "英名:also known as","英名:a.k.a.","略語:aka"
+  "c-btw"[2]: "英名:by the way","略語:BTW"
+  "c-imo"[2]: "英名:in my opinion","略語:IMO"
+  "c-imho"[2]: "英名:in my humble opinion","略語:IMHO"
+  "c-fwiw"[2]: "英名:for what it's worth","略語:FWIW"
+  "c-tbh"[2]: "英名:to be honest","略語:TBH"
+  "c-lol"[2]: "英名:laughing out loud","略語:lol"
+  "c-omg"[2]: "英名:oh my god","略語:omg"
+  "c-idk"[3]: "英名:I don't know","英名:i don't know","略語:idk"
+  "c-ty"[2]: "英名:thank you","略語:ty"
+  "c-thx"[2]: "英名:thanks","略語:thx"
+  "c-yw"[3]: "英名:you are welcome","英名:you're welcome","略語:yw"
+  "c-cu"[2]: "英名:see you","略語:cu"
+  "c-brb"[2]: "英名:be right back","略語:brb"
+  "c-ttyl"[2]: "英名:talk to you later","略語:ttyl"
+  "c-irl"[2]: "英名:in real life","略語:IRL"
+  "c-dnd"[2]: "英名:do not disturb","略語:DND"
+  "c-pls"[2]: "英名:please","略語:pls"
+  "c-ppl"[2]: "英名:people","略語:ppl"
+  "e-conj-because"[2]: "英名:because","略語:cuz"
+  "c-b4"[2]: "英名:before","略語:b4"
+  "c-gr8"[2]: "英名:great","略語:gr8"
+  "c-nvm"[2]: "英名:never mind","略語:nvm"
+  "c-np"[2]: "英名:no problem","略語:np"
+  "c-rn"[2]: "英名:right now","略語:rn"
+  "c-wth"[2]: "英名:what the hell","略語:wth"
+  "c-wtf"[2]: "英名:what the fuck","略語:wtf"
+  "c-lmk"[2]: "英名:let me know","略語:lmk"
+  "c-tbf"[2]: "英名:to be fair","略語:tbf"
+  "c-icymi"[2]: "英名:in case you missed it","略語:ICYMI"
+  "c-tldr"[4]: "英名:too long; didn't read","英名:too long didnt read","英名:too long didn't read","略語:TL;DR"
+  "c-afaik"[2]: "英名:as far as i know","略語:AFAIK"
+  "c-afaict"[2]: "英名:as far as i can tell","略語:AFAICT"
+  "c-ftw"[2]: "英名:for the win","略語:FTW"
+  "c-omw"[2]: "英名:on my way","略語:omw"
+  "c-gg"[2]: "英名:got it","略語:gg"
+  "c-gg-good-game"[2]: "英名:good game","略語:gg"
+  "c-pr"[2]: "英名:pull request","略語:PR"
+  "c-mr"[2]: "英名:merge request","略語:MR"
+  "c-ci"[2]: "英名:continuous integration","略語:CI"
+  "c-cd"[3]: "英名:continuous deployment","英名:continuous delivery","略語:CD"
+  "c-cicd"[5]: "英名:continuous integration and continuous delivery","英名:continuous integration and continuous deployment","英名:continuous integration / continuous delivery","英名:continuous integration/continuous delivery","略語:CI/CD"
+  "c-wip"[2]: "英名:work in progress","略語:WIP"
+  "c-n-a"[2]: "英名:not applicable","略語:N/A"
+  "c-eod"[2]: "英名:end of day","略語:EOD"
+  "c-eow"[2]: "英名:end of week","略語:EOW"
+  "c-eof"[2]: "英名:end of file","略語:EOF"
+  "c-eol"[2]: "英名:end of line","略語:EOL"
+  "c-faq"[2]: "英名:frequently asked questions","略語:FAQ"
+  "c-qed"[5]: "英名:quod erat demonstrandum","英名:which was to be shown","英名:which was to be demonstrated","英名:q.e.d.","略語:QED"
+  "c-lgtm"[2]: "英名:looks good to me","略語:LGTM"
+  "c-sgtm"[2]: "英名:sounds good to me","略語:SGTM"
+  "c-ptal"[2]: "英名:please take a look","略語:PTAL"
+  "c-wdyt"[2]: "英名:what do you think","略語:WDYT"
+  "c-wfm"[2]: "英名:works for me","略語:WFM"
+  "c-iirc"[2]: "英名:if i recall correctly","略語:IIRC"
+  "c-tbd"[2]: "英名:to be determined","略語:TBD"
+  "c-tba"[2]: "英名:to be announced","略語:TBA"
+  "c-eta"[2]: "英名:estimated time of arrival","略語:ETA"
+  "c-rtfm"[3]: "英名:read the fine manual","英名:read the fucking manual","略語:RTFM"
+  "c-dry"[3]: "英名:do not repeat yourself","英名:don't repeat yourself","略語:DRY"
+  "c-yagni"[4]: "英名:you aren't gonna need it","英名:you are not going to need it","英名:u r not going to need it","略語:YAGNI"
+  "c-kiss"[3]: "英名:keep it simple, stupid","英名:keep it simple stupid","略語:KISS"
+  "c-poc"[2]: "英名:proof of concept","略語:PoC"
+  "c-mvp"[2]: "英名:minimum viable product","略語:MVP"
+  "c-oom"[2]: "英名:out of memory","略語:OOM"
+  "c-npe"[2]: "英名:null pointer exception","略語:NPE"
+  "c-segfault"[2]: "英名:segmentation fault","略語:segfault"
+  "c-tdd"[3]: "英名:test driven development","英名:test-driven development","略語:TDD"
+  "c-semver"[2]: "英名:semantic versioning","略語:semver"
+  "c-pov"[2]: "英名:point of view","略語:POV"
+  "c-ooo"[2]: "英名:out of office","略語:OOO"
+  "c-dm"[2]: "英名:direct message","略語:DM"
+  "c-cmb"[2]: "英名:call me back","略語:CMB"
+  "c-sg"[2]: "英名:sounds good","略語:sg"
+  "c-lft"[2]: "英名:looking forward to","略語:lft"
+  "c-jsyk"[2]: "英名:just so you know","略語:JSYK"
+  "c-iow"[2]: "英名:in other words","略語:IOW"
+  "c-atm"[2]: "英名:at the moment","略語:ATM"
+  "c-afk"[2]: "英名:away from keyboard","略語:AFK"
+  "c-rofl"[2]: "英名:rolling on the floor laughing","略語:rofl"
+  "c-smh"[2]: "英名:shaking my head","略語:smh"
+  "c-ime"[2]: "英名:in my experience","略語:IME"
+  "c-ymmv"[2]: "英名:your mileage may vary","略語:YMMV"
+  "c-fomo"[2]: "英名:fear of missing out","略語:FOMO"
+  "c-fobo"[2]: "英名:fear of better options","略語:FOBO"
+  "c-diy"[2]: "英名:do it yourself","略語:DIY"
+  "c-op"[2]: "英名:original poster","略語:OP"
+  "c-tia"[2]: "英名:thanks in advance","略語:TIA"
+  "c-br"[2]: "英名:best regards","略語:BR"
+  "c-kr"[2]: "英名:kind regards","略語:KR"
+  "c-よろ"[2]: "和名:よろしくお願いします","略語:よろ"
+  "c-あざす"[2]: "和名:ありがとうございます","略語:あざす"
+  "c-すまん"[2]: "和名:すみません","略語:すまん"
+  "c-りょ"[4]: "和名:承知しました","和名:了解です","和名:了解しました","略語:りょ"
+  "c-おつ"[2]: "和名:お疲れ様です","略語:おつ"
+  "c-どうでも"[2]: "和名:どうでもいい","略語:どうでも"
+  "c-おは"[2]: "和名:おはようございます","略語:おは"
+  "c-おや"[2]: "和名:おやすみなさい","略語:おや"
+  "c-おめ"[2]: "和名:おめでとうございます","略語:おめ"
+  "c-だいじょぶ"[2]: "和名:大丈夫です","略語:だいじょぶ"
+  "c-もんな"[2]: "和名:問題ありません","略語:もんな"
+  "c-かくにん"[2]: "和名:確認します","略語:かくにん"
+  "c-かくにん済"[2]: "和名:確認しました","略語:かくにん済"
+  "c-めんご"[2]: "和名:申し訳ございません","略語:めんご"
+  "c-とんでも"[2]: "和名:とんでもないです","略語:とんでも"
+  "c-おつ-お疲れ様でした"[2]: "和名:お疲れ様でした","略語:おつ"
+  "c-pa"[2]: "英名:please advise","略語:PA"
+  "c-ad"[2]: "英名:as discussed","略語:AD"
+  "c-am"[2]: "英名:as mentioned","略語:AM"
+  "c-perconvo"[2]: "英名:per our conversation","略語:perconvo"
+  "c-lfthfy"[2]: "英名:looking forward to hearing from you","略語:LFTHFY"
+  "c-twimc"[2]: "英名:to whom it may concern","略語:TWIMC"
+  "c-fyr"[2]: "英名:for your reference","略語:FYR"
+  "c-fyc"[2]: "英名:for your consideration","略語:FYC"
+  "c-wrt"[3]: "英名:with regard to","英名:with respect to","略語:WRT"
+  "c-otoh"[2]: "英名:on the other hand","略語:OTOH"
+  "c-atm-at-this-time"[2]: "英名:at this time","略語:ATM"
+  "c-asayc"[2]: "英名:as soon as you can","略語:ASAYC"
+  "c-gc"[2]: "英名:group chat","略語:GC"
+  "c-vm"[2]: "英名:voice message","略語:VM"
+  "c-rr"[2]: "英名:read receipt","略語:RR"
+  "c-su"[2]: "英名:status update","略語:SU"
+  "c-ttys"[2]: "英名:talk to you soon","略語:ttys"
+  "c-cyl"[2]: "英名:catch you later","略語:cyl"
+  "c-nw"[2]: "英名:no worries","略語:nw"
+  "c-ag"[2]: "英名:all good","略語:ag"
+  "c-fe"[2]: "英名:fair enough","略語:fe"
+  "c-ms"[2]: "英名:makes sense","略語:ms"
+  "c-lss"[2]: "英名:long story short","略語:LSS"
+  "c-bl"[2]: "英名:bottom line","略語:BL"
+  "c-cb"[2]: "英名:circle back","略語:CB"
+  "c-tb"[2]: "英名:touch base","略語:TB"
+  "c-sync"[2]: "英名:sync up","略語:sync"
+  "c-fu"[2]: "英名:follow up","略語:FU"
+  "c-ai"[2]: "英名:action item","略語:AI"
+  "c-ns"[2]: "英名:next steps","略語:NS"
+  "c-hu"[2]: "英名:heads up","略語:HU"
+  "c-ti"[2]: "英名:typing indicator","略語:TI"
+  "c-ts"[2]: "英名:timestamp","略語:TS"
+  "c-msg"[2]: "英名:chat message","略語:MSG"
+  "c-rply"[2]: "英名:chat reply","略語:RPLY"
+  "c-thr"[2]: "英名:thread","略語:THR"
+  "c-att"[2]: "英名:attachment","略語:ATT"
+  "c-qt"[2]: "英名:quoted message","略語:QT"
+  "c-rxn"[2]: "英名:emoji reaction","略語:RXN"
+  "c-unr"[2]: "英名:unread messages","略語:UNR"
+  "c-spkr"[2]: "英名:speaker","略語:SPKR"
+  "c-conv"[2]: "英名:conversation history","略語:CONV"
+  "music-aug"[3]: "英名:augmented triad","英名:augmented chord","略語:aug"
+  "music-dim"[3]: "英名:diminished triad","英名:diminished chord","略語:dim"
+  "c-dim7"[2]: "英名:diminished seventh","略語:dim7"
+  "music-sus"[2]: "英名:suspended chord","略語:sus"
+  "music-sus4"[2]: "英名:suspended fourth","略語:sus4"
+  "music-sus2"[2]: "英名:suspended second","略語:sus2"
+  "music-add9"[3]: "英名:added ninth","英名:added 9th","略語:add9"
+  "music-maj"[3]: "英名:major triad","英名:major chord","略語:maj"
+  "music-maj7"[2]: "英名:major seventh","略語:maj7"
+  "music-min"[3]: "英名:minor triad","英名:minor chord","略語:min"
+  "music-min7"[2]: "英名:minor seventh","略語:min7"
+  "music-ff"[2]: "英名:fortissimo","略語:ff"
+  "music-pp"[2]: "英名:pianissimo","略語:pp"
+  "music-mf"[2]: "英名:mezzo forte","略語:mf"
+  "music-mp"[2]: "英名:mezzo piano","略語:mp"
+  "music-sfz"[2]: "英名:sforzando","略語:sfz"
+  "music-cresc"[2]: "英名:crescendo","略語:cresc"
+  "music-rit"[2]: "英名:ritardando","略語:rit"
+  "music-pizz"[2]: "英名:pizzicato","略語:pizz"
+  "music-arp"[2]: "英名:arpeggio","略語:arp"
+  "c-ut"[2]: "英名:unit test","略語:UT"
+  "c-it"[2]: "英名:integration test","略語:IT"
+  "c-scm"[2]: "英名:source control","略語:SCM"
+  "c-vcs"[2]: "英名:version control","略語:VCS"
+  "c-cr"[2]: "英名:code review","略語:CR"
+  "c-td"[2]: "英名:technical debt","略語:TD"
+  "c-dod"[2]: "英名:definition of done","略語:DoD"
+  "c-api"[2]: "英名:application programming interface","略語:API"
+  "c-sdk"[2]: "英名:software development kit","略語:SDK"
+  "c-dsl"[2]: "英名:domain specific language","略語:DSL"
+  "c-iac"[2]: "英名:infrastructure as code","略語:IaC"
+  "c-prs"[2]: "英名:pull requests","略語:PRs"
+  "c-mrs"[2]: "英名:merge requests","略語:MRs"
+  "path-src"[3]: "英名:source directory","英名:source dir","略語:src"
+  "c-doc"[2]: "英名:document directory","略語:doc"
+  "path-docs"[2]: "英名:documents directory","略語:docs"
+  "path-tmp"[4]: "英名:temporary directory","英名:temp directory","英名:temp dir","略語:tmp"
+  "path-lib"[2]: "英名:library directory","略語:lib"
+  "path-bin"[2]: "英名:binary directory","略語:bin"
+  "path-dist"[2]: "英名:distribution directory","略語:dist"
+  "path-pkg"[2]: "英名:package directory","略語:pkg"
+  "path-cfg"[3]: "英名:configuration directory","英名:config directory","略語:cfg"
+  "path-util"[2]: "英名:utility directory","略語:util"
+  "path-bak"[2]: "英名:backup directory","略語:bak"
+  "path-incl"[2]: "英名:include directory","略語:incl"
+  "path-impl"[2]: "英名:implementation directory","略語:impl"
+  "path-misc"[2]: "英名:miscellaneous directory","略語:misc"
+  "path-log"[4]: "英名:log directory","英名:log file","英名:logfile","略語:log"
+  "path-logs"[2]: "英名:log files","略語:logs"
+  "path-fmt"[2]: "英名:format string","略語:fmt"
+  "path-argv"[5]: "英名:argument list","英名:command line arguments","英名:command-line arguments","英名:argument vector","略語:argv"
+  "path-args"[2]: "英名:arguments list","略語:args"
+  "path-diff"[3]: "英名:difference file","英名:diff file","略語:diff"
+  "path-recv"[2]: "英名:receive buffer","略語:recv"
+  "path-snd"[2]: "英名:send buffer","略語:snd"
+  "path-cc"[3]: "英名:carbon copy","英名:carbon-copy","略語:cc"
+  "path-bcc"[3]: "英名:blind carbon copy","英名:blind-carbon-copy","略語:bcc"
+  "cmd-mkdir"[5]: "英名:make directory","英名:make a directory","英名:create directory","英名:create a directory","略語:mkdir"
+  "cmd-rmdir"[5]: "英名:remove directory","英名:remove dir","英名:delete directory","英名:delete dir","略語:rmdir"
+  "cmd-rm"[5]: "英名:remove file","英名:remove files","英名:delete file","英名:delete files","略語:rm"
+  "cmd-ls"[5]: "英名:list files","英名:list directory","英名:list dir","英名:list the files","略語:ls"
+  "cmd-cp"[4]: "英名:copy file","英名:copy files","英名:copy a file","略語:cp"
+  "cmd-mv"[5]: "英名:move file","英名:move files","英名:rename file","英名:rename files","略語:mv"
+  "cmd-cd"[3]: "英名:change directory","英名:change dir","略語:cd"
+  "cmd-pwd"[3]: "英名:print working directory","英名:print work directory","略語:pwd"
+  "cmd-cat"[3]: "英名:concatenate files","英名:concatenate file","略語:cat"
+  "cmd-touch"[4]: "英名:create empty file","英名:touch a file","英名:touch file","略語:touch"
+  "cmd-ln"[4]: "英名:hard link","英名:create hard link","英名:make hard link","略語:ln"
+  "cmd-symlink"[3]: "英名:symbolic link","英名:soft link","略語:symlink"
+  "cmd-chmod"[5]: "英名:change permissions","英名:change file permissions","英名:change mode","英名:change file mode","略語:chmod"
+  "cmd-chown"[4]: "英名:change owner","英名:change ownership","英名:change file owner","略語:chown"
+  "cmd-grep"[3]: "英名:search in files","英名:search files for","略語:grep"
+  "cmd-ps"[4]: "英名:process status","英名:process list","英名:list processes","略語:ps"
+  "cmd-kill"[4]: "英名:kill process","英名:terminate process","英名:end process","略語:kill"
+  "cmd-df"[4]: "英名:disk free","英名:disk free space","英名:free disk space","略語:df"
+  "cmd-du"[3]: "英名:disk usage","英名:directory usage","略語:du"
+  "cmd-man"[3]: "英名:manual page","英名:man page","略語:man"
+  "cmd-ssh"[3]: "英名:secure shell","英名:secure shell login","略語:ssh"
+  "cmd-sudo"[4]: "英名:superuser do","英名:run as superuser","英名:run as root","略語:sudo"
+  "c-mcp"[2]: "英名:model context protocol","略語:MCP"
+  "c-tc"[2]: "英名:tool call","略語:TC"
+  "c-tr"[2]: "英名:tool result","略語:TR"
+  "c-fc"[2]: "英名:function call","略語:FC"
+  "c-json-rpc"[2]: "英名:json rpc","略語:JSON-RPC"
+  "c-sse"[2]: "英名:server sent events","略語:SSE"
+  "c-stdio"[2]: "英名:stdio transport","略語:stdio"
+  "c-ruri"[2]: "英名:resource uri","略語:RURI"
+  "c-pt"[2]: "英名:prompt template","略語:PT"
+  "c-samp"[2]: "英名:sampling request","略語:SAMP"
+  "c-lt"[2]: "英名:list tools","略語:LT"
+  "c-ct"[2]: "英名:call tool","略語:CT"
+  "c-lr"[2]: "英名:list resources","略語:LR"
+  "c-rr-read-resource"[2]: "英名:read resource","略語:RR"
+  "c-lp"[2]: "英名:list prompts","略語:LP"
+  "c-gp"[2]: "英名:get prompt","略語:GP"
+  "c-cw"[2]: "英名:context window","略語:CW"
+  "c-tb-token-budget"[2]: "英名:token budget","略語:TB"
+  "c-sp"[2]: "英名:system prompt","略語:SP"
+  "c-up"[2]: "英名:user prompt","略語:UP"
+  "c-am-assistant-message"[2]: "英名:assistant message","略語:AM"
+  "c-rag"[2]: "英名:retrieval augmented generation","略語:RAG"
+  "c-llm"[2]: "英名:large language model","略語:LLM"
+  "c-ma"[2]: "英名:multi agent","略語:MA"

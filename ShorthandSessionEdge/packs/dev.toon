@@ -1,155 +1,155 @@
-map:
-  "pull request": PR
-  "merge request": MR
-  "continuous integration": CI
-  "continuous deployment": CD
-  "work in progress": WIP
-  "unit test": UT
-  "integration test": IT
-  "source control": SCM
-  "version control": VCS
-  "code review": CR
-  "technical debt": TD
-  "definition of done": DoD
-  "minimum viable product": MVP
-  "application programming interface": API
-  "software development kit": SDK
-  "domain specific language": DSL
-  "continuous delivery": CD
-  "infrastructure as code": IaC
-  "pull requests": PRs
-  "merge requests": MRs
-  "quod erat demonstrandum": QED
-  "which was to be shown": QED
-  "looks good to me": LGTM
-  "sounds good to me": SGTM
-  "please take a look": PTAL
-  "what do you think": WDYT
-  "works for me": WFM
-  "if i recall correctly": IIRC
-  "to be determined": TBD
-  "to be announced": TBA
-  "estimated time of arrival": ETA
-  "read the fine manual": RTFM
-  "read the fucking manual": RTFM
-  "do not repeat yourself": DRY
-  "don't repeat yourself": DRY
-  "you aren't gonna need it": YAGNI
-  "you are not going to need it": YAGNI
-  "keep it simple, stupid": KISS
-  "proof of concept": PoC
-  "end of file": EOF
-  "end of line": EOL
-  "out of memory": OOM
-  "null pointer exception": NPE
-  "segmentation fault": segfault
-  "test driven development": TDD
-  "test-driven development": TDD
-  "semantic versioning": semver
-  "continuous integration and continuous delivery": CI/CD
-  "continuous integration and continuous deployment": CI/CD
-  "frequently asked questions": FAQ
-  "not applicable": N/A
-  "u r not going to need it": YAGNI
-  "source directory": src
-  "source dir": src
-  "document directory": doc
-  "documents directory": docs
-  "temporary directory": tmp
-  "temp directory": tmp
-  "temp dir": tmp
-  "library directory": lib
-  "binary directory": bin
-  "distribution directory": dist
-  "package directory": pkg
-  "configuration directory": cfg
-  "config directory": cfg
-  "utility directory": util
-  "backup directory": bak
-  "include directory": incl
-  "implementation directory": impl
-  "miscellaneous directory": misc
-  "log directory": log
-  "log file": log
-  "log files": logs
-  logfile: log
-  "format string": fmt
-  "argument list": argv
-  "arguments list": args
-  "command line arguments": argv
-  "command-line arguments": argv
-  "argument vector": argv
-  "difference file": diff
-  "diff file": diff
-  "receive buffer": recv
-  "send buffer": snd
-  "carbon copy": cc
-  "carbon-copy": cc
-  "blind carbon copy": bcc
-  "blind-carbon-copy": bcc
-  "make directory": mkdir
-  "make a directory": mkdir
-  "create directory": mkdir
-  "create a directory": mkdir
-  "remove directory": rmdir
-  "remove dir": rmdir
-  "delete directory": rmdir
-  "delete dir": rmdir
-  "remove file": rm
-  "remove files": rm
-  "delete file": rm
-  "delete files": rm
-  "list files": ls
-  "list directory": ls
-  "list dir": ls
-  "list the files": ls
-  "copy file": cp
-  "copy files": cp
-  "copy a file": cp
-  "move file": mv
-  "move files": mv
-  "rename file": mv
-  "rename files": mv
-  "change directory": cd
-  "change dir": cd
-  "print working directory": pwd
-  "print work directory": pwd
-  "concatenate files": cat
-  "concatenate file": cat
-  "create empty file": touch
-  "touch a file": touch
-  "touch file": touch
-  "hard link": ln
-  "create hard link": ln
-  "make hard link": ln
-  "symbolic link": symlink
-  "soft link": symlink
-  "change permissions": chmod
-  "change file permissions": chmod
-  "change mode": chmod
-  "change file mode": chmod
-  "change owner": chown
-  "change ownership": chown
-  "change file owner": chown
-  "search in files": grep
-  "search files for": grep
-  "process status": ps
-  "process list": ps
-  "list processes": ps
-  "kill process": kill
-  "terminate process": kill
-  "end process": kill
-  "disk free": df
-  "disk free space": df
-  "free disk space": df
-  "disk usage": du
-  "directory usage": du
-  "manual page": man
-  "man page": man
-  "secure shell": ssh
-  "secure shell login": ssh
-  "superuser do": sudo
-  "run as superuser": sudo
-  "run as root": sudo
-  "also known as": aka
-  a.k.a.: aka
+phrases[154]{phrase}:
+  pull request
+  merge request
+  continuous integration
+  continuous deployment
+  work in progress
+  unit test
+  integration test
+  source control
+  version control
+  code review
+  technical debt
+  definition of done
+  minimum viable product
+  application programming interface
+  software development kit
+  domain specific language
+  continuous delivery
+  infrastructure as code
+  pull requests
+  merge requests
+  quod erat demonstrandum
+  which was to be shown
+  looks good to me
+  sounds good to me
+  please take a look
+  what do you think
+  works for me
+  if i recall correctly
+  to be determined
+  to be announced
+  estimated time of arrival
+  read the fine manual
+  read the fucking manual
+  do not repeat yourself
+  don't repeat yourself
+  you aren't gonna need it
+  you are not going to need it
+  "keep it simple, stupid"
+  proof of concept
+  end of file
+  end of line
+  out of memory
+  null pointer exception
+  segmentation fault
+  test driven development
+  test-driven development
+  semantic versioning
+  continuous integration and continuous delivery
+  continuous integration and continuous deployment
+  frequently asked questions
+  not applicable
+  u r not going to need it
+  source directory
+  source dir
+  document directory
+  documents directory
+  temporary directory
+  temp directory
+  temp dir
+  library directory
+  binary directory
+  distribution directory
+  package directory
+  configuration directory
+  config directory
+  utility directory
+  backup directory
+  include directory
+  implementation directory
+  miscellaneous directory
+  log directory
+  log file
+  log files
+  logfile
+  format string
+  argument list
+  arguments list
+  command line arguments
+  command-line arguments
+  argument vector
+  difference file
+  diff file
+  receive buffer
+  send buffer
+  carbon copy
+  carbon-copy
+  blind carbon copy
+  blind-carbon-copy
+  make directory
+  make a directory
+  create directory
+  create a directory
+  remove directory
+  remove dir
+  delete directory
+  delete dir
+  remove file
+  remove files
+  delete file
+  delete files
+  list files
+  list directory
+  list dir
+  list the files
+  copy file
+  copy files
+  copy a file
+  move file
+  move files
+  rename file
+  rename files
+  change directory
+  change dir
+  print working directory
+  print work directory
+  concatenate files
+  concatenate file
+  create empty file
+  touch a file
+  touch file
+  hard link
+  create hard link
+  make hard link
+  symbolic link
+  soft link
+  change permissions
+  change file permissions
+  change mode
+  change file mode
+  change owner
+  change ownership
+  change file owner
+  search in files
+  search files for
+  process status
+  process list
+  list processes
+  kill process
+  terminate process
+  end process
+  disk free
+  disk free space
+  free disk space
+  disk usage
+  directory usage
+  manual page
+  man page
+  secure shell
+  secure shell login
+  superuser do
+  run as superuser
+  run as root
+  also known as
+  a.k.a.
