@@ -18,7 +18,7 @@ via cheapest) + ES/FR short tense + zh|de sentence minify to **reduce** tokens
 after A–E (複合名詞 etc. are candidate labels, not a noun-only policy).
 
 Agreed human conventions (under/below→下, 凹凸, …) live under
-``ShorthandSessionEdge/ledger/conventions.json`` and are applied by **C**, not D.
+``ShorthandSessionEdge/ledger/conventions.toon`` and are applied by **C**, not D.
 """
 
 from __future__ import annotations

@@ -4,13 +4,13 @@
 Also owns filler stripping, UNIQUE_COMPACT (ascertain→ascrt etc.),
 same-language EN contractions (``I will``→``I'll``), spelled EN number
 words → digits (``three``→``3``), and the agreed-convention ledger
-(``ShorthandSessionEdge/ledger/conventions.json`` — under/below→下, furniture table→机/桌, デコボコ→凹凸, …;
+(``ShorthandSessionEdge/ledger/conventions.toon`` — under/below→下, furniture table→机/桌, デコボコ→凹凸, …;
 ambiguity gate for wavy conjunction shortenings).
 """
 
 from __future__ import annotations
 
-import argparse, importlib.util, json, re, sys, unicodedata
+import argparse, json, re, sys, unicodedata
 from pathlib import Path
 from functools import lru_cache
 # ⚡ compiled once per pattern: these loops build more patterns than re's own cache keeps (512),
@@ -21,7 +21,7 @@ _ROOT = Path(__file__).resolve().parents[1]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from shared.ledger import apply_ledger_lex  # noqa: E402
+from shared.ledger import _json_structure, apply_ledger_lex  # noqa: E402
 from shared import unicode_boundary  # noqa: E402
 _MARK_CLASS = unicode_boundary.mark_pattern()
 from shared.lex_policy import (  # noqa: E402
@@ -30,16 +30,6 @@ from shared.lex_policy import (  # noqa: E402
     apply_unique_readings,
     strip_fillers,
 )
-
-
-@lru_cache(maxsize=None)
-def _json_structure():
-    """📜 Ironmate's JSON/TOON reader, pinned in vendor.lock.json (codec beside it in vendor/ironmate/toon_format)."""
-    path = _ROOT / "vendor/ironmate/ironlib/json_structure.py"
-    spec = importlib.util.spec_from_file_location("talkcompress_json_structure", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def _read_toon(path: Path):
@@ -203,7 +193,7 @@ def compress(
     """Apply conventions then lexicon; longest-match first. Declaration lines are consumed.
 
     When ``ledger`` is True (default), apply C-owned agreed lex from
-    ``ShorthandSessionEdge/ledger/conventions.json`` (under→下, table→机, 凹凸, …).
+    ``ShorthandSessionEdge/ledger/conventions.toon`` (under→下, table→机, 凹凸, …).
 
     ``prefer_precision`` (C ambiguity gate): keep longer conjunctions such as
     ``moreover`` instead of wavy shorts like ``also``.

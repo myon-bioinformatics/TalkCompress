@@ -137,7 +137,7 @@ def test_scored_winners_match_current_emit_without_changing_it():
 
 def test_ledger_because_row_points_at_winner():
     m = _load("MorphoGrammarMinimal.morpho_grammar_minimal")
-    led = json.loads((ROOT / "ShorthandSessionEdge/ledger/conventions.json").read_text(encoding="utf-8"))
+    led = _load("shared.ledger").load_ledger()
     row = next(c for c in led["conventions"] if c["id"] == "e-conj-because")
     assert row["to"] == _entry("because")["winner"]
     for a in row["input_aliases"]:

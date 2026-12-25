@@ -12,7 +12,6 @@ from pathlib import Path
 from shared import ledger as G
 from shared import lex_policy as L
 from importlib import import_module as _load
-import json
 import re
 import sys
 import unicodedata
@@ -37,11 +36,12 @@ def test_ledger_file_exists_and_loads():
 
     path = default_ledger_path()
     assert path.is_file()
-    assert path == ROOT / "ShorthandSessionEdge" / "ledger" / "conventions.json"
+    assert path == ROOT / "ShorthandSessionEdge" / "ledger" / "conventions.toon"
     assert "ShorthandSessionEdge" in str(path)
     assert "ConvoHub" not in str(path)
     assert "DensityFacadeRoute" not in str(path)
     data = load_ledger()
+    assert path.read_text(encoding="utf-8") == G._json_structure().dump_toon(data)  # 📜 TOON original, as the writers leave it
     assert data["version"] >= 2
     assert "meta" in data
     assert data["meta"]["base_mix"] == ["en", "zh", "ja"]
@@ -66,8 +66,8 @@ def test_ledger_file_exists_and_loads():
 
 
 def test_context_gate_uses_the_declared_regex(tmp_path):
-    path = tmp_path / "ledger.json"
-    path.write_text(json.dumps({"conventions": [{
+    path = tmp_path / "ledger.toon"
+    path.write_text(G._json_structure().dump_toon({"conventions": [{
         "id": "example", "kind": "lex", "apply_layer": "C",
         "from": ["example phrase"], "to": "EP", "skip_if_re": r"\bblocked\b",
     }]}), encoding="utf-8")
@@ -76,13 +76,13 @@ def test_context_gate_uses_the_declared_regex(tmp_path):
 
 
 def test_ledger_reloads_the_same_path_after_edits(tmp_path):
-    path = tmp_path / "ledger.json"
+    path = tmp_path / "ledger.toon"
     for short in ("甲", "乙"):
-        path.write_text(json.dumps({"conventions": [{
+        path.write_text(G._json_structure().dump_toon({"conventions": [{
             "kind": "lex", "apply_layer": "C", "from": ["sample"], "to": short,
         }]}), encoding="utf-8")
         assert G.apply_ledger_lex("sample", path) == short
-    path.write_text("{}", encoding="utf-8")
+    path.write_text("version: 2\n", encoding="utf-8")
     with pytest.raises(ValueError, match="missing conventions"):
         G.apply_ledger_lex("sample", path)
 
@@ -1485,9 +1485,9 @@ sys.path.insert(0, str(ROOT))
 
 
 def _book(tmp_path: Path, src: str, to: str) -> Path:
-    p = tmp_path / "conv.json"
+    p = tmp_path / "conv.toon"
     p.write_text(
-        json.dumps(
+        G._json_structure().dump_toon(
             {"version": 1, "conventions": [
                 {"id": "t", "kind": "lex", "apply_layer": "C", "from": [src], "to": to}
             ]}

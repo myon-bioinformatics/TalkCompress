@@ -1383,7 +1383,7 @@ def test_shorthand_concepts_are_an_ontautology_corpus():
     assert corpus["schema"] == otl.CONCEPT_SCHEMA
     assert {edge["kind"] for edge in otl.concept_edges(corpus)["edges"]} == {"hasName"}  # TaxOntOy lists it
     names = otl.ConceptNames(corpus)
-    ledger = json.loads((ROOT / "ShorthandSessionEdge" / "ledger" / "conventions.json").read_text(encoding="utf-8"))
+    ledger = _load("shared.ledger").load_ledger()
     ledger_to = {row["id"]: row["to"] for row in ledger["conventions"] if row.get("kind") == "lex"}
     sections: list[str] = []
     for concept in corpus["concepts"]:
@@ -1703,7 +1703,7 @@ def _existing_shorthand_pairs() -> list[tuple[str, str, str]]:
     for name in s.list_packs():
         pairs.extend((name, long, short) for long, short in s.load_pack(name).items())
     pairs.extend(("DEFAULT_MAP", long, short) for long, short in s.DEFAULT_MAP.items())
-    ledger = json.loads((ROOT / "ShorthandSessionEdge" / "ledger" / "conventions.json").read_text(encoding="utf-8"))
+    ledger = _load("shared.ledger").load_ledger()
     for row in ledger["conventions"]:
         if row.get("kind") == "lex":
             pairs.extend((row["id"], form, row["to"]) for form in row["from"])
