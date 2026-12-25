@@ -145,7 +145,8 @@ python -S talkcompress.py snapshot --mode decode \
 ### ONTOの実変更履歴を使う自動評価
 
 通常の全体PR/push CIで、OnTautoLogy main を履歴付きで取得し、`examples/detail-propositions.json` の
-直近2版（前版・最新版）をGitから読む。各版のcommitとGit blob SHAは成果物に記録する。
+直近2版（前版・最新版、追加・変更したcommitのみ）をGitから読む。各版のcommitとGit blob SHAは成果物に記録する。
+OnTautoLogy 側が TOON 原本へ移った後も、JSON 原本の実2版を測る（TOON は JSON lexicon の入力にならない）。
 学習は前版のみ。合成した変更ではなく、実際の変更を比較する。
 `session --tokenizer all` は同じ入力について o200k_base、cl100k_base、Qwen3 の結果をまとめる。
 CIの `onto-snapshot-history` 成果物には入力のSHA-256、各tokenizerの実測/欠測理由、UTF-8、

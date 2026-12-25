@@ -1,6 +1,9 @@
-"""The two latest real revisions of an OnTautoLogy file on main, not synthetic mutations.
+"""The two latest real revisions of an OnTautoLogy JSON file on main, not synthetic mutations.
 
-The normal full CI checks out OnTautoLogy main with history. Missing tokenizers
+The normal full CI checks out OnTautoLogy main with history. The source is read
+only from commits that add or modify it, so a later TOON switch (which deletes
+the JSON path) leaves the measured JSON revisions unchanged; TOON text is not
+JSON and cannot feed the JSON lexicon. Missing tokenizers
 are recorded explicitly, never replaced by character counts. Byte recovery is
 mandatory. CI publishes the machine-readable matrix separately from JUnit.
 """
@@ -29,7 +32,7 @@ def git_blob_sha(raw):
 
 def revisions(root):
     """(label, commit) of the file's previous and latest revision on the checkout."""
-    commits = git(root, "log", "-2", "--format=%H", "--", SOURCE).decode().split()
+    commits = git(root, "log", "-2", "--format=%H", "--diff-filter=AM", "--", SOURCE).decode().split()
     assert len(commits) == 2, "OnTautoLogy main history with two revisions of the source required"
     return (("before", commits[1]), ("after", commits[0]))
 
