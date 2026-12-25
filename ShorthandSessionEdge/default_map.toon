@@ -1,0 +1,162 @@
+note: phrase (lowercase) → short form. Longer keys win via sorted replace.
+sections[5]:
+  - section: EN common
+    map:
+      "as soon as possible": ASAP
+      "for your information": FYI
+      "also known as": aka
+      a.k.a.: aka
+      "by the way": BTW
+      "in my opinion": IMO
+      "in my humble opinion": IMHO
+      "for what it's worth": FWIW
+      "to be honest": TBH
+      "laughing out loud": lol
+      "oh my god": omg
+      "I don't know": idk
+      "i don't know": idk
+      "thank you": ty
+      thanks: thx
+      "you are welcome": yw
+      "you're welcome": yw
+      "see you": cu
+      "be right back": brb
+      "talk to you later": ttyl
+      "in real life": IRL
+      "do not disturb": DND
+      please: pls
+      people: ppl
+      because: cuz
+      before: b4
+      great: gr8
+      "never mind": nvm
+      "no problem": np
+      "right now": rn
+      "what the hell": wth
+      "what the fuck": wtf
+    notes:
+      "by the way": "duplicate in the old Python dict literal: listed again under 'eng/dev + QED-style (ledger family=abbrev)' with the same short form BTW; the dict kept this first position and that value"
+  - section: expanded EN / MCP / chat
+    map:
+      "let me know": lmk
+      "to be fair": tbf
+      "in case you missed it": ICYMI
+      "too long; didn't read": TL;DR
+      "too long didnt read": TL;DR
+      "too long didn't read": TL;DR
+      "as far as i know": AFAIK
+      "as far as i can tell": AFAICT
+      "for the win": FTW
+      "on my way": omw
+      "got it": gg
+      "good game": gg
+      "pull request": PR
+      "merge request": MR
+      "continuous integration": CI
+      "continuous deployment": CD
+      "continuous delivery": CD
+      "continuous integration and continuous delivery": CI/CD
+      "continuous integration and continuous deployment": CI/CD
+      "continuous integration / continuous delivery": CI/CD
+      "continuous integration/continuous delivery": CI/CD
+      "work in progress": WIP
+      "not applicable": N/A
+      "end of day": EOD
+      "end of week": EOW
+      "end of file": EOF
+      "end of line": EOL
+      "frequently asked questions": FAQ
+  - section: eng/dev + QED-style (ledger family=abbrev)
+    map:
+      "quod erat demonstrandum": QED
+      "which was to be shown": QED
+      "which was to be demonstrated": QED
+      q.e.d.: QED
+      "looks good to me": LGTM
+      "sounds good to me": SGTM
+      "please take a look": PTAL
+      "what do you think": WDYT
+      "works for me": WFM
+      "if i recall correctly": IIRC
+      "to be determined": TBD
+      "to be announced": TBA
+      "estimated time of arrival": ETA
+      "read the fine manual": RTFM
+      "read the fucking manual": RTFM
+      "do not repeat yourself": DRY
+      "don't repeat yourself": DRY
+      "you aren't gonna need it": YAGNI
+      "you are not going to need it": YAGNI
+      "u r not going to need it": YAGNI
+      "keep it simple, stupid": KISS
+      "keep it simple stupid": KISS
+      "proof of concept": PoC
+      "minimum viable product": MVP
+      "out of memory": OOM
+      "null pointer exception": NPE
+      "segmentation fault": segfault
+      "test driven development": TDD
+      "test-driven development": TDD
+      "semantic versioning": semver
+      "point of view": POV
+      "out of office": OOO
+      "direct message": DM
+      "call me back": CMB
+      "sounds good": sg
+      "looking forward to": lft
+      "just so you know": JSYK
+      "in other words": IOW
+      "at the moment": ATM
+      "away from keyboard": AFK
+      "rolling on the floor laughing": rofl
+      "shaking my head": smh
+      "in my experience": IME
+      "your mileage may vary": YMMV
+      "fear of missing out": FOMO
+      "fear of better options": FOBO
+      "do it yourself": DIY
+      "original poster": OP
+      "thanks in advance": TIA
+      "best regards": BR
+      "kind regards": KR
+    notes:
+      "u r not going to need it": after you are→u r contraction
+  - section: JA 略語
+    map:
+      "よろしくお願いします": よろ
+      "ありがとうございます": あざす
+      "すみません": すまん
+      "承知しました": りょ
+      "了解です": りょ
+      "了解しました": りょ
+      "お疲れ様です": おつ
+      "どうでもいい": どうでも
+      "おはようございます": おは
+      "おやすみなさい": おや
+      "おめでとうございます": おめ
+      "大丈夫です": だいじょぶ
+      "問題ありません": もんな
+      "確認します": かくにん
+      "確認しました": かくにん済
+      "申し訳ございません": めんご
+      "とんでもないです": とんでも
+      "お疲れ様でした": おつ
+    notes:
+      "よろしくお願いします": "duplicate in the old Python dict literal: listed again under 'JA 略語' with the same short form よろ; the dict kept this first position and that value"
+  - section: round-4 growth
+    map:
+      "please advise": PA
+      "as discussed": AD
+      "as mentioned": AM
+      "per our conversation": perconvo
+      "looking forward to hearing from you": LFTHFY
+      "to whom it may concern": TWIMC
+      "for your reference": FYR
+      "for your consideration": FYC
+      "with regard to": WRT
+      "with respect to": WRT
+      "on the other hand": OTOH
+      "at this time": ATM
+      "as soon as you can": ASAYC
+    notes:
+      "per our conversation": was POC; PoC reserved for proof of concept

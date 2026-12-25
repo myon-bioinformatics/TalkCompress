@@ -1653,9 +1653,8 @@ def _existing_shorthand_pairs() -> list[tuple[str, str, str]]:
     """(source, long, short) over every pack, DEFAULT_MAP and every ledger lex row."""
     s = _load("ShorthandSessionEdge.shorthand_session_edge")
     pairs: list[tuple[str, str, str]] = []
-    for path in sorted((ROOT / "ShorthandSessionEdge" / "packs").glob("*.json")):
-        for long, short in json.loads(path.read_text(encoding="utf-8"))["map"].items():
-            pairs.append((path.stem, long, short))
+    for name in s.list_packs():
+        pairs.extend((name, long, short) for long, short in s.load_pack(name).items())
     pairs.extend(("DEFAULT_MAP", long, short) for long, short in s.DEFAULT_MAP.items())
     ledger = json.loads((ROOT / "ShorthandSessionEdge" / "ledger" / "conventions.json").read_text(encoding="utf-8"))
     for row in ledger["conventions"]:

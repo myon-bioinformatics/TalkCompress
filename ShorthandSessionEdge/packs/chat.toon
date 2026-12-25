@@ -1,0 +1,57 @@
+map:
+  "direct message": DM
+  "group chat": GC
+  "voice message": VM
+  "read receipt": RR
+  "status update": SU
+  "talk to you soon": ttys
+  "catch you later": cyl
+  "no worries": nw
+  "all good": ag
+  "fair enough": fe
+  "makes sense": ms
+  "long story short": LSS
+  "bottom line": BL
+  "circle back": CB
+  "touch base": TB
+  "sync up": sync
+  "follow up": FU
+  "action item": AI
+  "next steps": NS
+  "heads up": HU
+  "typing indicator": TI
+  timestamp: TS
+  "chat message": MSG
+  "chat reply": RPLY
+  thread: THR
+  attachment: ATT
+  "quoted message": QT
+  "emoji reaction": RXN
+  "unread messages": UNR
+  speaker: SPKR
+  "conversation history": CONV
+  "augmented triad": aug
+  "augmented chord": aug
+  "diminished triad": dim
+  "diminished chord": dim
+  "diminished seventh": dim7
+  "suspended chord": sus
+  "suspended fourth": sus4
+  "suspended second": sus2
+  "added ninth": add9
+  "added 9th": add9
+  "major triad": maj
+  "major chord": maj
+  "major seventh": maj7
+  "minor triad": min
+  "minor chord": min
+  "minor seventh": min7
+  fortissimo: ff
+  pianissimo: pp
+  "mezzo forte": mf
+  "mezzo piano": mp
+  sforzando: sfz
+  crescendo: cresc
+  ritardando: rit
+  pizzicato: pizz
+  arpeggio: arp
