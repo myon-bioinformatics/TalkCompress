@@ -131,8 +131,8 @@ def load_profile(name: str | None = None, path: str | None = None) -> dict[str, 
         raise SystemExit("profile requires --profile NAME or --profile-file PATH")
     if not p.is_file():
         raise SystemExit(f"profile not found: {p}")
-    from shared.ledger import _json_structure
-    data = _json_structure().parse_toon(p.read_text(encoding="utf-8"))
+    from shared import json_structure
+    data = json_structure().parse_toon(p.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
         raise SystemExit(f"profile must be a TOON object: {p}")
     # drop documentation-only keys
@@ -240,21 +240,10 @@ def apply_window(
     out = list(rows)
     if window is not None and window >= 0:
         if keep_system:
-            systems = [r for r in out if _is_system(r)]
-            nonsys = [r for r in out if not _is_system(r)]
-            nonsys = nonsys[-window:] if window > 0 else []
-            # preserve relative order: systems in original positions among kept nonsys
-            # simpler: all systems first (stable among themselves) then last N nonsys
-            # Better: filter to systems ∪ last-window nonsys keeping original order
-            keep_ids = set(id(r) for r in systems) | set(id(r) for r in nonsys)
-            # recompute nonsys by index from end
+            # system rows keep their places; of the rest only the last `window` stay, in original order
             nonsys_idx = [i for i, r in enumerate(out) if not _is_system(r)]
             keep_nonsys = set(nonsys_idx[-window:] if window > 0 else [])
-            out = [
-                r
-                for i, r in enumerate(out)
-                if _is_system(r) or i in keep_nonsys
-            ]
+            out = [r for i, r in enumerate(out) if _is_system(r) or i in keep_nonsys]
         else:
             out = out[-window:] if window > 0 else []
 

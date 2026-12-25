@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 from scripts import svg_l3_bench as bench  # noqa: E402
 
 
-from shared import load_vendored
+from shared import json_structure, load_vendored
 
 
 _cli_args = load_vendored("talkcompress_cli_args", "vendor/cli_args.py")
@@ -22,7 +22,7 @@ run_command = _cli_args.run_command
 WORKFLOW = ROOT / ".github/workflows/svg-l3-matrix.yml"
 from talklib.fetch_l3_model import load as _load_catalog  # noqa: E402
 MODELS = _load_catalog()
-_TOON = load_vendored("talkcompress_json_structure", "vendor/ironmate/ironlib/json_structure.py")
+_TOON = json_structure()
 # 📜 the provider reads the catalog with Ironmate's pinned TOON reader, staged beside it
 _READER = ("shared/__init__.py", "vendor/cli_args.py", "vendor/ironmate/ironlib/json_structure.py",
            *(p.relative_to(ROOT).as_posix() for p in sorted((ROOT / "vendor/ironmate/toon_format").glob("*.py"))))

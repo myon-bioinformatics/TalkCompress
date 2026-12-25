@@ -17,8 +17,7 @@ CATALOG = ROOT / "shared/l3_models.toon"
 
 def load() -> dict:
     """📜 The model catalog's TOON original, read with Ironmate's pinned reader."""
-    load_vendored = runpy.run_path(str(ROOT / "shared/__init__.py"))["load_vendored"]
-    reader = load_vendored("talkcompress_json_structure", "vendor/ironmate/ironlib/json_structure.py")
+    reader = runpy.run_path(str(ROOT / "shared/__init__.py"))["json_structure"]()
     return reader.parse_toon(CATALOG.read_text(encoding="utf-8"))
 
 

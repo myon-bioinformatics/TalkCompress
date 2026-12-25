@@ -21,8 +21,8 @@ _ROOT = Path(__file__).resolve().parents[1]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from shared.ledger import _json_structure, apply_ledger_lex  # noqa: E402
-from shared import unicode_boundary  # noqa: E402
+from shared import json_structure, unicode_boundary  # noqa: E402
+from shared.ledger import apply_ledger_lex  # noqa: E402
 _MARK_CLASS = unicode_boundary.mark_pattern()
 from shared.lex_policy import (  # noqa: E402
     apply_en_contractions,
@@ -33,7 +33,7 @@ from shared.lex_policy import (  # noqa: E402
 
 
 def _read_toon(path: Path):
-    return _json_structure().parse_toon(path.read_text(encoding="utf-8"))
+    return json_structure().parse_toon(path.read_text(encoding="utf-8"))
 
 
 # 📜 default_map.toon is the original: one OnTautoLogy concept corpus (ontautology-concepts/1). Each concept row
@@ -154,7 +154,7 @@ class Session:
 
     def save(self, path: str | Path) -> None:
         """📜 Write the session's conventions as TOON (dump_toon refuses anything that would not read back the same)."""
-        Path(path).write_text(_json_structure().dump_toon({"conventions": self.conventions}), encoding="utf-8")
+        Path(path).write_text(json_structure().dump_toon({"conventions": self.conventions}), encoding="utf-8")
 
     def load(self, path: str | Path) -> None:
         """Read the 📜 TOON session ``save`` writes (``conventions`` object; a flat ``long: short`` file too)."""
@@ -175,7 +175,7 @@ class Session:
 
     def export_lexicon_to(self, path: str | Path) -> None:
         """📜 Write the effective map as a TOON lexicon (``--lexicon`` reads it back)."""
-        Path(path).write_text(_json_structure().dump_toon(self.export_lexicon()), encoding="utf-8")
+        Path(path).write_text(json_structure().dump_toon(self.export_lexicon()), encoding="utf-8")
 
 
 def compress(

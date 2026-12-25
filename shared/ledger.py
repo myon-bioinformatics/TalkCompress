@@ -45,7 +45,7 @@ Breakdown (``breakdown``, 内訳): one flat compact string on ``kind=lex`` — p
 
 from __future__ import annotations
 
-import importlib.util, json, re, sys
+import json, re, sys
 from functools import lru_cache; from pathlib import Path; from typing import Any
 # ⚡ compiled once per pattern: these loops build more patterns than re's own cache keeps (512),
 # so re.sub / re.search recompiled on almost every call (95% of the pipeline's time)
@@ -53,20 +53,10 @@ _rx = lru_cache(maxsize=8192)(re.compile)
 
 if __name__ == '__main__' and not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from shared import unicode_boundary
+from shared import json_structure, unicode_boundary
 
 _ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_LEDGER_PATH = _ROOT / "ShorthandSessionEdge" / "ledger" / "conventions.toon"
-
-
-@lru_cache(maxsize=None)
-def _json_structure():
-    """📜 Ironmate's JSON/TOON reader and writer, pinned in vendor.lock.json (codec beside it in vendor/ironmate/toon_format)."""
-    path = _ROOT / "vendor/ironmate/ironlib/json_structure.py"
-    spec = importlib.util.spec_from_file_location("talkcompress_json_structure", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 # --- Dual metrics (token = B, bit = E); C records both on lex registration -----
 
@@ -763,7 +753,7 @@ def default_ledger_path() -> Path:
 
 def _write_ledger(p: Path, data: dict[str, Any]) -> None:
     """📜 Write the ledger as TOON (dump_toon refuses anything that would not read back the same)."""
-    p.write_text(_json_structure().dump_toon(data), encoding="utf-8")
+    p.write_text(json_structure().dump_toon(data), encoding="utf-8")
 
 
 def _checked(data: Any, p: Path) -> dict[str, Any]:
@@ -777,13 +767,13 @@ def _checked(data: Any, p: Path) -> dict[str, Any]:
 def load_ledger(path: str | Path | None = None) -> dict[str, Any]:
     """Load the ShorthandSessionEdge conventions ledger (📜 TOON original, source of truth under C)."""
     p = Path(path) if path is not None else DEFAULT_LEDGER_PATH
-    return _checked(_json_structure().parse_toon(p.read_text(encoding="utf-8")), p)
+    return _checked(json_structure().parse_toon(p.read_text(encoding="utf-8")), p)
 
 
 @lru_cache(maxsize=4)
 def _parsed_once(text: str) -> Any:
     """⚡ apply_ledger_lex runs per line and only reads the rows: each ledger text is parsed once (an edit is new text)."""
-    return _json_structure().parse_toon(text)
+    return json_structure().parse_toon(text)
 
 
 def list_conventions(
