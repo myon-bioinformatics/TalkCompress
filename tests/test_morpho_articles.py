@@ -18,7 +18,6 @@ from MorphoGrammarMinimal.morpho_grammar_minimal import strip_articles
 from pathlib import Path
 import importlib.util
 import inspect
-import sys
 import unicodedata
 
 import pytest

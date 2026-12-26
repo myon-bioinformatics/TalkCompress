@@ -16,7 +16,6 @@ from ShorthandSessionEdge.shorthand_session_edge import _apply_map
 from ShorthandSessionEdge.shorthand_session_edge import expand
 from pathlib import Path
 from ShorthandSessionEdge.shorthand_session_edge import compress
-import subprocess
 import sys
 import unicodedata
 

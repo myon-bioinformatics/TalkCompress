@@ -17,7 +17,6 @@ from importlib import import_module as load
 import ast
 import importlib.util
 import re
-import sys
 import typing
 import unicodedata
 
