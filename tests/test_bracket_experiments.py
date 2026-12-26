@@ -15,6 +15,7 @@ from talklib import corpus as text_corpus
 
 import pytest
 
+from tests._helpers import isolated_env
 from shared import load_vendored
 
 run_cli = load_vendored("talkcompress_cli_args", "vendor/cli_args.py").run_cli
@@ -259,7 +260,6 @@ def _bracket_relocation_cases():
 def bracket_relocation_batch(selected_relocation_parameters):
     """Run selected factor cases using one deterministic baseline per source set."""
     from functools import partial
-    import os
     from shared import load_vendored
 
     xp = load_vendored("talkcompress_xprobe", "vendor/xprobe.py")
@@ -355,8 +355,7 @@ print(json.dumps({"rows": rows, "corpus": corpus}, sort_keys=True, ensure_ascii=
     def observe(workspace, placements, *, codes, allowed_codes):
         cwd = workspace / "empty"
         cwd.mkdir()
-        env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ}
-        env.update({key: str(cwd) for key in ("HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR")})
+        env = isolated_env(cwd)
         result = cli.run_command_bytes(
             cli.Command((sys.executable, "-I", "-S", "-B", "-c", code,
                          str(workspace), str(placements[consumer]), str(placements[provider]),
@@ -501,7 +500,6 @@ def test_relocation_bracket_dependency_rejects_invalid_deletion(tmp_path):
 def bracket_cli_relocation_batch(selected_relocation_parameters):
     """Exercise lazy CLI imports using one baseline for the selected cases."""
     from functools import partial
-    import os
     from shared import load_vendored
 
     xp = load_vendored("talkcompress_xprobe", "vendor/xprobe.py")
@@ -571,8 +569,7 @@ print(json.dumps(outputs, sort_keys=True, ensure_ascii=True))
     def observe(workspace, placements, *, codes, observations, allowed_codes):
         cwd = workspace / "empty"
         cwd.mkdir()
-        env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ}
-        env.update({key: str(cwd) for key in ("HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR")})
+        env = isolated_env(cwd)
         result = cli.run_command_bytes(
             cli.Command((sys.executable, "-I", "-S", "-B", "-c", code, str(workspace),
                          str(placements["talklib/bracket_chunk.py"].parent), str(placements[asset]))),
