@@ -1,13 +1,13 @@
 """弱支援スクリプトの o200k 実測表を生成する（計測専用。バンクには実装しない）。
 
 出典: Tatoeba (https://tatoeba.org) CC BY 2.0 FR。各行に作者と文 URL を記録。
-再現: uv run --no-project --with tiktoken==0.14.0 python docs/o200k-lookup/weak-scripts/probe.py
+再現: uv run --no-project --with tiktoken==0.14.0 python scripts/weak_scripts_probe.py
 """
 import json, pathlib, sys, unicodedata
 import tiktoken
 
-D = pathlib.Path(__file__).resolve().parent
-R = D.parents[2]
+R = pathlib.Path(__file__).resolve().parents[1]
+D = R / "docs/o200k-lookup/weak-scripts"
 sys.path.insert(0, str(R))
 from TokenCostHeuristic.token_cost_heuristic import estimate_tokens
 

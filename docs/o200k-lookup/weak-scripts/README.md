@@ -3,7 +3,7 @@
 - 目的: o200k が弱支援スクリプトを異常に安く数えるか、圧縮の素材として大量投入しやすいかを実文で確認する。
 - 出典: [Tatoeba](https://tatoeba.org) の実文と英訳のみ（CC BY 2.0 FR）。各行に作者と `https://tatoeba.org/sentences/show/<id>` を記録。文の自作・言い換えはしていない。
 - 計測: tiktoken 0.14.0 / `o200k_base`、`estimate_tokens` は main `84e5dca`。スコアは o200k トークン優先、次にバイト。
-- 再現: `uv run --no-project --with tiktoken==0.14.0 python docs/o200k-lookup/weak-scripts/probe.py`
+- 再現: `uv run --no-project --with tiktoken==0.14.0 python scripts/weak_scripts_probe.py`
 - 対象: ar / ur（Arab）、hi（Deva）、bn（Beng）、th、ko、hy、ka、am（Ethi）、bo（Tibt）、ge100m 勝者 0 件の ru / id / tr / vi。各 3 文。
 
 ## 結果（3 文合計、o200k、原文 / Tatoeba 英訳）
