@@ -435,6 +435,71 @@ def ensure_lex_metrics(convention: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def _upsert(data: dict[str, Any], by_id: dict[str, int], row: dict[str, Any]) -> str:
+    """Put ``row`` in the conventions, over a row with the same id (its extra keys kept)."""
+    cid = str(row["id"])
+    if cid in by_id:
+        idx = by_id[cid]
+        data["conventions"][idx] = {**data["conventions"][idx], **row}
+    else:
+        data["conventions"].append(row)
+        by_id[cid] = len(data["conventions"]) - 1
+    return cid
+
+
+def _sync_lex(
+    path: str | Path | None,
+    rows: list[dict[str, Any]],
+    policies: list[dict[str, Any]],
+    *,
+    skip_zero_utf8: bool,
+) -> tuple[Path, dict[str, Any], list[str], list[str], list[str]]:
+    """Load the ledger and upsert spec ``rows`` (with dual metrics) and ``policies``.
+
+    A row whose utf8 bit delta is ≥ 0 is skipped when ``skip_zero_utf8``.
+    Returns the path, the data and the upserted / skipped / policy ids.
+    """
+    p = Path(path) if path is not None else DEFAULT_LEDGER_PATH
+    data = load_ledger(p)
+    by_id = {
+        str(c.get("id")): i
+        for i, c in enumerate(data["conventions"])
+        if isinstance(c, dict) and c.get("id")
+    }
+    skipped: list[str] = []
+    upserted: list[str] = []
+    for row in rows:
+        filled = ensure_lex_metrics(row)
+        utf8 = (filled.get("metrics") or {}).get("bit", {}).get("utf8") or {}
+        delta = utf8.get("delta")
+        if skip_zero_utf8 and isinstance(delta, int) and delta >= 0:
+            skipped.append(str(filled["id"]))
+            continue
+        upserted.append(_upsert(data, by_id, filled))
+    policy_ids = [_upsert(data, by_id, dict(prow)) for prow in policies]
+    return p, data, upserted, skipped, policy_ids
+
+
+def _replace_note(data: dict[str, Any], prefix: str, note: str) -> None:
+    """Keep ``note`` as the only meta note that starts with ``prefix``."""
+    notes = data.setdefault("meta", {}).setdefault("notes", [])
+    if isinstance(notes, list):
+        notes[:] = [n for n in notes if not (isinstance(n, str) and n.startswith(prefix))]
+        notes.append(note)
+
+
+def _finish(p: Path, data: dict[str, Any], write: bool) -> dict[str, Any]:
+    """Bump ``version`` to ≥2 and write the ledger when ``write``."""
+    ver = data.get("version", 1)
+    try:
+        data["version"] = max(int(ver), 2)
+    except (TypeError, ValueError):
+        data["version"] = 2
+    if write:
+        _write_ledger(p, data)
+    return data
+
+
 def sync_abbrev_contraction_lex(
     path: str | Path | None = None,
     *,
@@ -450,35 +515,9 @@ def sync_abbrev_contraction_lex(
     """
     from shared.lex_policy import en_contraction_ledger_rows
 
-    p = Path(path) if path is not None else DEFAULT_LEDGER_PATH
-    data = load_ledger(p)
-    by_id = {
-        str(c.get("id")): i
-        for i, c in enumerate(data["conventions"])
-        if isinstance(c, dict) and c.get("id")
-    }
-    skipped: list[str] = []
-    upserted: list[str] = []
-    for row in en_contraction_ledger_rows():
-        filled = ensure_lex_metrics(row)
-        utf8 = (filled.get("metrics") or {}).get("bit", {}).get("utf8") or {}
-        delta = utf8.get("delta")
-        if skip_zero_utf8 and isinstance(delta, int) and delta >= 0:
-            skipped.append(str(filled["id"]))
-            continue
-        cid = str(filled["id"])
-        if cid in by_id:
-            # Preserve any extra keys; overwrite core + metrics from live spec.
-            idx = by_id[cid]
-            old = data["conventions"][idx]
-            merged = dict(old)
-            for k, v in filled.items():
-                merged[k] = v
-            data["conventions"][idx] = merged
-        else:
-            data["conventions"].append(filled)
-            by_id[cid] = len(data["conventions"]) - 1
-        upserted.append(cid)
+    p, data, upserted, skipped, _ = _sync_lex(
+        path, en_contraction_ledger_rows(), [], skip_zero_utf8=skip_zero_utf8
+    )
 
     # Tag existing abbrev-bucket rows (acronyms + latin shorts)
     latin_ids = {
@@ -518,14 +557,7 @@ def sync_abbrev_contraction_lex(
         "skipped_nonshrink_utf8": skipped,
         "source": "shared.lex_policy.EN_CONTRACTION_SPEC",
     }
-    ver = data.get("version", 1)
-    try:
-        data["version"] = max(int(ver), 2)
-    except (TypeError, ValueError):
-        data["version"] = 2
-    if write:
-        _write_ledger(p, data)
-    return data
+    return _finish(p, data, write)
 
 
 def sync_emoji_lex(
@@ -542,84 +574,25 @@ def sync_emoji_lex(
     """
     from shared.lex_policy import emoji_ledger_rows, emoji_policy_rows
 
-    p = Path(path) if path is not None else DEFAULT_LEDGER_PATH
-    data = load_ledger(p)
-    by_id = {
-        str(c.get("id")): i
-        for i, c in enumerate(data["conventions"])
-        if isinstance(c, dict) and c.get("id")
-    }
-    skipped: list[str] = []
-    upserted: list[str] = []
-    for row in emoji_ledger_rows():
-        filled = ensure_lex_metrics(row)
-        utf8 = (filled.get("metrics") or {}).get("bit", {}).get("utf8") or {}
-        delta = utf8.get("delta")
-        if skip_zero_utf8 and isinstance(delta, int) and delta >= 0:
-            skipped.append(str(filled["id"]))
-            continue
-        cid = str(filled["id"])
-        if cid in by_id:
-            idx = by_id[cid]
-            old = data["conventions"][idx]
-            merged = dict(old)
-            for k, v in filled.items():
-                merged[k] = v
-            data["conventions"][idx] = merged
-        else:
-            data["conventions"].append(filled)
-            by_id[cid] = len(data["conventions"]) - 1
-        upserted.append(cid)
-
-    policy_ids: list[str] = []
-    for prow in emoji_policy_rows():
-        cid = str(prow["id"])
-        if cid in by_id:
-            idx = by_id[cid]
-            merged = dict(data["conventions"][idx])
-            for k, v in prow.items():
-                merged[k] = v
-            data["conventions"][idx] = merged
-        else:
-            data["conventions"].append(dict(prow))
-            by_id[cid] = len(data["conventions"]) - 1
-        policy_ids.append(cid)
-
-    meta = data.setdefault("meta", {})
-    notes = meta.setdefault("notes", [])
-    emoji_note = (
+    p, data, upserted, skipped, policy_ids = _sync_lex(
+        path, emoji_ledger_rows(), emoji_policy_rows(), skip_zero_utf8=skip_zero_utf8
+    )
+    # Drop older emoji note variants so the pivot/priority wording is sole.
+    _replace_note(data, "family=emoji", (
         "family=emoji (C-only): ML aliases → pivot (default EN; JA ok) → emoji via "
         "EMOJI_SPEC; ledger rows record pivot/pivot_lang; ledger_apply=true "
         "(two-step apply). Adoption rule (o200k, mid-sentence leading-space): the "
         "emoji must cost fewer tokens than the EN pivot, or tie on tokens with "
         "strictly fewer utf8 bytes (tokens first, then bytes). Rejected emoji/symbols are memo-only in "
         "docs/emoji-symbols-notes.md, not ledger rows."
-    )
-    # Drop older emoji note variants so the pivot/priority wording is sole.
-    if isinstance(notes, list):
-        notes[:] = [
-            n
-            for n in notes
-            if not (
-                isinstance(n, str)
-                and n.startswith("family=emoji")
-            )
-        ]
-        notes.append(emoji_note)
-    meta["emoji_sync"] = {
+    ))
+    data["meta"]["emoji_sync"] = {
         "upserted": upserted,
         "skipped_nonshrink_utf8": skipped,
         "policies": policy_ids,
         "source": "shared.lex_policy.EMOJI_SPEC",
     }
-    ver = data.get("version", 1)
-    try:
-        data["version"] = max(int(ver), 2)
-    except (TypeError, ValueError):
-        data["version"] = 2
-    if write:
-        _write_ledger(p, data)
-    return data
+    return _finish(p, data, write)
 
 
 def sync_symbol_lex(
@@ -635,78 +608,22 @@ def sync_symbol_lex(
     """
     from shared.lex_policy import emoji_policy_rows, symbol_ledger_rows
 
-    p = Path(path) if path is not None else DEFAULT_LEDGER_PATH
-    data = load_ledger(p)
-    by_id = {
-        str(c.get("id")): i
-        for i, c in enumerate(data["conventions"])
-        if isinstance(c, dict) and c.get("id")
-    }
-    skipped: list[str] = []
-    upserted: list[str] = []
-    for row in symbol_ledger_rows():
-        filled = ensure_lex_metrics(row)
-        utf8 = (filled.get("metrics") or {}).get("bit", {}).get("utf8") or {}
-        delta = utf8.get("delta")
-        if skip_zero_utf8 and isinstance(delta, int) and delta >= 0:
-            skipped.append(str(filled["id"]))
-            continue
-        cid = str(filled["id"])
-        if cid in by_id:
-            idx = by_id[cid]
-            old = data["conventions"][idx]
-            merged = dict(old)
-            for k, v in filled.items():
-                merged[k] = v
-            data["conventions"][idx] = merged
-        else:
-            data["conventions"].append(filled)
-            by_id[cid] = len(data["conventions"]) - 1
-        upserted.append(cid)
-
-    policy_ids: list[str] = []
-    for prow in emoji_policy_rows():
-        cid = str(prow["id"])
-        if cid in by_id:
-            idx = by_id[cid]
-            merged = dict(data["conventions"][idx])
-            for k, v in prow.items():
-                merged[k] = v
-            data["conventions"][idx] = merged
-        else:
-            data["conventions"].append(dict(prow))
-            by_id[cid] = len(data["conventions"]) - 1
-        policy_ids.append(cid)
-
-    meta = data.setdefault("meta", {})
-    notes = meta.setdefault("notes", [])
-    symbol_note = (
+    p, data, upserted, skipped, policy_ids = _sync_lex(
+        path, symbol_ledger_rows(), emoji_policy_rows(), skip_zero_utf8=skip_zero_utf8
+    )
+    _replace_note(data, "family=symbol", (
         "family=symbol (C-only): open math/symbol shortenings not in E closed POS "
         "(≠ ∞ ± % ° ⇒ ⇔ ∝ √ × ÷ …). Prefer over emoji when meaning is clear "
         "(policy-short-form-priority). Skip E-owned ~/≒/= /≥/≤/∴/cuz/∀. Dual "
         "metrics; utf8 must shrink. Cross-lang cheapest via select_cheapest_form."
-    )
-    if isinstance(notes, list):
-        notes[:] = [
-            n
-            for n in notes
-            if not (isinstance(n, str) and n.startswith("family=symbol"))
-        ]
-        notes.append(symbol_note)
-    meta["symbol_sync"] = {
+    ))
+    data["meta"]["symbol_sync"] = {
         "upserted": upserted,
         "skipped_nonshrink_utf8": skipped,
         "policies": policy_ids,
         "source": "shared.lex_policy.SYMBOL_SPEC",
     }
-    ver = data.get("version", 1)
-    try:
-        data["version"] = max(int(ver), 2)
-    except (TypeError, ValueError):
-        data["version"] = 2
-    if write:
-        _write_ledger(p, data)
-    return data
+    return _finish(p, data, write)
 
 
 def backfill_ledger_metrics(
@@ -730,21 +647,8 @@ def backfill_ledger_metrics(
     notes = meta.setdefault("notes", [])
     if isinstance(notes, list) and note not in notes:
         notes.append(note)
-    new_conventions: list[Any] = []
-    for c in data["conventions"]:
-        if not isinstance(c, dict):
-            new_conventions.append(c)
-            continue
-        new_conventions.append(ensure_lex_metrics(c))
-    data["conventions"] = new_conventions
-    ver = data.get("version", 1)
-    try:
-        data["version"] = max(int(ver), 2)
-    except (TypeError, ValueError):
-        data["version"] = 2
-    if write:
-        _write_ledger(p, data)
-    return data
+    data["conventions"] = [ensure_lex_metrics(c) if isinstance(c, dict) else c for c in data["conventions"]]
+    return _finish(p, data, write)
 
 
 def default_ledger_path() -> Path:
@@ -993,33 +897,19 @@ def main(argv: list[str] | None = None) -> int:
         help="with --validate-metrics: warn only (exit 0) instead of strict fail",
     )
     args = p.parse_args(argv)
-    if args.sync_contractions:
-        data = sync_abbrev_contraction_lex(args.path, write=True)
-        info = (data.get("meta") or {}).get("abbrev_sync") or {}
-        print(
-            f"synced abbrev contractions upserted={info.get('upserted')} "
-            f"skipped_utf8={info.get('skipped_nonshrink_utf8')} "
-            f"→ {args.path or DEFAULT_LEDGER_PATH}"
-        )
-        return 0
-    if args.sync_emoji:
-        data = sync_emoji_lex(args.path, write=True)
-        info = (data.get("meta") or {}).get("emoji_sync") or {}
-        print(
-            f"synced emoji upserted={info.get('upserted')} "
-            f"skipped_utf8={info.get('skipped_nonshrink_utf8')} "
-            f"→ {args.path or DEFAULT_LEDGER_PATH}"
-        )
-        return 0
-    if args.sync_symbol:
-        data = sync_symbol_lex(args.path, write=True)
-        info = (data.get("meta") or {}).get("symbol_sync") or {}
-        print(
-            f"synced symbol upserted={info.get('upserted')} "
-            f"skipped_utf8={info.get('skipped_nonshrink_utf8')} "
-            f"→ {args.path or DEFAULT_LEDGER_PATH}"
-        )
-        return 0
+    for flag, sync, key, label in (
+        (args.sync_contractions, sync_abbrev_contraction_lex, "abbrev_sync", "abbrev contractions"),
+        (args.sync_emoji, sync_emoji_lex, "emoji_sync", "emoji"),
+        (args.sync_symbol, sync_symbol_lex, "symbol_sync", "symbol"),
+    ):
+        if flag:
+            info = (sync(args.path, write=True).get("meta") or {}).get(key) or {}
+            print(
+                f"synced {label} upserted={info.get('upserted')} "
+                f"skipped_utf8={info.get('skipped_nonshrink_utf8')} "
+                f"→ {args.path or DEFAULT_LEDGER_PATH}"
+            )
+            return 0
     if args.backfill_metrics:
         data = backfill_ledger_metrics(args.path, write=True)
         n_lex = sum(1 for c in data["conventions"] if isinstance(c, dict) and c.get("kind") == "lex")
