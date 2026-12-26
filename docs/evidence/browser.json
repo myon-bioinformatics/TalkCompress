@@ -1,39 +1,39 @@
 {
   "schema": "btk-evidence-gif/2",
   "gif": "browser.gif",
-  "bytes": 610695,
-  "sha256": "b919f15e40d61b826ed7d6d5a74484f2fc51bd56ebffcc6d85d3c8f6c5a99824",
-  "frames": 18,
+  "bytes": 571972,
+  "sha256": "63ebb1bdd98640b859b12330e4308bcfbd733ad95057959861ce69127926a679",
+  "frames": 21,
   "canvas": "720x512",
   "browser": "chromium 159.0.8154.58",
   "executable": {
     "source": "system",
     "path": "/usr/bin/google-chrome"
   },
-  "recorded": "2026-12-24",
-  "commit": "4f78a234c44f08c97957613bcf78f4daa5f53a85",
+  "recorded": "2026-12-26",
+  "commit": "57bdcccc97303769ed75bb0ad0ca41aefb06cb6a",
   "stills": {
     "dir": null,
     "files": []
   },
   "encoder": {
     "module": "PySaiyanWeBoo gif.js",
-    "web_ui": "c44d75c90d72f328c1006f331ee58af866c6e88d",
-    "bytes": 610695,
-    "frames": 18,
-    "colors": 127,
+    "web_ui": "2d96ff39471361742dee5c96840afdc254c0787a",
+    "bytes": 571972,
+    "frames": 21,
+    "colors": 63,
     "thin": 0,
-    "attempts": 2,
-    "stored": 18,
+    "attempts": 3,
+    "stored": 21,
     "merged": 0,
-    "buckets": 16632,
+    "buckets": 17925,
     "overBudget": false,
-    "encodeMs": 551,
-    "images": 9,
+    "encodeMs": 767,
+    "images": 12,
     "reused": 0,
     "patches": 0,
     "synthesized": 9,
-    "capture_s": 4.6
+    "capture_s": 14.1
   },
   "limits": {
     "colors": 255,
@@ -42,13 +42,13 @@
     "last_hold_ms": 2000
   },
   "transfer": {
-    "screenshots": 9,
-    "png_bytes": 998853,
+    "screenshots": 12,
+    "png_bytes": 1292161,
     "identical": 0,
     "patches": 0,
     "calls": 2,
-    "sent_bytes": 1331816,
-    "gif_bytes": 610695
+    "sent_bytes": 1722892,
+    "gif_bytes": 571972
   },
   "mapped": [],
   "summary": {
@@ -61,17 +61,19 @@
       "url": "/index.html",
       "viewport": "1280x800",
       "steps": [
+        "click .ui-accordion>details:has-text(\"📊 層ごとに比べる\")>summary",
         "🔲 📊 層ごとの縮み",
-        "🔍 .ui-card:has-text(\"📊 層ごとに比べる\") >> pre",
+        "🔍 .ui-accordion>details:has-text(\"📊 層ごとに比べる\") >> pre",
         "scroll 100000",
+        "click .ui-accordion>details:has-text(\"🎯 予算まで縮める\")>summary",
         "🔲 🎯 100→44 文字",
-        "🔍 .ui-card:has-text(\"🎯 予算まで縮める\") >> pre"
+        "🔍 .ui-accordion>details:has-text(\"🎯 予算まで縮める\") >> pre"
       ],
       "status": "pass",
       "errors": [],
       "allowed": [],
       "external": [],
-      "generator": "pysaiyanweboo c44d75c90d72f328c1006f331ee58af866c6e88d",
+      "generator": "pysaiyanweboo 2d96ff39471361742dee5c96840afdc254c0787a",
       "overlay": null
     },
     {
@@ -79,14 +81,15 @@
       "url": "/index.html",
       "viewport": "392x848",
       "steps": [
+        "click .ui-accordion>details:has-text(\"🎯 予算まで縮める\")>summary",
         "🔲 🎯 100→44 文字",
-        "🔍 .ui-card:has-text(\"🎯 予算まで縮める\") >> pre"
+        "🔍 .ui-accordion>details:has-text(\"🎯 予算まで縮める\") >> pre"
       ],
       "status": "pass",
       "errors": [],
       "allowed": [],
       "external": [],
-      "generator": "pysaiyanweboo c44d75c90d72f328c1006f331ee58af866c6e88d",
+      "generator": "pysaiyanweboo 2d96ff39471361742dee5c96840afdc254c0787a",
       "overlay": null
     }
   ],
