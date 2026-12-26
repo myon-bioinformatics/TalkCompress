@@ -45,6 +45,7 @@ heavy = [
     "tests/test_pd_corpus_extended.py",
     "tests/test_morpho_articles.py",
     "tests/test_roundtrip_gates.py",
+    "tests/test_morpho_text_safety.py",
 ]
 
 [tool.nagoyaction.pytest.suites]
