@@ -6,6 +6,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
+
+def isolated_env(home) -> dict[str, str]:
+    """Child environment: only SYSTEMROOT / WINDIR from this process; HOME, USERPROFILE and the temp dirs at ``home``."""
+    import os
+
+    env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ}
+    env.update({key: str(home) for key in ("HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR")})
+    return env
+
 def ns(**kwargs):
     """Namespace for DensityFacadeRoute transform helpers (結合テスト用)."""
     from DensityFacadeRoute import density_facade_route as c

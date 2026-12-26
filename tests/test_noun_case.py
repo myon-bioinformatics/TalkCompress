@@ -222,7 +222,6 @@ def test_mark_c_sharp_s_growth_keeps_surroundings():
 def test_noun_case_mutations_in_declared_snapshot(tmp_path, record_property):
     """Real domain checks, without modifying the checkout or counting runner errors."""
     import json
-    import os
     import sys
     import tempfile
     from shared import load_vendored
@@ -280,6 +279,8 @@ print("accepted")
 """
 
     def check(candidate):
+        from tests._helpers import isolated_env  # local: the staged copy of this file is run without tests/_helpers.py
+
         with tempfile.TemporaryDirectory(dir=tmp_path) as directory:
             root = Path(directory).resolve()
             for name, data in originals.items():
@@ -288,8 +289,7 @@ print("accepted")
                 path.write_bytes(candidate.encode("utf-8") if name == source else data)
             cwd = root / "separate cwd"
             cwd.mkdir()
-            env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ}
-            env.update({key: str(cwd) for key in ("HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR")})
+            env = isolated_env(cwd)
             result = cli.run_command_bytes(
                 cli.Command((sys.executable, "-I", "-B", "-c", program, str(root))),
                 cwd=cwd, env=cli.build_env(env, inherit=False), stdin=b"",

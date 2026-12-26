@@ -11,7 +11,7 @@ run_cli = load_vendored("talkcompress_cli_args", "vendor/cli_args.py").run_cli
 
 import talkcompress
 from RulePeerCodec import snapshot_delta
-from tests._helpers import sparse_relocation
+from tests._helpers import isolated_env, sparse_relocation
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -200,12 +200,9 @@ print(json.dumps([session, matrix, restored, rejected], sort_keys=True, ensure_a
 """
 
     def observe(workspace, placements):
-        import os
-
         cwd = workspace / "empty"
         cwd.mkdir()
-        env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ}
-        env.update({key: str(cwd) for key in ("HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR")})
+        env = isolated_env(cwd)
         result = cli.run_command_bytes(
             cli.Command((sys.executable, "-I", "-S", "-B", "-c", program,
                          str(workspace), str(placements[entry].parent), str(cwd))),
@@ -230,7 +227,6 @@ print(json.dumps([session, matrix, restored, rejected], sort_keys=True, ensure_a
 
 def test_relocation_ai_readability_package(record_property):
     """The offline plan must use the relocated real siblings and pinned inputs."""
-    import os
     from shared import load_vendored
 
     probe = load_vendored("talkcompress_xprobe", "vendor/xprobe.py")
@@ -265,8 +261,7 @@ assert ar.main(["plan", "--event", "pull_request"]) == 0
     def observe(workspace, placements):
         cwd = workspace / "empty"
         cwd.mkdir()
-        env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ}
-        env.update({key: str(cwd) for key in ("HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR")})
+        env = isolated_env(cwd)
         env = cli.build_env(env, inherit=False)
 
         def run(*args):
@@ -303,7 +298,6 @@ assert ar.main(["plan", "--event", "pull_request"]) == 0
 @pytest.mark.parametrize("mode", ["cwd", "coordinated", "shadow", "missing-template"])
 def test_relocation_ai_readability_package_model_fetcher(tmp_path, record_property, mode):
     """Exercise the real model-fetch CLI offline; a cwd shadow is not a provider asset."""
-    import os
     from hashlib import sha256
     from shared import json_structure, load_vendored
 
@@ -345,8 +339,7 @@ def test_relocation_ai_readability_package_model_fetcher(tmp_path, record_proper
         # A verified cache hit avoids all network access, while a relative
         # destination must still be resolved against the caller's cwd.
         (cwd / "model.gguf").write_bytes(weights)
-        env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ}
-        env.update({key: str(cwd) for key in ("HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR")})
+        env = isolated_env(cwd)
         result = cli.run_command_bytes(
             cli.Command((sys.executable, "-I", "-S", "-B", str(placements[entry]), "test", "model.gguf")),
             cwd=cwd, env=cli.build_env(env, inherit=False), stdin=b"", timeout=20,

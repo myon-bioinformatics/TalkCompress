@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 from scripts import svg_l3_bench as bench  # noqa: E402
 
 
+from tests._helpers import isolated_env
 from shared import json_structure, load_vendored
 
 
@@ -72,8 +73,6 @@ def test_matrix_cli_writes_github_output(tmp_path):
     ("workflow_dispatch", "all", {"other": {}}, ["other"], None),
 ])
 def test_relocation_svg_l3_matrix_requires_declared_models(tmp_path, event, choice, catalog, expected, error):
-    import os
-
     # The real entry and its declared provider are the only staged Python
     # sources; a separate cwd must not supply a fallback catalog.
     root = tmp_path / "移設 コード"
@@ -88,8 +87,7 @@ def test_relocation_svg_l3_matrix_requires_declared_models(tmp_path, event, choi
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
     out = cwd / "matrix.out"
-    env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ}
-    env.update({key: str(cwd) for key in ("HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR")})
+    env = isolated_env(cwd)
     result = _cli_args.run_command_bytes(
         Command((sys.executable, "-I", "-S", "-B", str(root / entry),
                  "matrix", event, choice, "--github-output", str(out))),
@@ -137,7 +135,6 @@ def test_relocation_svg_l3_benchmark_matrix_factor_plan():
 
 @pytest.fixture(scope="module")
 def svg_matrix_relocation_batch(tmp_path_factory, selected_relocation_parameters):
-    import os
     from functools import partial
 
     probe = _MATRIX_PROBE
@@ -193,8 +190,7 @@ def svg_matrix_relocation_batch(tmp_path_factory, selected_relocation_parameters
             fake = cwd / catalog
             fake.parent.mkdir(parents=True)
             fake.write_text("shadow:\n", encoding="utf-8")
-        env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ}
-        env.update({key: str(cwd) for key in ("HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR")})
+        env = isolated_env(cwd)
         result = _cli_args.run_command_bytes(
             Command((sys.executable, "-I", "-S", "-B", str(placements[entry]),
                      "matrix", "workflow_dispatch", "all", "--github-output", "matrix.out")),
@@ -387,7 +383,6 @@ def test_summarize_cli_exit_codes(tmp_path):
 
 @pytest.fixture(scope="module")
 def svg_figure_relocation_batch(tmp_path_factory, selected_relocation_parameters):
-    import os
     from functools import partial
 
     probe = load_vendored("talkcompress_xprobe", "vendor/xprobe.py")
@@ -419,8 +414,7 @@ def svg_figure_relocation_batch(tmp_path_factory, selected_relocation_parameters
             fake = cwd / bench.FIGURES / "b.svg"
             fake.parent.mkdir(parents=True)
             fake.write_text("<svg/>", encoding="utf-8")
-        env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ}
-        env.update({key: str(cwd) for key in ("HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR")})
+        env = isolated_env(cwd)
         attempts.append(workspace)
         result = _cli_args.run_command_bytes(
             Command((sys.executable, "-I", "-S", "-B", str(placements[entry]), "summarize",
@@ -464,8 +458,6 @@ def test_relocation_svg_l3_benchmark_uses_declared_figures(record_property, mode
 
 @pytest.mark.parametrize("directory", ["missing", "empty", "populated"])
 def test_relocation_svg_l3_benchmark_explicit_figures(tmp_path, directory):
-    import os
-
     figures = tmp_path / "figures"
     if directory != "missing":
         figures.mkdir()
@@ -477,8 +469,7 @@ def test_relocation_svg_l3_benchmark_explicit_figures(tmp_path, directory):
                       encoding="utf-8")
     requests = tmp_path / "requests.jsonl"
     requests.write_text(json.dumps(_req("a.svg")) + "\n", encoding="utf-8")
-    env = {key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR") if key in os.environ}
-    env.update({key: str(tmp_path) for key in ("HOME", "USERPROFILE", "TMP", "TEMP", "TMPDIR")})
+    env = isolated_env(tmp_path)
     result = _cli_args.run_command_bytes(
         Command((sys.executable, "-I", "-S", "-B", str(ROOT / "scripts/svg_l3_bench.py"),
                  "summarize", str(report), str(requests), "--out-dir", "out", "--figures", "figures")),
