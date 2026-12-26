@@ -49,12 +49,9 @@ _SCRIPT_MARKS_RE = re.compile(
 )
 
 _CJK_CHAR = re.compile(r"[\u3400-\u9FFF\uF900-\uFAFF\u3040-\u30FF\uAC00-\uD7AF]")
-_LATIN_WORD = re.compile(r"[A-Za-z0-9\u00C0-\u024F\u1E00-\u1EFF']+")
 # Latin Extended Additional (Vietnamese stacked diacritics: ạ ế ộ …): BPE vocabularies
 # rarely merge these, so each such char costs ≈ 1 extra token on top of the subword rule.
 _LATIN_EXT_ADD = re.compile(r"[\u1E00-\u1EFF]")
-# Thai (U+0E00–U+0E7F): unspaced script, ≈ 1 token per character in GPT-style BPE.
-_THAI_CHAR = re.compile(r"[\u0E00-\u0E7F]")
 # Cyrillic / Arabic / Greek letter-runs (Devanagari is i-class)
 _OTHER_WORD = re.compile(
     r"[\u0400-\u04FF\u0600-\u06FF\u0370-\u03FF\u1F00-\u1FFF]+"  # Devanagari is i-class

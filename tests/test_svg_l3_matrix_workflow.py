@@ -1,7 +1,6 @@
 """#87: SVG L3 matrix workflow and its helper (no quality threshold)."""
 import json
 import re
-import subprocess
 import sys
 from pathlib import Path
 

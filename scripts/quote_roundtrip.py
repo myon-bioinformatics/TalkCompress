@@ -11,7 +11,7 @@ Usage::
 
 from __future__ import annotations
 
-import argparse, json, re
+import argparse, json
 from MorphoGrammarMinimal import morpho_grammar_minimal as morpho
 from talklib import corpus as text_corpus
 from pathlib import Path; from typing import Callable

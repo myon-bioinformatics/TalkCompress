@@ -14,7 +14,6 @@ import re
 import pytest
 
 from importlib import import_module as load
-from tests._helpers import ROOT
 
 tiktoken = pytest.importorskip("tiktoken")
 _ENC = tiktoken.get_encoding("o200k_base")

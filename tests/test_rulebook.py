@@ -13,7 +13,6 @@ from RulePeerCodec.rulebook import _bounded
 from RulePeerCodec.rulebook import _extract_phrases
 from pathlib import Path
 from importlib import import_module as _load
-import json
 import sys
 
 import pytest

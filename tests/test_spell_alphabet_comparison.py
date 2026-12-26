@@ -6,7 +6,6 @@ import base64
 import hashlib
 import json
 from pathlib import Path
-import sys
 import zlib
 
 import pytest

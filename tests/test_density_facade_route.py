@@ -11,7 +11,6 @@ from DensityFacadeRoute import density_facade_route as dz
 from pathlib import Path
 import json
 import os
-import subprocess
 import sys
 
 import pytest

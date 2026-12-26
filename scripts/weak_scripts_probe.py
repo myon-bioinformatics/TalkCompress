@@ -3,7 +3,7 @@
 出典: Tatoeba (https://tatoeba.org) CC BY 2.0 FR。各行に作者と文 URL を記録。
 再現: uv run --no-project --with tiktoken==0.14.0 python scripts/weak_scripts_probe.py
 """
-import json, pathlib, sys, unicodedata
+import json, pathlib, sys
 import tiktoken
 
 R = pathlib.Path(__file__).resolve().parents[1]
