@@ -97,14 +97,17 @@
       "viewport": "1280x800",
       "steps": [
         {
+          "click": ".ui-accordion>details:has-text(\"📊 層ごとに比べる\")>summary"
+        },
+        {
           "frame": {
-            "selector": ".ui-card:has-text(\"📊 層ごとに比べる\")",
+            "selector": ".ui-accordion>details:has-text(\"📊 層ごとに比べる\")",
             "label": "📊 層ごとの縮み"
           }
         },
         {
           "zoom": {
-            "selector": ".ui-card:has-text(\"📊 層ごとに比べる\") >> pre",
+            "selector": ".ui-accordion>details:has-text(\"📊 層ごとに比べる\") >> pre",
             "steps": 4,
             "hold": 2400
           }
@@ -113,14 +116,17 @@
           "scroll": 100000
         },
         {
+          "click": ".ui-accordion>details:has-text(\"🎯 予算まで縮める\")>summary"
+        },
+        {
           "frame": {
-            "selector": ".ui-card:has-text(\"🎯 予算まで縮める\")",
+            "selector": ".ui-accordion>details:has-text(\"🎯 予算まで縮める\")",
             "label": "🎯 100→44 文字"
           }
         },
         {
           "zoom": {
-            "selector": ".ui-card:has-text(\"🎯 予算まで縮める\") >> pre",
+            "selector": ".ui-accordion>details:has-text(\"🎯 予算まで縮める\") >> pre",
             "steps": 4,
             "hold": 2400
           }
@@ -133,14 +139,17 @@
       "viewport": "392x848",
       "steps": [
         {
+          "click": ".ui-accordion>details:has-text(\"🎯 予算まで縮める\")>summary"
+        },
+        {
           "frame": {
-            "selector": ".ui-card:has-text(\"🎯 予算まで縮める\")",
+            "selector": ".ui-accordion>details:has-text(\"🎯 予算まで縮める\")",
             "label": "🎯 100→44 文字"
           }
         },
         {
           "zoom": {
-            "selector": ".ui-card:has-text(\"🎯 予算まで縮める\") >> pre",
+            "selector": ".ui-accordion>details:has-text(\"🎯 予算まで縮める\") >> pre",
             "steps": 4,
             "hold": 2400
           }
