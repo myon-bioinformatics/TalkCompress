@@ -71,7 +71,7 @@
 
 **because / cuz:** `because→cuz` 採用（2026-11-08）。because / bc / cuz はいずれも o200k 1 トークン（7 / 2 / 3 バイト）。`bc` は 1 バイト少ないが British Columbia / before Christ などと紛れるため、同トークンなら意味の明瞭さを優先して +1 バイトを許容。旧出力の `bc` は曖昧さ（地名・暦年など）を解消できないため入力別名を廃止した。数式の `∵` は `cuz` に寄せる。過去の候補採点・バイト数は研究証跡として残す。
 
-**口語クリップ採点台帳:** 閉じた在庫の意味について口語・略記の候補（cuz / 4 / w/ / w/o / tho / esp. / oft / fr など）は [`fixtures/informal_candidates.json`](fixtures/informal_candidates.json) に実測トークン・バイトと reject 理由付きで記録する。tokens は公式 `estimate_tokens`、参照実測は tiktoken 0.14.0 の o200k_base（文中は先頭スペース付き）。採点の第一は o200k、第二はバイト。公式推定とずれる例: 文中の `4`（推定 1、o200k 2）、`especially`（推定 3、o200k 1）。「否定せず」「見送り可」とコメントに書くだけで採点集合から外すのは不可。AI 可読性は未測定。`tests/test_informal_candidates.py` が実測値と、勝者が現行 emit と一致すること（emit は変えない）を検証する。
+**口語クリップ採点台帳:** 閉じた在庫の意味について口語・略記の候補（cuz / 4 / w/ / w/o / tho / esp. / oft / fr など）は [`fixtures/informal_candidates.json`](fixtures/informal_candidates.json) に実測トークン・バイトと reject 理由付きで記録する。tokens は公式 `estimate_tokens`、参照実測は tiktoken 0.14.0 の o200k_base（文中は先頭スペース付き）。採点の第一は o200k、第二はバイト。公式推定とずれる例: 文中の `4`（推定 1 トークン、o200k 2 トークン）、`especially`（推定 3 トークン、o200k 1 トークン）。「否定せず」「見送り可」とコメントに書くだけで採点集合から外すのは不可。AI 可読性は未測定。`tests/test_informal_candidates.py` が実測値と、勝者が現行 emit と一致すること（emit は変えない）を検証する。
 
 **助動詞・副詞 × not（検証パス実装）:** 否定 `can't/won't/shouldn't/mustn't/may not/don't`→`!…` / `!`；肯定は素の can/will/must/may。副詞 `not→!` `never→¬`。極性は `polarity_bit_cost`（1bit/マーカー）。時制の深い畳み込みは未着手。I'll は C 所有のまま。
 

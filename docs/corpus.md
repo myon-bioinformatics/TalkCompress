@@ -171,6 +171,6 @@ Tatoeba の en/fr/ja は OPUS の20文と API seed（en 12 / fr 11 / ja 11）を
 
 `fetch_multilingual_corpus.py major` は統合済みファイルの上書きを拒否する。再取得は既定の .cache/corpus/major/ 等に生成し、id・text を検査して統合する。`build_corpus.py` は OPUS / API の既存文を保持し、公式配布分だけを再生成する。
 
-#135 の tier は1文かつ200コードポイント以下=short、5文以下かつ1000以下=medium、それ以外=long。mojibake は orig で判定。#137/#136 の medium は1文、long は同じ記事の文の連結であり、カテゴリ間で tier の意味は完全には一致しない。
+#135 の tier は1文かつ200コードポイント以下=short、5文以下かつ1000コードポイント以下=medium、それ以外=long。mojibake は orig で判定。#137/#136 の medium は1文、long は同じ記事の文の連結であり、カテゴリ間で tier の意味は完全には一致しない。
 
 全カテゴリの AI 意味保持・往復評価は未測定。ftfy の完全一致は機械復元の指標であり LLM の成功ではない。Common Voice は読み上げ用文で、自発発話データではない。FLORES の medium と long は同じ元文を共有するため、学習用と評価用に分ける場合は記事 URL 単位で分割する。

@@ -68,7 +68,7 @@ uv run python DensityFacadeRoute/density_facade_route.py --layer B --stats --tex
 
 ## Round-3
 
-- `--window N` / `--keep-system` / JSONL `--budget`（圧縮後に古い行から削除）
+- `--window N`（行数） / `--keep-system` / JSONL `--budget`（合計文字数。圧縮後に古い行から削除）
 - `--profile NAME` / `--profile-file`（`profiles/`。CLI が上書き）
 - `--min-ratio` / `--allow-weak` / `--max-loss-tokens` / `--strict-loss`
 - `--pack` / `--protect-regex` / `[[keep:...]]` / `--prefer-ltr` / `--fingerprint-key`

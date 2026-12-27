@@ -27,7 +27,7 @@ correction undercount Bengali conjuncts and Oriya examples. Myanmar's selected
 so Myanmar was excluded before accepting the scoped rule. No parameters were
 optimized against held-out. Held-out is a final gate, not proof of universal accuracy.
 
-| Constructed example | o200k | main | include_all | correct_all | selected |
+| Constructed example (token counts) | o200k | main | include_all | correct_all | selected |
 |---|---:|---:|---:|---:|---:|
 | Sinhala `ශ්‍රී` | 2 | 5 | 3 | 4 | 4 |
 | Bengali `ক্‍ষ` (ZWJ) | 4 | 3 | 1 | 2 | 3 |
@@ -37,7 +37,7 @@ optimized against held-out. Held-out is a final gate, not proof of universal acc
 | Emoji `👨‍👩‍👧‍👦` | 11 | 11 | 11 | 11 | 11 |
 
 The natural Khmer sentence [1172554](https://tatoeba.org/en/sentences/show/1172554)
-also reproduces the issue: o200k=41, main=57, selected=43.
+also reproduces the issue: o200k=41, main=57, selected=43 tokens.
 
 Exact code points, o200k token IDs and additional mixed-script/boundary cases are
 in [the JSON report](invisible-controls-comparison.json). Sinhala's residual
@@ -48,7 +48,7 @@ exceptions. Oriya's ZWSP/ZWNJ/ZWJ examples are unchanged by the selected rule.
 
 Same procedure as #145: deduplicate text, sort, shuffle with a fresh
 `random.Random(1104)` per language, first `min(200, n//2)` for fit and the next
-same-sized disjoint slice for held-out. Ratio = sum(estimates)/sum(o200k).
+same-sized disjoint slice for held-out. MAE is in tokens per sentence. Ratio = sum(estimates)/sum(o200k).
 Input hashes, source export URLs, sentence IDs, split membership and per-row
 counts are recorded in the JSON. Controls are naturally present, not inserted
 into the corpus. The 400 sampled Bengali sentences contain **no** controls;
@@ -68,7 +68,7 @@ therefore their unchanged result is not evidence of control accuracy.
 All sampled languages pass the held-out MAE gate. Sinhala's aggregate ratio moves
 slightly farther below 1 while MAE improves: improvement is not uniform across
 metrics or sentences. The existing Khmer fixture `សួស្តី​ពិភពលោក` is an
-explicit individual regression: o200k=10, main=10, selected=9. Its expected estimate
+explicit individual regression: o200k=10, main=10, selected=9 tokens. Its expected estimate
 is updated to 9 rather than adding a word exception; this tradeoff is recorded,
 not presented as a universal improvement. Sinhala has only 5 control-containing sentences per split;
 Lao only 4 fit and 1 held-out. More independent data is needed for stronger claims.
@@ -122,4 +122,4 @@ can be resolved at `https://tatoeba.org/en/sentences/show/<ID>`.
 
 After #148, Oriya still used the default Brahmic rate 3 (`sum_ratio≈0.39`).
 This branch sets Oriya (U+0B00–0B7F) to rate 1.0. Tatoeba `ori` seed 1104 held-out:
-`sum_ratio 0.40→0.87`, `MAE 7.8→1.7`. Example `ଓଡ଼ିଆ`: estimate 2→5 (o200k 7).
+`sum_ratio 0.40→0.87`, `MAE 7.8→1.7`. Example `ଓଡ଼ିଆ`: estimate 2→5 tokens (o200k 7).

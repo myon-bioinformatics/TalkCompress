@@ -169,7 +169,7 @@ word order and paraphrases fail the rules even when the meaning is kept). `repor
 | defaults | `DEFAULTS` at the top of the script: judge `mdeberta-xnli-onnx` (MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7 @`b5113eb3`, fp32 ONNX, **暫定**: not decided by myon; 3bot's comparison (judge-model/3bot `9c8d7d8`) found 88.2% agreement with its reference labels and 0 output tokens) |
 | presets (models per purpose) | `PRESETS` in the script, see below; restorer default `qwen3-0.6b` (Qwen3-0.6B Q8_0, **暫定**, from 2bot's restorer bench; Qwen2.5-1.5B paraphrased even the control) |
 | llama.cpp | `image`: official b12004 by OCI digest (commit `3c809f44`); `build`: `build-llama` compiles `llama-server` from pinned commit `9d925e7c` (b12381, the build 2bot used for Qwen3; CPU, portable AVX2), cached by commit. Presets use `build` |
-| decoding | CPU, all runner cores, context 4096, temperature 0, seed 42, thinking off (`--reasoning off` and `chat_template_kwargs.enable_thinking=false`); restore `max_tokens` 1024, judge 8 |
+| decoding | CPU, all runner cores, context 4096 tokens, temperature 0, seed 42, thinking off (`--reasoning off` and `chat_template_kwargs.enable_thinking=false`); restore `max_tokens` 1024, judge 8 |
 | workflow | `.github/workflows/ai-readability.yml`: `plan` → `weights` (each GGUF downloaded once, cached) + `llama` (build once if `build`) → `restore` (matrix restorer × shard, round-robin over sorted item ids) → `merge` (per restorer) → `judge` (restorer × judge × shard) → `report` (per restorer) |
 
 **One sentence per line (restorer prompt `paragraph-restore-numbered-v1`).** With the pack prompt,
@@ -214,7 +214,7 @@ HF files unchanged (no conversion; directories dropped, so `onnx/model.onnx` bec
 (public, no token), checks bytes and SHA-256 and deletes a mismatching file before failing. The
 actions/cache key includes the tag (`cache_key`), so the switch from HF really downloads once.
 
-| catalog key | role | release tag | model file | 3bot reference (127) | s/case (box) |
+| catalog key | role | release tag | model file | 3bot reference (127 cases) | s/case (box) |
 |---|---|---|---|---|---|
 | `mdeberta-xnli-onnx` | default | `judge-model-mdeberta-xnli-onnx-b5113eb3` | fp32, 1,116,115,065 B | 88.2% | 0.079 |
 | `mdeberta-xnli-onnx-int8` | candidate | `judge-model-mdeberta-xnli-onnx-int8-b5113eb3` | int8 (`model_quantized.onnx`), 338,679,133 B | 80.3% | 0.078 |

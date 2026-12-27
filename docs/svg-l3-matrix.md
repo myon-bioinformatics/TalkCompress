@@ -16,7 +16,7 @@
 
 ## 設定
 
-- `LLAMA_MAX_TOKENS=2048`、llama.cpp は `-c 4096`、CPU、reasoning off。
+- `LLAMA_MAX_TOKENS=2048`、llama.cpp は `-c 4096`（どちらもトークン）、CPU、reasoning off。
 - モデルと pin（revision、bytes、SHA-256）は `shared/l3_models.toon`。可読性専用の `qwen3-0.6b` / `qwen3-1.7b` / `mdeberta-xnli-onnx` は `lanes[1]: readability` を持ち、この lane の `all` には入らない（`svg_models`）。この lane の 7 件は MAKIMONO の `fixtures/budget_compression/models.json` と同じ 7 件・同じ値（テンプレートのパスのみ本リポジトリ内）。キャッシュヒット時も再ハッシュする。
 - キャッシュはモデルごとに 1 エントリ。7 件合計で約 6.86 GB（リポジトリ既定の上限 10 GB 未満）。
 

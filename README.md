@@ -342,7 +342,7 @@ uv run python talkcompress.py text --layer E --stats --text "私は ready and wa
 # パイプライン（層を順に適用）
 uv run python talkcompress.py text --pipeline C,E --text "um thank you for your information"
 
-# 予算: 既定 C,E を繰り返し、len<=N か縮小停止まで。最短結果を返す
+# 予算: 既定 C,E を繰り返し、len<=N 文字か縮小停止まで。最短結果を返す
 uv run python talkcompress.py text --budget 40 --stats --text "um thank you for your information please"
 
 # ヒューリスティック自動選択（B/C/E。鍵付きで --auto-machine なら末尾に A）
@@ -392,7 +392,7 @@ uv run pytest -q
 
 ```bash
 # スライディング窓（JSONL）: 圧縮後に末尾 N 件。--keep-system で system は落とさない
-# --window と --budget 併用時: 先に行ごと圧縮 → window → さらに古い行から budget まで削除
+# --window と --budget 併用時: 先に行ごと圧縮 → window → さらに古い行から budget（合計文字数）まで削除
 uv run python talkcompress.py text --pipeline C,E --jsonl --window 3 --keep-system \
   --file tests/fixtures/window_chat.jsonl
 
@@ -489,7 +489,7 @@ the origin, basis, resolution and error tolerance; TalkCompress neither
 quantizes nor silently drops original binary64 coordinates. CCCC verifies
 and compresses the resulting bytes. No claim about post-DEFLATE savings.
 
-Explicit bit-packed integers use the same API: `pack_integer_rows(rows, columns=..., bits=6, signed=False)` stores values 0..63 in TNB1. Widths 1..64 are supported, including 3/4/5/6/7/12, with signed two's-complement or unsigned values. Row shape, width, signedness and zero terminal padding are validated; no floats are quantized, no bit width is guessed when `bits` is explicit, and the default TNI1 byte-aligned path remains unchanged. The 14-byte header is included in any size comparison; actual compressed/UTF-8/token size is not guaranteed smaller. CCCC stores or spells these bytes unchanged; SSIS keeps SQS1 for sequence semantics.
+Explicit bit-packed integers use the same API: `pack_integer_rows(rows, columns=..., bits=6, signed=False)` stores values 0..63 in TNB1. Widths of 1..64 bits are supported, including 3/4/5/6/7/12 bits, with signed two's-complement or unsigned values. Row shape, width, signedness and zero terminal padding are validated; no floats are quantized, no bit width is guessed when `bits` is explicit, and the default TNI1 byte-aligned path remains unchanged. The 14-byte header is included in any size comparison; actual compressed/UTF-8/token size is not guaranteed smaller. CCCC stores or spells these bytes unchanged; SSIS keeps SQS1 for sequence semantics.
 
 
 ### Measured selection of reversible integer transforms

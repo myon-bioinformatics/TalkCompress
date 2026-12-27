@@ -36,7 +36,7 @@ play wright: 分割 3 / join_word playwright 1 / lower playwright 1
 
 U+FFFD 連続: {1: 1, 3: 1, 8: 1} / 空白まじり 3 個: 3
 
-（表は paren / alternatives / confidence をすべて True にして測定。既定では前後が語でない `[語?]` だけを変換）
+（表の下の語ごとの値と U+FFFD 連続の値は tok。表は paren / alternatives / confidence をすべて True にして測定。既定では前後が語でない `[語?]` だけを変換）
 
 - U+FFFD の連続は o200k では何個でも 1 tok なので、まとめる効果はトークンでは「間の空白・制御文字が消える分」、バイトでは 3 B/個。
 - cp932 化けは元のバイトが一部失われているため完全には戻らない（失われた文字は U+FFFD 1 個になる）。それでも 86 → 21 tok。
