@@ -177,7 +177,11 @@ def test_single_command_steps_use_native_providers_without_local_wrappers():
     entries = ["talkcompress.py","RulePeerCodec/rule_peer_codec.py","SentenceCalibratedMosaic/sentence_calibrated_mosaic.py","ShorthandSessionEdge/shorthand_session_edge.py","DensityFacadeRoute/density_facade_route.py","MorphoGrammarMinimal/morpho_grammar_minimal.py","TokenCostHeuristic/token_cost_heuristic.py"]
     assert all(entry in compile_step and (WORKFLOW.parents[2] / entry).is_file() for entry in entries)
     browser = text.split("\n  browser:\n", 1)[1].split("\n  failure-identity:", 1)[0]
-    assert "uv run --locked --only-group browser --python 3.15 python -m playwright install --with-deps --only-shell chromium" in browser
+    setup = browser.split("- name: Prepare Chromium via the browser dependency group", 1)[1].split("- ", 1)[0]
+    assert "uses: myon-bioinformatics/myon-bioinformatics/.github/actions/setup-chromium@main" in setup
+    assert "cli: uv run --locked --only-group browser --python 3.15 python -m playwright" in setup
+    assert "profile: shell" in setup
+    assert 'cache: "true"' in setup
     assert "uv run --locked --only-group browser --python 3.15 python -m pytest -q" in browser
     assert "tests/test_svg_render.py tests/test_svg_figure.py" in browser
     assert "--junitxml=build/test-results/pytest-browser.xml" in browser
