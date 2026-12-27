@@ -29,6 +29,14 @@ meta:
     pair: C,Paired noun forms (e.g. table/desk→机).
     det: E,"Determiners / quantifiers (every→∀, some→∃, none→∅, both→両, numerous→多, …)."
     cmd: C,Unix/shell command abbrevs (mkdir/rm/ls/cp/mv/cd/…).
+graph:
+  nodes[1]{table,id,type}:
+    conventions,id,Convention
+  edges[4]{table,column,relation,type}:
+    conventions,from,shortens,Phrase
+    conventions,to,writes,Form
+    conventions,family,inFamily,Family
+    conventions,apply_layer,appliedBy,Layer
 conventions[533]:
   - id: spatial-up-down-phrase
     kind: lex
