@@ -9,6 +9,8 @@
 lex の **`breakdown`（内訳）**: 短形1つ — 品詞 `代`/`示`/`助`/`前`/…、否则 `連`/`熟`/`俗`/`頭`/`略`/`↓T`（長いENは共有短形へ；列を増やし過ぎない）。
 
 ソース・オブ・トゥルースは [`ledger/conventions.toon`](ledger/conventions.toon)（📜 TOON 原本）。読込は `shared/ledger.py`。C が compress 時に適用（`--no-ledger` でオフ）。
+同じ台帳が知識グラフにもなる。どの列が何かは `graph:` に1回だけ書いてあり、ONTO の `python onto.py build conventions.toon --format turtle` で「どの言い回しがどの短形になるか」をたどれる。
+`default_map.toon` は OnTautoLogy の概念コーパスなので、そちらの `concept_edges` でグラフになる（ここには書き足さない）。
 
 | kind | 役割 |
 | --- | --- |

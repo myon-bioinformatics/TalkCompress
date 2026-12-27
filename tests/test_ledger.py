@@ -45,6 +45,11 @@ def test_ledger_file_exists_and_loads():
     assert data["version"] >= 2
     assert "meta" in data
     assert data["meta"]["base_mix"] == ["en", "zh", "ja"]
+    # 🕸️ what the columns are to a knowledge graph is written once here (ONTO's table_graph reads it): real columns, one id per row
+    graph, rows = data["graph"], data["conventions"]
+    assert {row["table"] for part in graph.values() for row in part} == {"conventions"}
+    assert all(any(edge["column"] in row for row in rows) for edge in graph["edges"])
+    assert len({row["id"] for row in rows}) == len(rows)
     ids = convention_ids()
     assert "spatial-under" in ids
     assert "uneven-凹凸" in ids
