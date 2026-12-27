@@ -1,8 +1,8 @@
 {
   "schema": "btk-evidence-gif/2",
   "gif": "browser.gif",
-  "bytes": 651008,
-  "sha256": "db85e424066737c624921d7e8e521e999cbe5f0a8d65b24d6d226002153aa08b",
+  "bytes": 650723,
+  "sha256": "976d4474156b77a5dbf13aaa25c71189cbc2ee7fe83615d330c8db3bc94f81dd",
   "frames": 21,
   "canvas": "720x512",
   "browser": "chromium 159.0.8154.58",
@@ -11,29 +11,29 @@
     "path": "/usr/bin/google-chrome"
   },
   "recorded": "2026-12-27",
-  "commit": "43547f7549a34d32792180ea27076f8a9d6f265a",
+  "commit": "1868abc779425b65b37cb2149bca7ff46065ff40",
   "stills": {
     "dir": null,
     "files": []
   },
   "encoder": {
     "module": "PySaiyanWeBoo gif.js",
-    "web_ui": "e64d3f3cab77f0d869bfbcdbcf75dbb5ee5bbac1",
-    "bytes": 651008,
+    "web_ui": "08f309da9da2ae94dbd3884d11c7b662fc80fd91",
+    "bytes": 650723,
     "frames": 21,
     "colors": 127,
     "thin": 0,
     "attempts": 2,
     "stored": 21,
     "merged": 0,
-    "buckets": 17776,
+    "buckets": 17777,
     "overBudget": false,
-    "encodeMs": 509,
+    "encodeMs": 601,
     "images": 12,
     "reused": 0,
     "patches": 0,
     "synthesized": 9,
-    "capture_s": 5.5
+    "capture_s": 16.4
   },
   "limits": {
     "colors": 255,
@@ -43,12 +43,12 @@
   },
   "transfer": {
     "screenshots": 12,
-    "png_bytes": 1290370,
+    "png_bytes": 1290203,
     "identical": 0,
     "patches": 0,
     "calls": 2,
-    "sent_bytes": 1720516,
-    "gif_bytes": 651008
+    "sent_bytes": 1720288,
+    "gif_bytes": 650723
   },
   "mapped": [],
   "summary": {
@@ -73,7 +73,7 @@
       "errors": [],
       "allowed": [],
       "external": [],
-      "generator": "pysaiyanweboo e64d3f3cab77f0d869bfbcdbcf75dbb5ee5bbac1",
+      "generator": "pysaiyanweboo 08f309da9da2ae94dbd3884d11c7b662fc80fd91",
       "overlay": null
     },
     {
@@ -89,7 +89,7 @@
       "errors": [],
       "allowed": [],
       "external": [],
-      "generator": "pysaiyanweboo e64d3f3cab77f0d869bfbcdbcf75dbb5ee5bbac1",
+      "generator": "pysaiyanweboo 08f309da9da2ae94dbd3884d11c7b662fc80fd91",
       "overlay": null
     }
   ],
