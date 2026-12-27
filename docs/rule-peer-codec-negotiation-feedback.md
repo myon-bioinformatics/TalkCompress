@@ -64,7 +64,7 @@ for comparison; summing those arm totals would triple-count that shared cost.
 Both pre-existing local GGUF files were inspected for metadata; model hashes and
 server commit/settings are in the corresponding provenance JSON. Download origin
 was not independently established. Both are Q4_K_M, seed 42, one group, two peers,
-four rounds, with unchanged proposal output budget 512.
+four rounds, with unchanged proposal output budget 512 tokens.
 
 | Model | Result | Held-out receiver evaluation |
 | --- | --- | --- |

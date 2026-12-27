@@ -2,7 +2,7 @@
 
 `scripts/mapping_graph.py --collisions` の `multi_meaning` に、`pt:fiz` だけが 3 意味で出ていた。
 
-| 意味 | bank / entry | EN source | o200k token / UTF-8（EN → fiz） |
+| 意味 | bank / entry | EN source | o200k token / UTF-8 バイト（EN → fiz） |
 |---|---|---|---|
 | do:past | `es_fr_tense.json` `do-past-1s` | I did | 2 / 5 → 1 / 3 |
 | do:perf | `tense_matrix.json` `mx-do-perf-1s`（生成） | I have done（EN 最安 I've done） | 2 / 9 → 1 / 3 |
@@ -29,7 +29,7 @@
   同じ失敗で外した `do-it-fut-1s`（`farei`、回答は `I will do.`）と揃え、
   `examples_not_registered` に理由付きで移した。`roundtrip_reversed` は付けない（`fiz` という形自体は pass で、
   外したのは意味 1 つだけのため）。
-- 外した後の `I did it` は `do-past-1s` が当たり、`fiz it`（2 / 6）になる。EN 3 / 8 より短く、`it` も残る。
+- 外した後の `I did it` は `do-past-1s` が当たり、`fiz it`（2 token / 6 バイト）になる。EN 3 token / 8 バイトより短く、`it` も残る。
   `fiz it` という文字列は往復**未測定**（測定済みの `fiz` → `I did` に英語の `it` が付く形）。
 - 他言語候補の昇格はない（`do-it-past-1s` の候補は `fiz` だけ）。`ROUNDTRIP_ENFORCED_LANGS` は `{nl}` のまま。
 
