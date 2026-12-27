@@ -13,7 +13,7 @@
 ## 結論（絵文字）
 - o200k では、**単語の英語に対して厳密に勝つ絵文字はない**
 - 同数（tie）で utf8 だけ減るのは、主に BMP の旧来記号（✓ ★ ❤ ♥）
-- VS16（U+FE0F）付きは、トークンかバイトのどちらかが増える（ℹ️ 3、⚠️ 3、✉️ 3、❤️ は 1 token だが 7 bytes）
+- VS16（U+FE0F）付きは、トークンかバイトのどちらかが増える（ℹ️ 3 token、⚠️ 3 token、✉️ 3 token、❤️ は 1 token だが 7 bytes）
 - VS16 を外しても勝てないものがある（ℹ は 2 token で、information の 1 token に負ける）
 - 厳密に減るのは複合語 pivot の `thumbs up`（2）→ 👍（1）だけ。ほかの台帳の絵文字は同数・バイト減で採用（下記）
 
@@ -48,8 +48,8 @@
 | multiplied by → × | 2 | 1 |
 
 不採用（メモのみ）:
-- infinity → ∞（1 < 2）
-- 行内の単独形 iff → ⇔（1 = 1、バイトも減らない）
+- infinity → ∞（1 token < 2 token）
+- 行内の単独形 iff → ⇔（1 token = 1 token、バイトも減らない）
 
 ## more than / less than
 - `more than → >`、`less than → <` は追加していない

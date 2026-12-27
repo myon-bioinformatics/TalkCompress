@@ -58,7 +58,7 @@ DensityFacadeRoute からは `--layer A --rule-state book.toon`（鍵は任意�
 - KDF: `hashlib.scrypt` → 32-byte key
 - ストリーム: HMAC-SHA256 カウンタ鍵ストリーム XOR
 - MAC: HMAC-SHA256（改ざん検知）
-- 封筒: `RPC1` + ver + nonce(16) + ciphertext + mac → **base64url（パディングなし）**
+- 封筒: `RPC1` + ver + nonce(16 バイト) + ciphertext + mac → **base64url（パディングなし）**
 - **AAD（任意）**: `--aad` / チャネルラベルを MAC 入力に折り込む
 
 ```bash

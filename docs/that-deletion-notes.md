@@ -7,13 +7,13 @@
 - **NP 目的語動詞**（know / see / tell / show / find / hear / realize。活用形を含む）+ `that` → 直後が「代名詞主語（I/U/you/he/she/it/we/they）+ 動詞」の場合だけ削除する。
 - **削除位置のコンマ**: 付けない。
   - `I think that he is going` = 6 tok / 25 B
-  - `I think he is going` = 5 / 20
-  - `I think, he is going` = 6 / 21（英語と同数で、厳密減にならない）
+  - `I think he is going` = 5 tok / 20 B
+  - `I think, he is going` = 6 tok / 21 B（英語と同数で、厳密減にならない）
   - コンマなしは厳密減で、コンマありは英語と同数。
 - **関係詞 that → que**（#23 の判定器）は変更しない。
 
 ## 指示詞 that / those → the（採用。限定詞位置のみ）
-同数でバイトが減る規則に基づき採用（` that` 1 tok / 5 B、` those` 1 / 6、` the` 1 / 4）。
+同数でバイトが減る規則に基づき採用（` that` 1 tok / 5 B、` those` 1 tok / 6 B、` the` 1 tok / 4 B）。
 - `that` / `those` の直後が名詞（閉じた名詞リスト）のときだけ the にする（例: that book → the book、those books → the books）。
 - 代名詞用法（that is right、I said that.、those who…）には適用しない。
 - 旧 `that + 名詞 → eso` は、この規則に置き換えた。
