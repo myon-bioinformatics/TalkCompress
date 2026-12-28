@@ -232,33 +232,66 @@ def _otl(args):
 def _ironmate():
     """📜 Ironmate's JSON/TOON reader and writer (vendor/ironmate, pinned in vendor.lock.json); None without it."""
     path = Path(__file__).resolve().parent / "vendor/ironmate/ironlib/json_structure.py"
-    module = sys.modules.get("onto_ironmate_json_structure")
-    if module is None and path.is_file():
-        spec = importlib.util.spec_from_file_location("onto_ironmate_json_structure", path)
-        module = sys.modules[spec.name] = importlib.util.module_from_spec(spec)
-        try:
-            spec.loader.exec_module(module)
-        except BaseException:
-            del sys.modules[spec.name]
-            raise
+    if not path.is_file():
+        return None
+    name = "onto_ironmate_json_structure"
+    previous = sys.modules.get(name)
+    if previous is not None and Path(previous.__file__).resolve() == path.resolve():
+        return previous
+    # A different checkout must never borrow this process's previous provider.
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = sys.modules[name] = importlib.util.module_from_spec(spec)
+    try:
+        spec.loader.exec_module(module)
+    except BaseException:
+        if previous is None:
+            del sys.modules[name]
+        else:
+            sys.modules[name] = previous
+        raise
     return module
 
 
-def _read_graph(text: str):
-    """nodes/edges as JSON or TOON; JSON alone where the vendored reader is not shipped (installed wheel)."""
-    reader = _ironmate()
-    if reader is not None:
-        return reader.parse_json_or_toon(text)
+def _rdf_ontology():
     try:
-        return json.loads(text)
+        from ontolib import ontology
+    except ModuleNotFoundError as exc:
+        if exc.name != "ontolib":
+            raise
+        raise ValueError("Install the ONTO package to read or write RDF graphs.") from exc
+    return ontology
+
+
+def _read_graph(path: Path):
+    """nodes/edges as JSON or TOON (JSON alone where the vendored reader is not shipped: an installed wheel), or as the Turtle that
+    ``--format turtle`` writes. 🗂️ A definition whose ``graph`` entry says what its columns are is read as that graph."""
+    if path.suffix.lower() in (".ttl", ".nt", ".rdf"):
+        ontology = _rdf_ontology()
+        return ontology.typed_graph(ontology.read_graph(path))
+    text, reader = sys.stdin.read() if path == Path("-") else path.read_text(encoding="utf-8"), _ironmate()
+    try:
+        data = json.loads(text) if reader is None else reader.parse_json_or_toon(text)
     except json.JSONDecodeError as exc:
         raise ValueError(f"{exc} (TOON input needs a source checkout with vendor/ironmate)") from exc
+    if not isinstance(data, dict) or not isinstance(data.get("graph"), dict):
+        return data
+    try:
+        from ontolib import knowledgegraph
+    except ModuleNotFoundError as exc:
+        if exc.name != "ontolib":
+            raise
+        raise ValueError("Install the ONTO package to project table definitions.") from exc
+    return knowledgegraph.table_graph(data)
 
 
 def _dump(result, form: str) -> str:
-    """JSON (default) or TOON text of a JSON-shaped result; strings (Mermaid) stay as they are."""
+    """JSON (default) or TOON text of a JSON-shaped result, or a nodes/edges result as Turtle; strings (Mermaid) stay as they are."""
     if isinstance(result, str):
         return result
+    if form == "turtle":
+        if not isinstance(result, dict) or not {"nodes", "edges"} <= set(result):
+            raise ValueError("--format turtle writes a nodes/edges graph")
+        return _rdf_ontology().turtle(result).removesuffix("\n")
     if form == "json":
         return json.dumps(result, ensure_ascii=False, indent=2)
     writer = _ironmate()
@@ -293,14 +326,17 @@ def main(argv=None):
     versions.add_argument("--json", action="store_true", help="print JSON rather than text")
     for action in ("build", "concept-view", "concept-memberships", "focus", "slice", "rotate", "mask", "perturb", "mermaid", "cycles", "order", "dependencies", "owl", "shacl"):
         cmd = commands.add_parser(action)
-        cmd.add_argument("graph", type=Path, help=("RDF file (.ttl, .nt, .rdf)" if action in ("owl", "shacl") else "nodes/edges JSON or 📜 TOON; - for stdin"))
+        cmd.add_argument("graph", type=Path, help=("RDF file (.ttl, .nt, .rdf)" if action in ("owl", "shacl") else "nodes/edges, or a definition with its graph entry, as JSON or 📜 TOON; .ttl from --format turtle; - for stdin"))
         if action != "mermaid":
-            cmd.add_argument("--format", choices=("json", "toon"), default="json", help="📤 output: json or 📜 toon")
+            cmd.add_argument("--format", choices=("json", "toon", "turtle"), default="json", help="📤 output: json, 📜 toon or, for a graph, 🐢 turtle")
         if action == "dependencies":
             cmd.add_argument("--relation", required=True, help="inspect duplicates and alternate paths for this relation")
         if action == "shacl":
             cmd.add_argument("shapes", type=Path, help="SHACL shapes RDF file")
             cmd.add_argument("--inference", choices=("none", "rdfs", "owlrl", "both"), default="none")
+            cmd.add_argument("--engine", choices=("pyshacl", "leanrdf"), default="pyshacl",
+                             help="SHACL engine: pyshacl (default) or the pinned LeanRDF leanrdf-shacl binary")
+            cmd.add_argument("--leanrdf-bin", help="path to leanrdf-shacl (default: LEANRDF_SHACL_BIN, LEANRDF_BIN, PATH)")
         if action == "concept-memberships":
             cmd.add_argument("--topic", action="append", help="select an existing topic ID; repeat to include more")
         if action == "focus":
@@ -334,6 +370,14 @@ def main(argv=None):
         return 0
     try:
         if args.action in ("owl", "shacl"):
+            if args.action == "shacl" and args.engine == "leanrdf":
+                # File paths go straight to the binary; no rdflib needed.
+                from ontolib import shacl
+                result = shacl.check(args.graph, args.shapes, inference=args.inference,
+                                     engine="leanrdf", binary=args.leanrdf_bin)
+                print(_dump(result, args.format))
+                # 0 conforms / 1 violation / 2 engine input error or missing binary.
+                return 2 if result.get("error") else (0 if result["conforms"] else 1)
             from ontolib import ontology
             rdf = ontology.read_graph(args.graph)
             if args.action == "owl":
@@ -345,7 +389,7 @@ def main(argv=None):
             return 0 if result["conforms"] else 1
         from ontolib import knowledgegraph as kg
 
-        graph = _read_graph(sys.stdin.read() if args.graph == Path("-") else args.graph.read_text(encoding="utf-8"))
+        graph = _read_graph(args.graph)
         if args.action == "build":
             result = kg.build_graph(graph["nodes"], graph["edges"], schema=graph.get("schema"))
         elif args.action == "concept-view":
