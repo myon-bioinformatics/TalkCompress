@@ -31,6 +31,7 @@ __all__ = [
     "estimate_tokens", "load_counter", "pack_json", "unpack_json",
     "pack_numeric_rows", "unpack_numeric_rows",
     "pack_integer_rows", "unpack_integer_rows", "select_integer_transform",
+    "pack_modular_power_rows", "unpack_modular_power_rows",
     "pack_numeric_dictionary_rows", "unpack_numeric_dictionary_rows", "main",
 ]
 
@@ -102,6 +103,19 @@ def pack_integer_rows(rows, *, columns, bits=None, signed=True):
 def unpack_integer_rows(packet):
     from RulePeerCodec.numeric_rows import unpack_integer_rows as unpack
     return unpack(packet)
+
+
+def pack_modular_power_rows(rows, *, columns, exponent_first, exponent_count):
+    """Return an exact finite-family seed packet, or None for ordinary rows."""
+    from RulePeerCodec.numeric_rows import pack_modular_power_rows as pack
+    return pack(rows, columns=columns, exponent_first=exponent_first,
+                exponent_count=exponent_count)
+
+
+def unpack_modular_power_rows(packet, *, exponent_first, exponent_count):
+    """Expand an unsigned byte seed row with explicit exponents."""
+    from RulePeerCodec.numeric_rows import unpack_modular_power_rows as unpack
+    return unpack(packet, exponent_first=exponent_first, exponent_count=exponent_count)
 
 
 def select_integer_transform(values, *, transforms, measure, receipt_for):

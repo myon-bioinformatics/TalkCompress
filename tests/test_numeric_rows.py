@@ -1,10 +1,12 @@
 """Numeric coordinates and other dense arrays keep their exact binary64 bits."""
 import math
+import random
 import struct
 import unittest
 
 from talkcompress import (pack_numeric_rows, unpack_numeric_rows,
-                          select_integer_transform, unpack_integer_rows)
+                          select_integer_transform, unpack_integer_rows,
+                          pack_integer_rows, pack_modular_power_rows, unpack_modular_power_rows)
 
 
 class NumericRowsTests(unittest.TestCase):
@@ -266,3 +268,100 @@ class IntegerTransformSelectionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             select_integer_transform([1], transforms={}, measure=lambda *a,**kw: dict(ccz_bytes=1,receipt_bytes=0,total_bytes=0),
                                      receipt_for=self._receipt)
+
+
+class ModularPowerRowsTests(unittest.TestCase):
+    @staticmethod
+    def independent_rows(seeds, first, count):
+        # Independent arbitrary-precision power, not the provider's pow/mod helper.
+        return [[struct.unpack("<q", (b**e & ((1 << 64)-1)).to_bytes(8, "little"))[0]
+                 for b in seeds] for e in range(first, first+count)]
+
+    def test_all_256_seeds_and_exponent_boundaries(self):
+        for first, count in ((1, 1), (1, 64), (11, 10), (64, 1)):
+            for low in range(0, 256, 64):
+                with self.subTest(first=first, count=count, low=low):
+                    seeds = list(range(low, low+64))
+                    options = dict(exponent_first=first, exponent_count=count)
+                    original_packet = pack_integer_rows([seeds], columns=64, bits=8, signed=False)
+                    rows = self.independent_rows(seeds, first, count)
+                    self.assertEqual(unpack_modular_power_rows(original_packet, **options), (64, rows))
+                    candidate = pack_modular_power_rows(iter(rows), columns=64, **options)
+                    self.assertIsNotNone(candidate)
+                    self.assertEqual(len(candidate), 14+64)
+                    self.assertEqual(unpack_modular_power_rows(candidate, **options), (64, rows))
+                    self.assertEqual(pack_modular_power_rows(rows, columns=64, **options), candidate)
+
+    def test_canonical_alias_and_signed_overflow(self):
+        options = dict(exponent_first=11, exponent_count=10)
+        # 64**11 vanishes modulo 2**64; 0 and 64 have identical entire columns.
+        seeds = [64, 0, 255, 127, 3, 2]
+        rows = self.independent_rows(seeds, 11, 10)
+        self.assertTrue(any(v < 0 for row in rows for v in row))
+        candidate = pack_modular_power_rows(rows, columns=len(seeds), **options)
+        width, values = unpack_integer_rows(candidate)
+        self.assertEqual(width, len(seeds))
+        self.assertEqual(values[0][:2], [0, 0])
+        self.assertEqual(unpack_modular_power_rows(candidate, **options), (width, rows))
+        alternative = pack_integer_rows([seeds], columns=width, bits=8, signed=False)
+        self.assertNotEqual(candidate, alternative)
+        self.assertEqual(unpack_modular_power_rows(alternative, **options), (width, rows))
+
+    def test_actual_shape_sizes_nonrepresentable_and_identity(self):
+        options = dict(exponent_first=11, exponent_count=10)
+        for width in (54, 57):
+            with self.subTest(width=width):
+                seeds = [i % 256 for i in range(width)]
+                rows = self.independent_rows(seeds, 11, 10)
+                packet = pack_modular_power_rows(rows, columns=width, **options)
+                self.assertEqual(len(packet), 14+width)
+                self.assertEqual(unpack_modular_power_rows(packet, **options), (width, rows))
+                changed = [r[:] for r in rows]
+                changed[0][0] ^= 1
+                rng = random.Random(20261228+width)
+                arbitrary = [[rng.randrange(-(1<<63), 1<<63) for _ in seeds] for _ in range(10)]
+                for invalid in (changed, arbitrary):
+                    self.assertIsNone(pack_modular_power_rows(invalid, columns=width, **options))
+                    self.assertEqual(unpack_integer_rows(pack_integer_rows(invalid, columns=width)),
+                                     (width, invalid))
+
+    def test_strict_shape_value_and_exponent_metadata(self):
+        options = dict(exponent_first=11, exponent_count=10)
+        rows = self.independent_rows([0, 1], 11, 10)
+        packet = pack_modular_power_rows(rows, columns=2, **options)
+        for first, count in ((0, 10), (65, 1), (64, 2), (11, 0), (11, 55),
+                             (True, 1), (1, False), (11.0, 10), (11, 10.0)):
+            with self.subTest(first=first, count=count), self.assertRaises(ValueError):
+                pack_modular_power_rows(rows, columns=2, exponent_first=first, exponent_count=count)
+            with self.assertRaises(ValueError):
+                unpack_modular_power_rows(packet, exponent_first=first, exponent_count=count)
+        for width in (0, 65, True, 2.0):
+            with self.subTest(width=width), self.assertRaises(ValueError):
+                pack_modular_power_rows(rows, columns=width, **options)
+        # Invalid input must fail even if its first column already fails the family test.
+        for invalid in (None, [], rows[:-1], rows+[rows[0]], [r[:1] for r in rows],
+                        [list(r)+[0] for r in rows], [[0, True]]+rows[1:],
+                        [[0, 3.0]]+rows[1:], [[0, 1<<63]]+rows[1:],
+                        [[0, -(1<<63)-1]]+rows[1:],
+                        [[1, 0]]+rows[1:-1]+[[0, "bad"]]):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                pack_modular_power_rows(invalid, columns=2, **options)
+
+    def test_strict_packet_format(self):
+        options = dict(exponent_first=11, exponent_count=10)
+        packet = pack_integer_rows([[0, 255]], columns=2, bits=8, signed=False)
+        self.assertEqual(unpack_modular_power_rows(packet, **options),
+                         (2, self.independent_rows([0, 255], 11, 10)))
+        for bad in (None, bytearray(packet), packet[:-1], packet+b"x", b"BAD!"+packet[4:],
+                    pack_integer_rows([[0, 1]], columns=2),
+                    pack_integer_rows([[0, 1]], columns=2, bits=8, signed=True),
+                    pack_integer_rows([[0, 1]], columns=2, bits=7, signed=False),
+                    pack_integer_rows([[0, 1]], columns=2, bits=16, signed=False),
+                    pack_integer_rows([], columns=2, bits=8, signed=False),
+                    pack_integer_rows([[0, 1], [0, 1]], columns=2, bits=8, signed=False)):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                unpack_modular_power_rows(bad, **options)
+        # The packet doesn't bind its external valid exponent metadata; a
+        # caller must compare an independent source digest after reconstruction.
+        self.assertNotEqual(unpack_modular_power_rows(packet, **options),
+                            unpack_modular_power_rows(packet, exponent_first=12, exponent_count=10))

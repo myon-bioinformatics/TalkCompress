@@ -492,6 +492,25 @@ and compresses the resulting bytes. No claim about post-DEFLATE savings.
 Explicit bit-packed integers use the same API: `pack_integer_rows(rows, columns=..., bits=6, signed=False)` stores values 0..63 in TNB1. Widths of 1..64 bits are supported, including 3/4/5/6/7/12 bits, with signed two's-complement or unsigned values. Row shape, width, signedness and zero terminal padding are validated; no floats are quantized, no bit width is guessed when `bits` is explicit, and the default TNI1 byte-aligned path remains unchanged. The 14-byte header is included in any size comparison; actual compressed/UTF-8/token size is not guaranteed smaller. CCCC stores or spells these bytes unchanged; SSIS keeps SQS1 for sequence semantics.
 
 
+### Exact finite modular-power coefficient candidates
+
+`pack_modular_power_rows(rows, columns=..., exponent_first=11, exponent_count=10)`
+recognizes only rectangular signed-int64 matrices whose every column is
+`b**e mod 2**64` (signed two's-complement), for byte b in 0..255 and the
+explicit consecutive exponents e in 1..64. The existing one-row unsigned 8-bit
+TNB1 packet stores the recognized seeds; `unpack_modular_power_rows(packet,
+exponent_first=..., exponent_count=...)` reconstructs the exact matrix.
+A valid matrix outside the family returns None; invalid inputs raise
+ValueError. Equivalent columns select the lowest seed, so the matrix is
+lossless, not necessarily the seed text.
+
+The caller binds the exponent metadata, expanded shape, byte order and
+independent matrix digest and compares complete measured storage against
+identity TNI1/TNB1 with CCCC. The 14-byte TNB1 header, receipt and storage
+overhead count. No generic compression ratio, training, guessed coefficients,
+or source recovery is claimed. This separate exact candidate does not alter
+the same-count contract of `select_integer_transform`. No new wire format.
+
 ### Measured selection of reversible integer transforms
 
 `select_integer_transform(values, transforms=..., measure=..., receipt_for=...)`
