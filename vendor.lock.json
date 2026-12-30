@@ -103,11 +103,11 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "4c40dbbb4e2a894a52e00641d02d834264ff6d94",
+      "commit": "7e54e4706820ea51c261e76d0cf33007533d257f",
       "source": "templates/agents/TalkCompress.md",
       "destination": "AGENTS.md",
-      "blob_sha": "551361b6d88abfeadb22ba379b7da4a178445479",
-      "sha256": "b456bf54ab31b33cd28e7816c839e3277cdc90c833dabd1738a6adb134b2b647"
+      "blob_sha": "34ba52c24dd41a0bb961a860afde71b2baa73445",
+      "sha256": "2d4956673b1a46c5b0f724528bd1b5369e77bf9bca8fe94d6f0f412d79f27318"
     },
     {
       "repository": "myon-bioinformatics/Ironmate",
