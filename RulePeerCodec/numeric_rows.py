@@ -187,13 +187,9 @@ def pack_integer_rows(rows, *, columns, bits=None, signed=True):
     return _INTEGER_HEADER.pack(b'TNI1', count, columns, width) + payload
 
 
-def unpack_integer_rows(packet):
-    """Restore the exact integer rows; no float coercion or scale inference."""
-    if type(packet) is not bytes:
-        raise ValueError('invalid integer row packet')
-    if packet.startswith(b'TNB1'):
-        return _unpack_bit_rows(packet)
-    if len(packet) < _INTEGER_HEADER.size:
+def _integer_row_shape(packet):
+    """Validate byte-aligned TNI1 structure without allocating its rows."""
+    if type(packet) is not bytes or len(packet) < _INTEGER_HEADER.size:
         raise ValueError('invalid integer row packet')
     magic, rows, columns, width = _INTEGER_HEADER.unpack_from(packet)
     if magic != b'TNI1' or width not in _INTEGER_FORMATS:
@@ -201,6 +197,16 @@ def unpack_integer_rows(packet):
     _shape(rows, columns)
     if len(packet) != _INTEGER_HEADER.size + width*rows*columns:
         raise ValueError('integer row length mismatch')
+    return rows, columns, width
+
+
+def unpack_integer_rows(packet):
+    """Restore the exact integer rows; no float coercion or scale inference."""
+    if type(packet) is not bytes:
+        raise ValueError('invalid integer row packet')
+    if packet.startswith(b'TNB1'):
+        return _unpack_bit_rows(packet)
+    rows, columns, width = _integer_row_shape(packet)
     return columns, [list(row) for row in struct.iter_unpack(
         '>' + _INTEGER_FORMATS[width]*columns, memoryview(packet)[_INTEGER_HEADER.size:])]
 

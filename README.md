@@ -734,3 +734,64 @@ basename is preserved as its declared document identity. An intentionally stale
 `chunks` reference must produce the exact internal AttributeError receipt, not
 merely a nonzero exit or an unrelated runner failure. This negative control is
 separate from the relocation tolerance cases.
+
+
+### 同一取引内の回転系列バンクと既存CCCCキャッシュ
+
+`pack_rotation_bank(roles, cycle=..., columns=..., permutation=..., modulus=..., phases=..., measure=...)`
+と `unpack_rotation_bank(parts, receipt)` は、**一つの呼出側取引**で宣言された
+1〜16 個の論理role（名前 → (位相指数, canonical TNI1 bytes)）を扱う。
+位相指数は 0〜n−1（0 は宣言した元の向き）。閉じた周期表（1〜16行、閉路の重複末尾なし）と
+既存回転生成元を明示し、すべてのroleの全行を検証する。最小辞書順の代表行に周期表を置き換え、
+元の位相・代表の開始位置・各roleの順序・元の長さ・全行数・SHA-256を既存の正規JSON receiptに保持する。
+代表は既存 `pack_rotation_rows` のTNI1/TNB1とreceiptで記録し、復元時も同じAPIを使う。
+閉路自体が不正なら拒否し、正規のTNI1だが宣言した回転系列に一致しないroleが1つでもあればidentityのみ。
+合計100万整数値を上限とし、identityは同費用で優先する。非整数や任意バイト列から位相を推測しない。
+
+`measure=CCCC.measure_binary_cache` の選択は、既存の複数CCZファイル＋receiptの完全保存費用で比較する。
+候補の `parts` と `receipt` はそのまま返る（自動永続化しない）。
+別の保存配置を採用する呼出側は、その配置で**両候補**を測って選ぶ。
+例えば同一の呼出側SHAキー1件に入れるときは、既存CCCC `archive_write` の標準TAR
+（`parts/<role>.bin` と `receipt.json`）を `BinaryCache` に保存し、
+`restore_verified` で独立したTARの長さ・SHAを照合してから `archive_read_many` と
+`unpack_rotation_bank` へ渡す。新しい汎用バイナリ形式やキャッシュキーを作らない。
+別取引・別キーの同じ回転系列は決してalias化しない。TTL・認可・削除・保存範囲は呼出側の従来契約のまま。
+元データのSHAは整合性検査であり、receiptの真正性そのものではない。
+
+検証例（合成周期、実CCCC `cccc.py` blob `b51f71630b195efa58d300a6e0650c7c4150d277`、
+SHA-256 `39180474b70981cbe960c972029a3914711ced78a77a35501861717ebdfcc3f5`、
+Role順・位相・全TNI1 byte/SHA一致。TAR後の単一CCZサイズは複数CCZの比較と別）:
+
+| n / 行×列 | 元TNI1合計 B | 複数CCZ＋receipt（identity→回転） B | 単一TAR-CCZ（identity→回転） B |
+| --- | ---: | ---: | ---: |
+| 1 / 512×32 | 32781 | 722→895 | 701→705 |
+| 2 / 16×8 | 538 | 736→902 | 574→682 |
+| 2 / 512×32 | 65562 | 1411→1175 | 1054→843 |
+| 4 / 512×32 | 131124 | 3057→1553 | 1801→1086 |
+| 8 / 512×32 | 262248 | 7953→2151 | 3320→1038 |
+| 16 / 512×32 | 524496 | 23959→3213 | 6429→1426 |
+
+n=1・小さなn=2はidentityを選ぶ。n=16の同一取引で単一CCZが約78%減ったが、
+候補検証・選択の局所CPU中央値は約276 ms（3回）、読込＋全role復元検査は約90→79 ms（各1回）。
+ファイルサイズと計算費用のトレードオフで、一般的なキャッシュヒットの高速化を意味しない。
+検査は合成データと私有一時ディレクトリのみ（`tests/test_rotation_bank.py`）。
+
+復元は `unpack_rotation_bank(parts, receipt, roles="phase-0")`（名前1つまたは複数）、
+または `phase=0`（その位相の全role）を指定できる。元のrole順を守り、知らない名前・位相、
+重複指定・範囲外は拒む。既存TNI1の構造検査を共用し、全物理partとreceipt境界を確かめるが、
+回転表から数値の再生を行うのは選択roleだけ。選択したroleの元の全SHAを確認してから
+`row_range=(start, stop)`（0始まり、末端を含まない）のcanonical TNI1を返せる。
+切り出した部分は元全体とは別のSHAとなる。未選択roleの展開SHAまでは検証しないので、
+呼出側が完全receiptを信頼済みの独立記録に結び付けることは必須。
+これはTARの部分読込や全体SHAを検証しない直接シークではない。
+
+同じn=16の実測（Python局所5回中央値、allocation peakは別tracemalloc実行、RSSではない）:
+
+| 復元対象 | 出力 TNI1 B | 回転bank復元中央値 ms | Python割当ピーク B |
+| --- | ---: | ---: | ---: |
+| 全16role | 524496 | 80.06 | 746223 |
+| phase 0のrole | 32781 | 5.51 | 252487 |
+| phase 0のroleの100〜115行 | 1037 | 4.94 | 252579 |
+
+単一TAR-CCZでは全TARの復元・SHA照合・全体走査（同局所0.39〜0.54ms）がいずれの指定にも必要。
+数値再生部分のみ余計なroleを省略する。範囲指定でも選択role全体のSHA確認は省略しない。

@@ -32,6 +32,7 @@ __all__ = [
     "pack_numeric_rows", "unpack_numeric_rows",
     "pack_integer_rows", "unpack_integer_rows", "select_integer_transform",
     "pack_rotation_rows", "unpack_rotation_rows",
+    "pack_rotation_bank", "unpack_rotation_bank",
     "pack_predictive_rows", "unpack_predictive_rows",
     "pack_modular_power_rows", "unpack_modular_power_rows",
     "pack_numeric_dictionary_rows", "unpack_numeric_dictionary_rows", "main",
@@ -131,6 +132,19 @@ def unpack_rotation_rows(packet, receipt):
     """Verify the receipt and return exact canonical TNI1 source bytes."""
     from RulePeerCodec.numeric_rows import unpack_rotation_rows as unpack
     return unpack(packet, receipt)
+
+
+def pack_rotation_bank(roles, *, cycle, columns, permutation, modulus=None, phases=None, measure=None):
+    """Compare a single explicit transaction's rotated numeric role bank."""
+    from RulePeerCodec.rotation_bank import pack_rotation_bank as pack
+    return pack(roles, cycle=cycle, columns=columns, permutation=permutation,
+                modulus=modulus, phases=phases, measure=measure)
+
+
+def unpack_rotation_bank(parts, receipt, *, roles=None, phase=None, row_range=None):
+    """Restore all or selected role/phase TNI1 bytes, with verified optional slices."""
+    from RulePeerCodec.rotation_bank import unpack_rotation_bank as unpack
+    return unpack(parts, receipt, roles=roles, phase=phase, row_range=row_range)
 
 
 def pack_predictive_rows(source, *, predictor, permutation=None, modulus=None, phases=None,
