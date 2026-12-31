@@ -39,7 +39,7 @@ def main(argv=None):
     m = measure()
     print("| ケース | 入力 tok/B | 出力 tok/B | 出力 |\n|---|---|---|---|")
     for name, s, o, ts, bs, to, bo in m["rows"]:
-        print(f"| {name} | {ts}/{bs} | {to}/{bo} | `{o}` |")
+        print(f"| {name.replace("|", "\\|")} | {ts}/{bs} | {to}/{bo} | `{o}` |")
     print(f"\n原文 J: {m['J'][0]}/{m['J'][1]}")
     for w, tw, cam, tcam, low, tlow in m["words"]:
         print(f"{w}: 分割 {tw} / join_word {cam} {tcam} / lower {low} {tlow}")

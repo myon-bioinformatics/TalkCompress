@@ -19,7 +19,7 @@ o200k_base のトークン数（第一）とバイト数（第二）が増えな
 | ケース | 入力 tok/B | 出力 tok/B | 出力 |
 |---|---|---|---|
 | 不確実 [語?] | 10/41 | 8/40 | `I pushed it to talkcompress(?) yesterday` |
-| 候補 {a|b} | 15/69 | 8/40 | `I pushed it to TalkCompress(?) yesterday` |
+| 候補 {a\|b} | 15/69 | 8/40 | `I pushed it to TalkCompress(?) yesterday` |
 | 信頼度 | 12/43 | 8/40 | `I pushed it to TalkCompress(?) yesterday` |
 | 分かち書き | 9/38 | 8/35 | `we use minimatch and dependabot now` |
 | 化け cp1252 | 77/197 | 17/87 | `日本語のテキストです。ありがとうございます。café — “hi” ok` |
