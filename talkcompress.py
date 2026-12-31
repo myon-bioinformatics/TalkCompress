@@ -32,6 +32,7 @@ __all__ = [
     "pack_numeric_rows", "unpack_numeric_rows",
     "pack_integer_rows", "unpack_integer_rows", "select_integer_transform",
     "pack_rotation_rows", "unpack_rotation_rows",
+    "pack_predictive_rows", "unpack_predictive_rows",
     "pack_modular_power_rows", "unpack_modular_power_rows",
     "pack_numeric_dictionary_rows", "unpack_numeric_dictionary_rows", "main",
 ]
@@ -130,6 +131,18 @@ def unpack_rotation_rows(packet, receipt):
     """Verify the receipt and return exact canonical TNI1 source bytes."""
     from RulePeerCodec.numeric_rows import unpack_rotation_rows as unpack
     return unpack(packet, receipt)
+
+
+def pack_predictive_rows(source, *, predictor, permutation=None, modulus=None, phases=None,
+                         phase_stride=None, measure=None):
+    from RulePeerCodec.predictive_rows import pack_predictive_rows as pack
+    return pack(source, predictor=predictor, permutation=permutation, modulus=modulus,
+                phases=phases, phase_stride=phase_stride, measure=measure)
+
+
+def unpack_predictive_rows(parts, receipt):
+    from RulePeerCodec.predictive_rows import unpack_predictive_rows as unpack
+    return unpack(parts, receipt)
 
 
 def select_integer_transform(values, *, transforms, measure, receipt_for):

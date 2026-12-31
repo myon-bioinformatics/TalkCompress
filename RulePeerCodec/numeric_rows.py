@@ -285,13 +285,17 @@ def _minimum_signed_bits(values):
     return max(1, max(((x if x >= 0 else ~x).bit_length() + 1 for x in values), default=1))
 
 
-def _measured_integer_storage(packet, receipt, measure):
-    measured = measure({'coefficients': packet}, receipt=receipt)
+def _measured_parts_storage(parts, receipt, measure):
+    measured = measure(parts, receipt=receipt)
     ccz, overhead, total = (measured[k] for k in ('ccz_bytes', 'receipt_bytes', 'total_bytes'))
     if (any(type(x) is not int or x < 0 for x in (ccz, overhead, total))
             or overhead != len(receipt) or total != ccz + overhead):
         raise ValueError('invalid storage measurement')
     return ccz, overhead, total
+
+
+def _measured_integer_storage(packet, receipt, measure):
+    return _measured_parts_storage({'coefficients': packet}, receipt, measure)
 
 
 _ROTATION_SCHEMA = 'talkcompress-rotation-rows/1'
@@ -342,6 +346,19 @@ def _rotation_receipt(method, packet, original_hash, count, columns, permutation
                         'source_sha256': original_hash, 'packet_sha256': _rotation_digest(packet)}).encode('utf-8')
 
 
+def _read_numeric_receipt(receipt):
+    from .snapshot_delta import packet_json, unique_packet_keys
+    if type(receipt) is not bytes or not 0 < len(receipt) <= _ROTATION_RECEIPT_MAX:
+        raise ValueError('invalid numeric receipt size')
+    try:
+        data = json.loads(receipt.decode('utf-8'), object_pairs_hook=unique_packet_keys)
+        if type(data) is not dict or packet_json(data).encode('utf-8') != receipt:
+            raise ValueError('noncanonical receipt')
+    except (ValueError, UnicodeDecodeError, RecursionError) as error:
+        raise ValueError('invalid numeric receipt JSON') from error
+    return data
+
+
 def unpack_rotation_rows(packet, receipt):
     """Return exact canonical TNI1 source bytes from existing packet + receipt.
 
@@ -349,17 +366,13 @@ def unpack_rotation_rows(packet, receipt):
     digests. No self-extracting code, inferred transform or float arithmetic.
     Digests establish integrity, not authenticity; callers retain the receipt.
     """
-    from .snapshot_delta import packet_json, unique_packet_keys
-    if type(receipt) is not bytes or not 0 < len(receipt) <= _ROTATION_RECEIPT_MAX:
-        raise ValueError('invalid rotation receipt size')
-    data = json.loads(receipt.decode('utf-8'), object_pairs_hook=unique_packet_keys)
+    data = _read_numeric_receipt(receipt)
     if (type(data) is not dict or set(data) != {'schema', 'method', 'encoding', 'rows', 'columns',
             'permutation', 'modulus', 'phases', 'source_sha256', 'packet_sha256'}
             or data['schema'] != _ROTATION_SCHEMA or data['method'] not in ('identity', 'rotation')
             or data['encoding'] not in ('TNI1', 'TNB1')
             or any(type(data[k]) is not str or not re.fullmatch(r'[0-9a-f]{64}', data[k])
-                   for k in ('source_sha256', 'packet_sha256'))
-            or packet_json(data).encode('utf-8') != receipt):
+                   for k in ('source_sha256', 'packet_sha256'))):
         raise ValueError('invalid rotation receipt')
     count, columns = data['rows'], data['columns']
     _shape(count, columns)

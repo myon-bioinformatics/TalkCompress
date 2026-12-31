@@ -599,6 +599,100 @@ independent `randrange(-(1<<31), 1<<31)` for each cell):
 baaf1439b9f11d815658048b816a67ced7b2731b4b5eb85c868652e863f898d3
 ```
 
+### Exact residuals for near-rotation predictors
+
+`pack_predictive_rows(source, predictor=..., permutation=..., measure=...)`
+selects the existing exact rotation/identity representation or an explicit
+predictor with dense or sparse signed integer differences. `source` is a
+canonical signed TNI1 packet; `predictor` is an existing one-row integer
+packet. The same declared source→destination permutation and optional
+modulus/destination phase indices are consumed. Signed overflow makes the
+residual candidate unavailable rather than truncating the difference.
+
+For finite TNR1 binary64 values, `pack_predictive_rows(source, predictor=table,
+phase_stride=k, measure=...)` takes a stored TNR1 phase table (at most 4096
+scalar values). Row `t` uses table row `(k*t) % period`; `k=0` is the identity
+phase, including a period-one table. The codec stores bitwise XOR residuals
+in existing unsigned TNB1, including signed zero and one-ULP differences.
+The decoder **does not** call sin, cos, infer a matrix or round a float. The
+serialized predictor is charged as storage; nonfinite source/predictor or
+restored values are rejected by the original finite TNR1 contract.
+
+Both modes compare dense and strictly sorted sparse residual TNB1 plus
+predictor and canonical digest-bound receipt against the complete ordinary
+baseline. The exact integer rotation code remains an independent candidate.
+No new binary packet format, compressor, group operation or dependency is
+introduced. Identity/existing baseline wins ties and random/no-saving cases.
+`unpack_predictive_rows(selected['parts'], selected['receipt'])` restores
+exact source packet bytes (not merely approximately equal coordinates).
+
+```python
+from talkcompress import pack_integer_rows, pack_predictive_rows, unpack_predictive_rows
+rows = [[1, 2, 3], [3, 1, 2], [2, 3, 1]] * 1000
+rows = [row.copy() for row in rows]
+rows[100][1] += 1
+source = pack_integer_rows(rows, columns=3)
+seed = pack_integer_rows([[1, 2, 3]], columns=3)
+result = pack_predictive_rows(source, predictor=seed, permutation=[1, 2, 0])
+selected = result['selected']
+assert unpack_predictive_rows(selected['parts'], selected['receipt']) == source
+```
+
+Actual CCCC complete-storage measurements, same verified `measure_binary_cache`
+provider and synthetic-only inputs as above. Integer seed entries were sampled
+with `random.Random(231231)` in `[-32768,32767]`, rotated one position per
+row, and a declared proportion of noninitial cells changed by ±1 or ±2.
+Float tables are exact finite `(cos θ, -sin θ, sin θ, cos θ)` binary64 rows,
+serialized once, with θ = `math.tau * k / period`; selected cells use
+`math.nextafter(value, ±math.inf)`. Random controls replace cells completely.
+All source bytes including signed zero and SHA-256 were checked after restore.
+No assumption of cross-platform equality of the originally generated trig
+values: the exact table is transmitted, not recomputed on restore.
+
+| Synthetic case | raw source B | complete CCCC baseline B | complete selected B | local selection s |
+| --- | ---: | ---: | ---: | ---: |
+| 100 × 8 integer, 9 corrections | 1,613 | 502 | 502 (identity) | 0.0111 |
+| 10,000 × 16 integer, 126 corrections | 320,013 | 2,478 | 1,237 (sparse) | 0.7940 |
+| 10,000 × 16 integer, 8,064 corrections | 320,013 | 27,633 | 13,590 (dense) | 0.7517 |
+| 10,000 × 16 random integer | 320,013 | 320,514 | 320,514 (identity) | 1.2461 |
+| 100 × 4 float, 1 correction | 3,212 | 657 | 657 (identity) | 0.0050 |
+| 10,000 × 4 float, 43 corrections | 320,012 | 3,106 | 1,516 (sparse) | 0.1847 |
+| 10,000 × 4 float, 1,979 corrections | 320,012 | 9,951 | 6,438 (dense) | 0.1906 |
+| 10,000 × 4 float, all 40,000 one-ULP corrections | 320,012 | 26,446 | 20,717 (dense) | 0.4338 |
+| 10,000 × 4 random float | 320,012 | 305,586 | 305,586 (identity) | 0.4462 |
+
+For reproduction, use the same explicit CCCC checkout above, seed one RNG
+as `random.Random(231231)` and retain its state across table rows in order.
+Integer case correction probabilities are `.01`, `.001`, `.05`, then the
+random control; rotate seed values one column right per row, leave first row
+unchanged, perturb in row-major order with `rng.choice([-2,-1,1,2])`.
+For the random control use `rng.randrange(-32768,32768)` on each noninitial
+cell. Float periods are 16, 64, 64, 64, 64; probabilities `.01`, `.001`,
+`.05`, all cells, then random `rng.uniform(-1,1)`. For each corrected float
+choose `math.inf if rng.randrange(2) else -math.inf` as `nextafter` target.
+Feed canonical packets to `pack_predictive_rows` with `measure=measure_binary_cache`,
+explicit integer right permutation or `phase_stride=1`. The measured source
+SHA-256 values in table order were:
+
+```text
+d1479acd2ec511d4e75b078cef3d166ade91286e0744b46b86bed184d9b60a2b
+881c866c064caccd5f9529e81e1f11d083e0bf94a23ee666ba8bb6379a2d892b
+4d51674fbaad91cf872d7269b7e28319697206668c3a1c0763338a35c0b34a5d
+381be597c0ffa6dfe505355a8c4c9c27f8a7adf183b9369060175be9cdfd4f5e
+fd7278fdee10e4b81b36843ad8632546ca5f1844b9683a15f2e8c8502d646cc3
+0a80a9e23997abb30859e7cd714a463d3585fd5fb79a1d4cec65fe736f03e7d1
+204321cf2f2aee8d8c99415472c57f5b11730784fbcc3eebaf47a28ec482c46e
+06baa07f4b1f9edfbc36c486379da0ad6eacd392ba23d5078db1387272f54dbe
+1d8de807222b889e54a967700e7b7d0914c6704739468730baee5ad0992e9fe7
+```
+
+These are measured complete CCCC sizes, not raw packet savings or general
+speedup guarantees. Regression tests cover every `n=1..16` and `k=0..n−1`
+(136 cases each for integer residues and binary64 predictors), malformed
+residual shape/sparse indices/digests and checked overflow. The local benchmark
+uses the exact stored table to restore bitwise, while the regression can
+regenerate synthetic tables independently on each supported Python platform.
+
 ### Measured selection of reversible integer transforms
 
 `select_integer_transform(values, transforms=..., measure=..., receipt_for=...)`
