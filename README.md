@@ -872,3 +872,40 @@ n=1・小さなn=2はidentityを選ぶ。n=16の同一取引で単一CCZが約78
 
 単一TAR-CCZでは全TARの復元・SHA照合・全体走査（同局所0.39〜0.54ms）がいずれの指定にも必要。
 数値再生部分のみ余計なroleを省略する。範囲指定でも選択role全体のSHA確認は省略しない。
+
+### Exact TOON integer-rotation transport
+
+`pack_toon_rotation(raw, path=['data','rows'], permutation=[1,0],
+modulus=None, phases=None, measure=None)` accepts one UTF-8 TOON original and
+an explicit path of object keys/list indices to the rotating rows. Ironmate's
+pinned strict TOON parser/writer remains the only syntax owner. Uniform integer
+lists or tables with identical ordered integer field names qualify; all other
+valid forms (including noncanonical whitespace/number spelling and fractional
+cells) retain the original bytes rather than normalizing. The proposed
+representation consists of the canonical TOON skeleton with the rows removed,
+existing TNI1/TNB1 row coefficients and existing rotation receipt. The outer
+integrity receipt binds each part, path/field order, original UTF-8 byte count
+and SHA-256. `unpack_toon_rotation(parts, receipt)` verifies every part, numeric
+packet and complete restored source; this is corruption detection, not
+authentication. Explicit phase residues are exact, no floating angle
+regeneration is used. Selection compares complete stored bytes including both
+receipt layers; identity wins ties. Pass the existing CCCC
+`measure_binary_cache` for actual CCZ storage costs, not compressed size
+estimates. It does not compress arbitrary TOON by pretending symmetry exists.
+
+Synthetic signed-integer periodic rows, mixed Japanese metadata, 4096 rows,
+measured using actual CCCC at 09ef2d6359ee1f3f3c7cfd4f2278d36450624d45:
+
+| Columns | Original UTF-8 B | Ordinary CCZ + receipt B | Selected B |
+|---:|---:|---:|---:|
+| 1 | 81,980 | 622 | 622 (identity) |
+| 2 | 131,132 | 825 | 825 (identity) |
+| 4 | 217,148 | 1,320 | 932 |
+| 8 | 401,468 | 2,486 | 957 |
+| 16 | 749,628 | 5,930 | 1,013 |
+
+All 16/256-row samples retained identity; one actual Aoi cyclotomic replay /2
+TOON fence (24,349 B) was also measured and retained identity (4,682 B), using
+its small integer coordinate list. No reduction is claimed for that document.
+The explicit row-path adapter is for genuinely repeated large records, not an
+automatic mathematical interpretation of every small TOON document.

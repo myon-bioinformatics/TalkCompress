@@ -33,6 +33,7 @@ __all__ = [
     "pack_integer_rows", "unpack_integer_rows", "select_integer_transform",
     "pack_rotation_rows", "unpack_rotation_rows", "unpack_rotation_rows_range",
     "pack_rotation_bank", "unpack_rotation_bank",
+    "pack_toon_rotation", "unpack_toon_rotation",
     "pack_predictive_rows", "unpack_predictive_rows", "unpack_predictive_rows_range",
     "pack_modular_power_rows", "unpack_modular_power_rows",
     "pack_numeric_dictionary_rows", "unpack_numeric_dictionary_rows", "main",
@@ -150,6 +151,17 @@ def unpack_rotation_bank(parts, receipt, *, roles=None, phase=None, row_range=No
 def unpack_rotation_rows_range(packet, receipt, *, start=0, stop=None, verify_source=False):
     from RulePeerCodec.numeric_rows import unpack_rotation_rows_range as unpack
     return unpack(packet, receipt, start=start, stop=stop, verify_source=verify_source)
+
+
+def pack_toon_rotation(raw, *, path, permutation, modulus=None, phases=None, measure=None):
+    from RulePeerCodec.toon_rotation import pack_toon_rotation as pack
+    return pack(raw, path=path, permutation=permutation, modulus=modulus,
+                phases=phases, measure=measure)
+
+
+def unpack_toon_rotation(parts, receipt):
+    from RulePeerCodec.toon_rotation import unpack_toon_rotation as unpack
+    return unpack(parts, receipt)
 
 
 def pack_predictive_rows(source, *, predictor, permutation=None, modulus=None, phases=None,
