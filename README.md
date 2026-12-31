@@ -966,3 +966,42 @@ retained ordinary CCCC: complete 637 B without a declared period, 635 B
 with period 16, and exact frames 2000..5000. This is a test tone, not
 natural synthesized speech or measured quality. Playback/workshop
 storage policy remains the existing provider/consumer responsibility.
+
+
+### JSON-safe waveform transport for the existing Python room
+
+`pack_waveform_json(raw_b64, options=None)` and
+`restore_waveform_json(storage, options=None)` are the positional JSON
+boundary for the existing MAKIMONO `invoke_json` room. The pack options are
+the same declared waveform fields (no arbitrary callable); the restore
+options accept `start`, `stop`, `verify_source`, and an independently held
+`expected_source_sha256`. Omit both range keys for exact original
+`raw_b64`; explicit range keys return little-endian `pcm_b64` plus frame
+metadata and explicit whole-source/slice verification flags. Opaque
+formats only support full restoration.
+
+The browser keeps the returned `storage` opaque. It consists of a canonical
+waveform receipt (base64), role→raw SHA map and content-addressed objects.
+Each object stores bounded size and digest and canonical base64 of either
+raw bytes or the existing CCCC verified zlib stream. CCCC's pinned
+`DeflateWriter` and `inflate_verified` are reused, byte-for-byte the same
+as the current canonical provider at 09ef2d6359ee1f3f3c7cfd4f2278d36450624d45.
+The raw fallback is selected when a deflated JSON object is not smaller;
+complete storage bytes include JSON syntax, base64 and all receipts.
+Identical roles share one physical object. Corrupt compressed streams,
+unexpected member roles, wrong independent source SHA and noncanonical
+base64 are refused. This is a transport envelope, not a new binary codec
+or audio player. CCCC whole-object inflation precedes frame selection;
+existing voice consumers can use bounded phrase/segment assets rather than
+keep an entire decoded long track resident.
+
+Actual isolated Chromium 158 / existing PSWB async-task plus MAKI PythonRoom
+/ pinned Pyodide 314.0.8 (Python 3.14.2) test, using exact minimal source
+closure and same-file aliases for already delivered CCCC and cli_args:
+synthetic PCM16 24kHz WAV 24,044 B, 12,000 frames, period 31 with drift,
+complete ordinary JSON 3,552 B → selected 3,418 B; SHA256
+599bdcba13cf113cf1a96f1fd236e32d61027818eabd9954215584758cae7464.
+Whole restoration and final frames 11980..12000 exact; independent wrong
+source SHA rejected, partial whole-source verification false. No external
+requests or page errors. This proves the existing room/JSON interface,
+not full Portfolio publication, natural speech quality or audible playback.
