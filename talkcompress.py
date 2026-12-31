@@ -34,6 +34,7 @@ __all__ = [
     "pack_rotation_rows", "unpack_rotation_rows", "unpack_rotation_rows_range",
     "pack_rotation_bank", "unpack_rotation_bank",
     "pack_toon_rotation", "unpack_toon_rotation",
+    "pack_waveform", "unpack_waveform", "unpack_waveform_range",
     "pack_predictive_rows", "unpack_predictive_rows", "unpack_predictive_rows_range",
     "pack_modular_power_rows", "unpack_modular_power_rows",
     "pack_numeric_dictionary_rows", "unpack_numeric_dictionary_rows", "main",
@@ -162,6 +163,22 @@ def pack_toon_rotation(raw, *, path, permutation, modulus=None, phases=None, mea
 def unpack_toon_rotation(parts, receipt):
     from RulePeerCodec.toon_rotation import unpack_toon_rotation as unpack
     return unpack(parts, receipt)
+
+
+def pack_waveform(raw, *, period_frames=None, sample_width=None, channels=None, sample_rate=None, signed=None, measure=None):
+    from RulePeerCodec.waveform import pack_waveform as pack
+    return pack(raw, period_frames=period_frames, sample_width=sample_width,
+                channels=channels, sample_rate=sample_rate, signed=signed, measure=measure)
+
+
+def unpack_waveform(parts, receipt):
+    from RulePeerCodec.waveform import unpack_waveform as unpack
+    return unpack(parts, receipt)
+
+
+def unpack_waveform_range(parts, receipt, *, start=0, stop=None, verify_source=False):
+    from RulePeerCodec.waveform import unpack_waveform_range as unpack
+    return unpack(parts, receipt, start=start, stop=stop, verify_source=verify_source)
 
 
 def pack_predictive_rows(source, *, predictor, permutation=None, modulus=None, phases=None,

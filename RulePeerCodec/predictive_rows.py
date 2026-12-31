@@ -1,7 +1,7 @@
 """Exact residual selection over existing numerical packets.
 
-A caller supplies an integer rotation seed or a serialized binary64 phase
-predictor table. The predictor never performs floating-point arithmetic on
+A caller supplies an integer rotation seed or a serialized integer/binary64
+phase predictor table. The predictor never performs floating-point arithmetic on
 restore. Integer residuals are signed differences; binary64 residuals are XOR
 of stored words. Dense/sparse use TNB1 and complete measured storage cost.
 """
@@ -12,7 +12,7 @@ import struct
 
 from .numeric_rows import (MAX_VALUES, _ROTATION_SCHEMA, _shape, _bit_row_shape,
     _iter_bit_values, _minimum_signed_bits, _rotation_digest, _rotation_generator,
-    _numeric_row_shape, _numeric_rows_slice, _rotation_seed, _rotating_range,
+    _integer_row_shape, _numeric_row_shape, _numeric_rows_slice, _rotation_seed, _rotating_range,
     _checked_row_range, _range_restore, _restore_rotation_range,
     _read_numeric_receipt, _measured_parts_storage,
     pack_integer_rows, unpack_integer_rows, pack_numeric_rows, unpack_numeric_rows,
@@ -54,20 +54,24 @@ def _predictor(packet, kind, columns, count, permutation, modulus, phases, phase
     start, stop = _checked_row_range(count, start, stop)
     if type(packet) is not bytes or len(packet) > 14 + 8 * MAX_PREDICTOR_VALUES:
         raise ValueError('predictor exceeds bound')
-    if kind == 'integer':
-        if phase_stride is not None:
-            raise ValueError('integer predictor uses a declared permutation')
+    if kind == 'integer' and phase_stride is None:
         inverse, modulus, phases = _rotation_generator(columns, permutation, modulus, phases)
         seed = _rotation_seed(packet, columns, modulus)
         return _rotating_range(seed, inverse, modulus, phases, start, stop)
     if any(v is not None for v in (permutation, modulus, phases)):
-        raise ValueError('binary64 predictor is a stored phase table')
-    period, width = _numeric_row_shape(packet)
+        raise ValueError('phase table does not use a permutation or modular phases')
+    if kind == 'integer':
+        period, width, _ = _integer_row_shape(packet)
+    else:
+        period, width = _numeric_row_shape(packet)
     if (width != columns or not period or period * columns > MAX_PREDICTOR_VALUES
             or type(phase_stride) is not int or not 0 <= phase_stride < period):
         raise ValueError('invalid phase table shape or stride')
-    _, table = unpack_numeric_rows(packet)
-    words = [[_bits(v) for v in row] for row in table]
+    if kind == 'integer':
+        _, words = unpack_integer_rows(packet)
+    else:
+        _, table = unpack_numeric_rows(packet)
+        words = [[_bits(v) for v in row] for row in table]
     return (words[(t * phase_stride) % period] for t in range(start, stop))
 
 
@@ -181,8 +185,8 @@ def pack_predictive_rows(source, *, predictor, permutation=None, modulus=None, p
 
     `source` is canonical signed TNI1 or finite TNR1. For integers supply an
     existing one-row integer predictor and explicit permutation/optional
-    destination phases. For binary64 supply a finite TNR1 table and explicit
-    phase stride in 0..period-1. The selected packet parts and canonical JSON
+    destination phases, or a TNI1 phase table and explicit stride. Binary64
+    uses a finite TNR1 table. Table stride is in 0..period-1. The selected packet parts and canonical JSON
     receipt are returned separately; decoder only uses integer arithmetic
     and exact IEEE bit XOR/interpretation. No implicit predictor inference.
     """
@@ -210,7 +214,10 @@ def pack_predictive_rows(source, *, predictor, permutation=None, modulus=None, p
             best = {**row, 'parts': parts, 'receipt': receipt}
 
     if kind == 'integer':
-        exact = pack_rotation_rows(matrix, columns=columns, permutation=permutation,
+        # A phase table has no column permutation: use the existing ordinary
+        # rows/constant-row baseline, not a second identity codec.
+        rotation = permutation if phase_stride is None else list(range(columns))
+        exact = pack_rotation_rows(matrix, columns=columns, permutation=rotation,
                                    modulus=modulus, phases=phases, measure=measure)['selected']
         parts = {'coefficients': exact['packet']}
         if unpack_predictive_rows(parts, exact['receipt']) != source:
