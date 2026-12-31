@@ -6,7 +6,7 @@ icon: ./icon.png
 favicon: ./favicon.png
 blocks[3]:
   - type: badges
-    items[3]: 🗜️ 会話の圧縮,📏 文字・バイト・トークンを測る,🐍 Python 3.11.5+
+    items[3]: 🗜️ 会話の圧縮,📏 文字・バイト・トークンを測る,🐍 Python 3.12+
   - type: tabs
     id: guide
     tabs[3]:
@@ -15,7 +15,7 @@ blocks[3]:
           - type: section
             title: 📥 取得
             blocks[2]{type,text}:
-              text,Python 3.11.5+、git、uv が必要です。以下の例はリポジトリ全体を取得して実行します。
+              text,Python 3.12+、git、uv が必要です。以下の例はリポジトリ全体を取得して実行します。
               output,"git clone https://github.com/myon-bioinformatics/TalkCompress.git\ncd TalkCompress\nuv sync   # 依存を入れる"
           - type: section
             title: ▶️ 実行
@@ -24,10 +24,10 @@ blocks[3]:
                 one: true
                 items[4]:
                   - text: ✂️ 1つの層で縮める
-                    note: この例は練習用の英文です。自分の会話を入力する必要はありません。層3は登録済みの略語に置き換えます。下の ASAP は出力の見本です。試したら、自分の出力と元の英文を並べて残してください。文字数が減ったことはそこで確認できます。読み手が同じ意味に戻せるかは、略語から元の意味を言えるかで別に確かめます。
+                    note: この例は練習用の英文です。自分の会話を入力する必要はありません。層 C は登録済みの略語に置き換えます。下の ASAP は出力の見本です。試したら、自分の出力と元の英文を並べて残してください。文字数が減ったことはそこで確認できます。読み手が同じ意味に戻せるかは、略語から元の意味を言えるかで別に確かめます。
                     open: true
                     blocks[1]{type,text}:
-                      output,"$ uv run python talkcompress.py text --layer 3 --text \"as soon as possible\"\nASAP"
+                      output,"$ uv run python talkcompress.py text --layer C --text \"as soon as possible\"\nASAP"
                   - text: 🔗 層を順に適用
                     note: C の次に E を適用します。
                     blocks[1]{type,text}:
@@ -52,15 +52,11 @@ blocks[3]:
                     open: true
                     note: 公開入口 talkcompress.py の compare（方式比較）・grammar（可逆JSON文法）・experiment（実トークンと文法共有費用）を利用する。snapshot は可逆差分、session は継続的な伝送費用評価を担当する。CCCCとSSISは明示したチェックアウトから読み、コピーや新しいランタイム依存は増やさない。
                     blocks[1]:
-                      - type: table
-                        headers[2]: リポジトリ,責務
-                        rows[4]:
-                          - [2]: QueRyu,取得・標準tar・一時DEFLATE圧縮・SHA-256検証
-                          - [2]: CaChereCyCle (CCCC),spell/unspellによる可逆文字符号化・公開資産ストア
-                          - [2]: TalkCompress,共有文法・変換手順・文字数/UTF-8/実トークン費用の比較
-                          - [2]: SciSeqInfSuites,DNA/RNA/タンパク質の配列ビット詰め SQS1
+                      - type: links
+                        items[1]{label,href}:
+                          🗂 どのリポジトリが何を受け持つか,"https://github.com/myon-bioinformatics/QueRyu#圧縮可逆変換の使い分け"
                   - text: 📏 grammar の手順と上限
-                    note: grammar は deflate / ssis.pack / cccc.spell / text.map の1〜8手順、原本最大8192バイト、中間最大65536（バイトまたはコードポイント）。文法は自動同梱されず受信側にも同じJSONと互換な実装が必要。大容量tarや染色体の一時保管はQueRyuを使う。この実験APIの上限は維持する。
+                    note: grammar は deflate / ssis.pack / cccc.spell / text.map の1〜8手順、原本最大8192バイト、中間最大65536（バイトまたはコードポイント）。文法は自動同梱されず受信側にも同じJSONと互換な実装が必要。大容量tarや染色体の一時保管はCaChereCyCle（CCCC）を使う。この実験APIの上限は維持する。
                   - text: 📊 固定270行の測定
                     note: 固定270行の測定（4入力×5文字集合×方式、3 tokenizer）あり。64回利用で共有費用込みの削減条件は UTF-8 35/90、o200k_base 40/90、cl100k_base 35/90、Qwen3 42/90。合成試料であり実ゲノムへの一般化はしない。利用できない tokenizer の結果は null（推定値に置き換えない）。
                   - text: ⌨️ 使用例
@@ -84,7 +80,7 @@ blocks[3]:
                 runbook:
                   key: talkcompress/verify
                   steps[3]{id,title,command,expect,expect_stdout_contains,run}:
-                    layer3,🗂 略語（layer 3）,python3 talkcompress.py text --layer 3 --text 'as soon as possible',ASAP,ASAP,true
+                    layer-c,🗂 略語（層 C）,python3 talkcompress.py text --layer C --text 'as soon as possible',ASAP,ASAP,true
                     pipeline,🗂 つなげて圧縮,"python3 talkcompress.py text --pipeline C,E --text 'um thank you for your information'",ty FYI,ty FYI,true
                     budget,🎯 予算まで縮める,"python3 talkcompress.py text --budget 40 --text 'um so basically thank you very much for your information, I will get back to you as soon as possible'","so ty very much FYI, I'll get back to U ASAP","FYI, I'll get back to U ASAP",true
       - label: 🎞 GIF デモ

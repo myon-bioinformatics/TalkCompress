@@ -44,13 +44,10 @@ TalkCompress は、**誰が、どの共有知識・規則を持てば理解で�
 
 ## 圧縮・可逆変換の使い分け
 
-- [QueRyu](https://github.com/myon-bioinformatics/QueRyu): 取得・標準tar・一時DEFLATE圧縮・SHA-256検証
-- [CaChereCyCle (CCCC)](https://github.com/myon-bioinformatics/CaChereCyCle): spell/unspellによる可逆文字符号化・公開資産ストア
-- [TalkCompress](https://github.com/myon-bioinformatics/TalkCompress): 共有文法・変換手順・文字数/UTF-8/実トークン費用の比較
-- [SciSeqInfSuites](https://github.com/myon-bioinformatics/SciSeqInfSuites): DNA/RNA/タンパク質の配列ビット詰め SQS1
+どのリポジトリが何を受け持つかは [QueRyu の一覧](https://github.com/myon-bioinformatics/QueRyu#圧縮可逆変換の使い分け) にあります。
 
 - talklib/compare_spell_alphabets.py は compare（方式比較）・grammar（実行単位の可逆JSON文法）・experiment（文法共有費用と実トークン比較）に集約済み。CCCCとSSISは明示したチェックアウトから読み、コピーや新しいランタイム依存は増やさない。
-- grammar は deflate / ssis.pack / cccc.spell / text.map の1〜8手順、原本最大8192バイト、中間最大65536（バイトまたはコードポイント）。文法は自動同梱されず受信側にも同じJSONと互換な実装が必要。大容量tarや染色体の一時保管はQueRyuを使う。この実験APIの上限は維持する。
+- grammar は deflate / ssis.pack / cccc.spell / text.map の1〜8手順、原本最大8192バイト、中間最大65536（バイトまたはコードポイント）。文法は自動同梱されず受信側にも同じJSONと互換な実装が必要。大容量tarや染色体の一時保管はCaChereCyCle（CCCC）を使う。この実験APIの上限は維持する。
 - 固定270行の測定（4入力×5文字集合×方式、3 tokenizer）あり。64回利用で共有費用込みの削減条件は UTF-8 35/90、o200k_base 40/90、cl100k_base 35/90、Qwen3 42/90。合成試料であり実ゲノムへの一般化はしない。利用できない tokenizer の結果は null（推定値に置き換えない）。
 - 自然言語の意味保持・略語化と、バイト単位の完全復元を保証する可逆文法は別の機能。文字数・UTF-8容量・トークン数は別々に計測する。
 
@@ -332,7 +329,7 @@ Pythonからは `import talkcompress` で、`make_update` / `apply_update`、
 
 ```bash
 uv sync
-uv run python talkcompress.py text --layer 3 --text "as soon as possible"
+uv run python talkcompress.py text --layer C --text "as soon as possible"
 uv run python talkcompress.py text --layer A --key 'shared' --text "hello bots"
 # A 共有ルール台帳（鍵なしでも可。頻出フレーズが r1… に育つ）
 uv run python RulePeerCodec/rule_peer_codec.py rule-sim --state /tmp/book.toon --threshold 3 --text $'ready and waiting\nready and waiting\nready and waiting\nready and waiting'
