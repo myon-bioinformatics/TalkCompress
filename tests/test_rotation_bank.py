@@ -10,7 +10,9 @@ import unittest
 from RulePeerCodec.snapshot_delta import packet_json
 from talkcompress import (pack_integer_rows, pack_numeric_rows, pack_rotation_bank,
                           unpack_rotation_bank)
-from vendor.makimonolib import _cacherecycle as cccc
+from shared import load_vendored
+
+cccc = load_vendored("talkcompress_rotation_bank_cccc", "vendor/makimonolib/_cacherecycle.py")
 
 
 def digest(data):
