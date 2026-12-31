@@ -35,6 +35,7 @@ __all__ = [
     "pack_rotation_bank", "unpack_rotation_bank",
     "pack_toon_rotation", "unpack_toon_rotation",
     "pack_waveform", "unpack_waveform", "unpack_waveform_range",
+    "pack_waveform_json", "restore_waveform_json",
     "pack_predictive_rows", "unpack_predictive_rows", "unpack_predictive_rows_range",
     "pack_modular_power_rows", "unpack_modular_power_rows",
     "pack_numeric_dictionary_rows", "unpack_numeric_dictionary_rows", "main",
@@ -179,6 +180,16 @@ def unpack_waveform(parts, receipt):
 def unpack_waveform_range(parts, receipt, *, start=0, stop=None, verify_source=False):
     from RulePeerCodec.waveform import unpack_waveform_range as unpack
     return unpack(parts, receipt, start=start, stop=stop, verify_source=verify_source)
+
+
+def pack_waveform_json(raw_b64, options=None):
+    from RulePeerCodec.waveform_json import pack_waveform_json as pack
+    return pack(raw_b64, options)
+
+
+def restore_waveform_json(storage, options=None):
+    from RulePeerCodec.waveform_json import restore_waveform_json as restore
+    return restore(storage, options)
 
 
 def pack_predictive_rows(source, *, predictor, permutation=None, modulus=None, phases=None,
