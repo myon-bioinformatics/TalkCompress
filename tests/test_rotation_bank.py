@@ -158,6 +158,12 @@ class RotationBankTests(unittest.TestCase):
             else:
                 # Only selected logical role SHA is verified during selective
                 # rotation restoration; the caller binds the entire receipt.
+                # An impossible byte count is a metadata-structure error,
+                # even when that logical role is not selected for expansion.
+                impossible=json.loads(receipt)
+                impossible["roles"][0]["bytes"]=14
+                with self.assertRaisesRegex(ValueError,"canonical TNI1 shape"):
+                    unpack_rotation_bank(parts,packet_json(impossible).encode(),roles="phase-0")
                 data["roles"][0]["sha256"]="0"*64
                 wrong=packet_json(data).encode()
                 self.assertEqual(unpack_rotation_bank(parts,wrong,roles="phase-0"),{"phase-0":originals["phase-0"]})

@@ -8,6 +8,7 @@ import re
 
 from .numeric_rows import (MAX_VALUES, _shape, _rotation_digest, _rotation_generator,
     _rotation_next, _read_numeric_receipt, _measured_parts_storage, _integer_row_shape,
+    _INTEGER_HEADER, _INTEGER_FORMATS,
     pack_integer_rows, unpack_integer_rows, pack_rotation_rows, unpack_rotation_rows)
 from .predictive_rows import _source
 from .snapshot_delta import packet_json
@@ -82,13 +83,16 @@ def unpack_rotation_bank(parts, receipt, *, roles=None, phase=None, row_range=No
     metadata, total = {}, 0
     for role in data["roles"]:
         if (type(role) is not dict or set(role) != {"name", "phase", "rows", "bytes", "sha256"}
-                or type(role["bytes"]) is not int or not 13 <= role["bytes"] <= 13 + 8 * MAX_VALUES
+                or type(role["bytes"]) is not int or not _INTEGER_HEADER.size <= role["bytes"] <= _INTEGER_HEADER.size + 8 * MAX_VALUES
                 or type(role["sha256"]) is not str or not re.fullmatch(r"[0-9a-f]{64}", role["sha256"])):
             raise ValueError("invalid bank role receipt")
         name = _role(role["name"])
         _phase(role["phase"], order)
         _shape(role["rows"], columns)
-        total += role["rows"] * columns
+        values = role["rows"] * columns
+        if role["bytes"] not in {_INTEGER_HEADER.size + values * width for width in _INTEGER_FORMATS}:
+            raise ValueError("bank role byte count cannot match its canonical TNI1 shape")
+        total += values
         if name in metadata or total > MAX_VALUES:
             raise ValueError("duplicate role or total bank value limit exceeded")
         metadata[name] = role
@@ -190,7 +194,7 @@ def pack_rotation_bank(roles, *, cycle, columns, permutation, modulus=None, phas
         if type(packet) is not bytes:
             raise ValueError("bank requires canonical TNI1 packets")
         total_bytes += len(packet)
-        if total_bytes > 8 * MAX_VALUES + 13 * len(roles):
+        if total_bytes > 8 * MAX_VALUES + _INTEGER_HEADER.size * len(roles):
             raise ValueError("total bank packet byte limit exceeded")
         rows = _integer_source(packet, columns)
         total += len(rows) * columns
