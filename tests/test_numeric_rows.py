@@ -365,3 +365,138 @@ class ModularPowerRowsTests(unittest.TestCase):
         # caller must compare an independent source digest after reconstruction.
         self.assertNotEqual(unpack_modular_power_rows(packet, **options),
                             unpack_modular_power_rows(packet, exponent_first=12, exponent_count=10))
+
+
+class RotationRowsTests(unittest.TestCase):
+    def test_exact_rotation_seed_and_canonical_source(self):
+        from talkcompress import pack_rotation_rows, unpack_rotation_rows
+        import hashlib
+        import json
+        rows = [[-128, 19, 32767], [19, 32767, -128], [32767, -128, 19]] * 400
+        kwargs = dict(columns=3, permutation=[2, 0, 1])
+        result = pack_rotation_rows(iter(rows), **kwargs)
+        chosen = result['selected']
+        original = pack_integer_rows(rows, columns=3)
+        self.assertTrue(result['rotation_eligible'])
+        self.assertEqual(chosen['method'], 'rotation')
+        self.assertLess(chosen['total_bytes'], min(c['total_bytes'] for c in result['candidates'] if c['method'] == 'identity'))
+        self.assertEqual(chosen['total_bytes'], len(chosen['packet']) + len(chosen['receipt']))
+        self.assertGreater(result['saving_vs_identity'], 0)
+        self.assertTrue(result['raw_complete_smaller_than_source'])
+        self.assertEqual(unpack_rotation_rows(chosen['packet'], chosen['receipt']), original)
+        meta = json.loads(chosen['receipt'])
+        self.assertEqual((meta['rows'], meta['columns']), (len(rows), 3))
+        self.assertEqual(meta['source_sha256'], hashlib.sha256(original).hexdigest())
+        self.assertEqual(meta['packet_sha256'], hashlib.sha256(chosen['packet']).hexdigest())
+        self.assertEqual(unpack_integer_rows(chosen['packet']), (3, [rows[0]]))
+        self.assertEqual(pack_rotation_rows(rows, **kwargs), result)
+
+    @staticmethod
+    def independent_phase_rows(seed, permutation, modulus, phases, count):
+        # Aoi's monomial convention: source j→destination perm[j], phase
+        # indexed by destination. Compute independently of the codec inverse.
+        row = list(seed)
+        rows = []
+        for _ in range(count):
+            rows.append(row)
+            nxt = [0] * len(row)
+            for source, dest in enumerate(permutation):
+                nxt[dest] = (row[source] + phases[dest]) % modulus
+            row = nxt
+        return rows
+
+    def test_exact_discrete_phase_and_signed_boundaries(self):
+        from talkcompress import pack_rotation_rows, unpack_rotation_rows
+        permutation = [2, 0, 1]
+        for modulus, seed, phases in ((7, [0, 1, 4], [3, 1, 6]),
+               (1 << 63, [0, (1 << 63)-1, 3], [(1 << 63)-1, 1, 6])):
+            with self.subTest(modulus=modulus):
+                rows = self.independent_phase_rows(seed, permutation, modulus, phases, 400)
+                if modulus == 7:
+                    self.assertEqual(rows[:3], [[0, 1, 4], [4, 5, 6], [1, 0, 3]])
+                selected = pack_rotation_rows(rows, columns=3, permutation=permutation,
+                                              modulus=modulus, phases=phases)['selected']
+                self.assertEqual(selected['method'], 'rotation')
+                self.assertEqual(unpack_rotation_rows(selected['packet'], selected['receipt']), pack_integer_rows(rows, columns=3))
+        signed = [[-(1 << 63), (1 << 63)-1], [(1 << 63)-1, -(1 << 63)]] * 150
+        selected = pack_rotation_rows(signed, columns=2, permutation=[1, 0])['selected']
+        self.assertEqual(unpack_rotation_rows(selected['packet'], selected['receipt']), pack_integer_rows(signed, columns=2))
+
+    def test_identity_fallback_and_actual_zlib_cost(self):
+        from talkcompress import pack_rotation_rows, unpack_rotation_rows
+        import zlib
+        rng = random.Random(231231)
+        cases = [([], False), ([[1, 2]], True), ([[0, 0]] * 4, True),
+                 ([[rng.randrange(-32768, 32768) for _ in range(2)] for _ in range(1000)], False)]
+        def measure(parts, *, receipt):
+            compressed = zlib.compress(parts['coefficients'])
+            self.assertEqual(zlib.decompress(compressed), parts['coefficients'])
+            return dict(ccz_bytes=len(compressed), receipt_bytes=len(receipt), total_bytes=len(compressed)+len(receipt))
+        for rows, eligible in cases:
+            for cost in (None, measure):
+                with self.subTest(length=len(rows), measure=bool(cost)):
+                    result = pack_rotation_rows(rows, columns=2, permutation=[1, 0], measure=cost)
+                    self.assertEqual(result['rotation_eligible'], eligible)
+                    chosen = result['selected']
+                    self.assertEqual(chosen['method'], 'identity')
+                    self.assertEqual(unpack_rotation_rows(chosen['packet'], chosen['receipt']), pack_integer_rows(rows, columns=2))
+                    self.assertEqual(chosen['total_bytes'], min(x['total_bytes'] for x in result['candidates']))
+                    self.assertEqual(result['saving_vs_identity'], 0)
+        rows = [[-128, 127], [127, -128]] * 500
+        tied = pack_rotation_rows(rows, columns=2, permutation=[1, 0],
+            measure=lambda parts, receipt: dict(ccz_bytes=1000-len(receipt), receipt_bytes=len(receipt), total_bytes=1000))
+        self.assertEqual((tied['selected']['method'], tied['selected']['encoding']), ('identity', 'TNI1'))
+        result = pack_rotation_rows(rows, columns=2, permutation=[1, 0], measure=measure)
+        chosen = result['selected']
+        self.assertEqual(chosen['total_bytes'], min(x['total_bytes'] for x in result['candidates']))
+        self.assertEqual(unpack_rotation_rows(chosen['packet'], chosen['receipt']), pack_integer_rows(rows, columns=2))
+
+    def test_malformed_generator_and_nonexact_data(self):
+        from talkcompress import pack_rotation_rows
+        for kwargs in (dict(permutation=[0, 0]), dict(permutation=[0, 2]), dict(permutation=[False, 1]),
+                       dict(permutation=[0]), dict(permutation=[0, 1], modulus=0, phases=[0, 0]),
+                       dict(permutation=[0, 1], modulus=7), dict(permutation=[0, 1], phases=[0, 0]),
+                       dict(permutation=[0, 1], modulus=7, phases=[0, 7]),
+                       dict(permutation=[0, 1], modulus=7, phases=[True, 0]),
+                       dict(permutation=[0, 1], modulus=(1 << 63)+1, phases=[0, 0])):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                pack_rotation_rows([[0, 1]], columns=2, **kwargs)
+        for rows in ([[0.0, 1]], [[True, 1]], [[1, 2, 3]], [[0, 1], [0, 1 << 63]], [[0, -(1 << 63)-1]]):
+            with self.subTest(rows=rows), self.assertRaises(ValueError):
+                pack_rotation_rows(rows, columns=2, permutation=[1, 0])
+        result = pack_rotation_rows([[0, 9], [1, 0]], columns=2, permutation=[1, 0], modulus=7, phases=[0, 0])
+        self.assertFalse(result['rotation_eligible'])  # valid integers, outside phase family
+        self.assertEqual(result['selected']['method'], 'identity')
+        with self.assertRaises(ValueError):
+            pack_rotation_rows([[0, 1]], columns=2, permutation=[1, 0],
+                measure=lambda *a, **kw: dict(ccz_bytes=1, receipt_bytes=0, total_bytes=0))
+
+    def test_receipt_and_packet_fail_closed(self):
+        from talkcompress import pack_rotation_rows, unpack_rotation_rows
+        from RulePeerCodec.snapshot_delta import packet_json
+        import hashlib
+        import json
+        result = pack_rotation_rows([[1, 2, 3], [3, 1, 2], [2, 3, 1]] * 300,
+                                    columns=3, permutation=[1, 2, 0])['selected']
+        packet, receipt = result['packet'], result['receipt']
+        meta = json.loads(receipt)
+        self.assertEqual(meta['method'], 'rotation')
+        def wire(**changes):
+            return packet_json({**meta, **changes}).encode()
+        for bad in (b'', b'\xff', receipt+b' ', b'x'*8193, b'['*3000+b']'*3000,
+                    receipt[:-1]+b',"schema":"talkcompress-rotation-rows/1"}',
+                    wire(rows=1_000_001), wire(rows=0), wire(rows=True), wire(columns=65),
+                    wire(permutation=[0, 0, 1]), wire(permutation=[2, 0, 1]),
+                    wire(modulus=3, phases=[0, 0, 0]), wire(source_sha256='0'*64),
+                    wire(method='identity'), wire(encoding='BAD!')):
+            with self.subTest(receipt=bad[:60]), self.assertRaises(ValueError):
+                unpack_rotation_rows(packet, bad)
+        for bad in (packet[:-1], packet+b'x', b'BAD!'+packet[4:],
+                    pack_integer_rows([[1, 2, 3], [1, 2, 3]], columns=3),
+                    pack_integer_rows([[1, 2]], columns=2)):
+            with self.subTest(packet=bad):
+                with self.assertRaises(ValueError):
+                    unpack_rotation_rows(bad, receipt)
+                # Even a rebound packet hash cannot defeat shape/format/source binding.
+                with self.assertRaises(ValueError):
+                    unpack_rotation_rows(bad, wire(encoding=bad[:4].decode(), packet_sha256=hashlib.sha256(bad).hexdigest()))
