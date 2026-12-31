@@ -508,6 +508,97 @@ overhead count. No generic compression ratio, training, guessed coefficients,
 or source recovery is claimed. This separate exact candidate does not alter
 the same-count contract of `select_integer_transform`. No new wire format.
 
+### Exact cyclic rotation / phase-row regeneration
+
+`pack_rotation_rows(rows, columns=..., permutation=..., modulus=None,
+phases=None, measure=None)` selects an ordinary signed TNI1/TNB1 row packet
+or an exact first-row seed of the same existing format. In row `t+1`, source
+column `j` moves to destination `permutation[j]`. With an explicit modulus
+`m` and phase list, all values are exact integer phase **indices** in
+`0..m-1`, and destination `i` receives the permuted index plus `phases[i]`
+modulo `m`. That is Aoi's monomial generator orientation; TalkCompress
+consumes a declared generator, not a second group composition algorithm.
+Real or complex floating projections are not accepted or quantized.
+
+The selected pair is `packet` and canonical JSON `receipt` (separate, no new
+binary wire format). The receipt binds original canonical signed TNI1 SHA-256,
+expanded row/column count, exact generator and packet SHA-256. Decode uses
+`unpack_rotation_rows(packet, receipt)` to return the original canonical
+TNI1 bytes. Shape, packet/receipt bounds, generator domain and both digests
+are checked before accepting the result. The receipt's authenticity must be
+supplied by the caller. Existing integer packet readers remain unchanged.
+
+```python
+from talkcompress import pack_integer_rows, pack_rotation_rows, unpack_rotation_rows
+rows = [[1, 2, 3], [3, 1, 2], [2, 3, 1]] * 1000
+result = pack_rotation_rows(rows, columns=3, permutation=[1, 2, 0])
+selected = result['selected']
+assert unpack_rotation_rows(selected['packet'], selected['receipt']) == pack_integer_rows(rows, columns=3)
+```
+
+Cost is complete packet plus receipt bytes by default, or the existing CCCC
+`measure_binary_cache` callback with its verified storage costs. The ordinary
+identity representations are always measured. An unsupported generator
+family and equal or worse complete cost retain identity; malformed input fails.
+`identity_total_bytes`, `saving_vs_identity`, `raw_complete_smaller_than_source`
+and individual candidate costs separate this comparison from unframed raw
+bytes. A reversible permutation is not itself a compressor, and the envelope
+can make a small matrix larger even when the rotation candidate beats the
+complete identity representation. No guarantee for arbitrary sequences.
+
+Synthetic actual integration (Aoi `6240610bf3739fd72a686dae52117217c0fb0ebf`
+[`complex_monomial_compose`](https://github.com/myon-bioinformatics/Aoi/blob/6240610bf3739fd72a686dae52117217c0fb0ebf/grouplib/cyclotomic.py),
+CCCC `eafdd03fe5e9f2a21ccbacd4c9e4d39fcef34072`
+[`measure_binary_cache`](https://github.com/myon-bioinformatics/CaChereCyCle/blob/eafdd03fe5e9f2a21ccbacd4c9e4d39fcef34072/cccc.py),
+verified locked source SHA-256 `39180474b70981cbe960c972029a3914711ced78a77a35501861717ebdfcc3f5`):
+
+| rows × columns / m | canonical raw B | selected raw pair B | complete CCCC identity B | selected complete CCCC B | local CCCC selection s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 3 × 3 / 7 | 22 | 333 | 414 | 414 (identity) | 0.0019 |
+| 100 × 3 / 7 | 313 | 335 | 456 | 417 (rotation) | 0.0025 |
+| 10,000 × 3 / 7 | 30,013 | 337 | 533 | 419 (rotation) | 0.0931 |
+| 10,000 × 16 / 11 | 160,013 | 407 | 2,144 | 489 (rotation) | 0.4016 |
+| random 10,000 × 16 | 640,013 | — | 640,614 | 640,614 (identity) | — |
+
+All complete CCCC candidates include the receipt and verification, and every
+selected pair reproduced the original TNI1 byte-for-byte. These are one local
+measurement, not a general speedup or a token count. The following reproduces
+the finite-family cases using the two existing providers in explicit local
+checkouts (no runtime dependency added to TalkCompress):
+
+```python
+from grouplib.cyclotomic import complex_monomial_compose
+from cacherecycle import measure_binary_cache
+from talkcompress import pack_integer_rows, pack_rotation_rows, unpack_rotation_rows
+from hashlib import sha256
+for n, c, m in ((3, 3, 7), (100, 3, 7), (10000, 3, 7), (10000, 16, 11)):
+    p = tuple(range(1, c)) + (0,)
+    h = tuple((3*i+1) % m for i in range(c))
+    generator = {'perm': p, 'phases': h}
+    state = {'perm': tuple(range(c)), 'phases': tuple(i % m for i in range(c))}
+    rows = []
+    for _ in range(n):
+        rows.append(list(state['phases']))
+        state = complex_monomial_compose(m, generator, state)
+    result = pack_rotation_rows(rows, columns=c, permutation=p, modulus=m, phases=h,
+                                measure=measure_binary_cache)
+    selected = result['selected']
+    original = pack_integer_rows(rows, columns=c)
+    assert unpack_rotation_rows(selected['packet'], selected['receipt']) == original
+    print(n, c, len(original), result['identity_total_bytes'], selected['total_bytes'], sha256(original).hexdigest())
+```
+
+Canonical source SHA-256, in table order (random seeded Python `random.Random(231231)`,
+independent `randrange(-(1<<31), 1<<31)` for each cell):
+
+```text
+5993581af5d2f29ad572869b83fc6d593c57f6637639afab6abd0972843155f7
+05bd5f6582680d9bbb801d9e4f19eeb55a50c3f4bd8db56d4f8318af6a9e4568
+9bde8f1413f23671c3d0940af04b8625940ca065e3a127b7710cff8b18b41d43
+5c78dd8a823ea83121f2e8064528a86e53e56a3c5c1be59fba3e8dbf18f2a4d2
+baaf1439b9f11d815658048b816a67ced7b2731b4b5eb85c868652e863f898d3
+```
+
 ### Measured selection of reversible integer transforms
 
 `select_integer_transform(values, transforms=..., measure=..., receipt_for=...)`

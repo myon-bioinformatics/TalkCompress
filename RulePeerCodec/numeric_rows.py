@@ -4,9 +4,12 @@ Numerical representation only. The caller owns IDs, units, missingness and
 semantic schema; CCCC owns verified compression/persistence. No quantization.
 """
 from array import array
-from itertools import islice
+from itertools import islice, pairwise
 import math
 import struct
+import hashlib
+import json
+import re
 
 MAGIC = b'TNR1'
 HEADER = struct.Struct('>4sII')
@@ -278,6 +281,191 @@ def unpack_modular_power_rows(packet, *, exponent_first, exponent_count):
     return columns, [list(row) for row in zip(*vectors, strict=True)]
 
 
+def _minimum_signed_bits(values):
+    return max(1, max(((x if x >= 0 else ~x).bit_length() + 1 for x in values), default=1))
+
+
+def _measured_integer_storage(packet, receipt, measure):
+    measured = measure({'coefficients': packet}, receipt=receipt)
+    ccz, overhead, total = (measured[k] for k in ('ccz_bytes', 'receipt_bytes', 'total_bytes'))
+    if (any(type(x) is not int or x < 0 for x in (ccz, overhead, total))
+            or overhead != len(receipt) or total != ccz + overhead):
+        raise ValueError('invalid storage measurement')
+    return ccz, overhead, total
+
+
+_ROTATION_SCHEMA = 'talkcompress-rotation-rows/1'
+_ROTATION_RECEIPT_MAX = 8192
+
+
+def _rotation_generator(columns, permutation, modulus, phases):
+    """Validate declared source→destination permutation, destination phases.
+
+    This consumes a generator; group composition/order remains Aoi's task.
+    Phase mode stores integer residues, never floating complex projections.
+    """
+    _shape(0, columns)
+    if (not isinstance(permutation, (tuple, list)) or len(permutation) != columns
+            or any(type(i) is not int for i in permutation)
+            or sorted(permutation) != list(range(columns))):
+        raise ValueError('expected a permutation of column indices')
+    inverse = [0] * columns
+    for source, dest in enumerate(permutation):
+        inverse[dest] = source
+    if modulus is None and phases is None:
+        return tuple(inverse), None, None
+    if (type(modulus) is not int or not 1 <= modulus <= 1 << 63
+            or not isinstance(phases, (tuple, list)) or len(phases) != columns
+            or any(type(v) is not int or not 0 <= v < modulus for v in phases)):
+        raise ValueError('expected bounded modulus and destination phase residues')
+    return tuple(inverse), modulus, tuple(phases)
+
+
+def _rotation_next(row, inverse, modulus, phases):
+    if modulus is None:
+        return [row[i] for i in inverse]
+    return [(row[i] + phase) % modulus for i, phase in zip(inverse, phases, strict=True)]
+
+
+def _rotation_digest(packet):
+    return hashlib.sha256(packet).hexdigest()
+
+
+def _rotation_receipt(method, packet, original_hash, count, columns, permutation=None,
+                      modulus=None, phases=None):
+    # Existing transport JSON routine, not a new packet format. Imported only
+    # for this feature so existing isolated TNI1/TNB1 users remain standalone.
+    from .snapshot_delta import packet_json
+    return packet_json({'schema': _ROTATION_SCHEMA, 'method': method,
+                        'encoding': packet[:4].decode('ascii'), 'rows': count, 'columns': columns,
+                        'permutation': permutation, 'modulus': modulus, 'phases': phases,
+                        'source_sha256': original_hash, 'packet_sha256': _rotation_digest(packet)}).encode('utf-8')
+
+
+def unpack_rotation_rows(packet, receipt):
+    """Return exact canonical TNI1 source bytes from existing packet + receipt.
+
+    The receipt binds bounded shape, explicit generator and packet/source
+    digests. No self-extracting code, inferred transform or float arithmetic.
+    Digests establish integrity, not authenticity; callers retain the receipt.
+    """
+    from .snapshot_delta import packet_json, unique_packet_keys
+    if type(receipt) is not bytes or not 0 < len(receipt) <= _ROTATION_RECEIPT_MAX:
+        raise ValueError('invalid rotation receipt size')
+    data = json.loads(receipt.decode('utf-8'), object_pairs_hook=unique_packet_keys)
+    if (type(data) is not dict or set(data) != {'schema', 'method', 'encoding', 'rows', 'columns',
+            'permutation', 'modulus', 'phases', 'source_sha256', 'packet_sha256'}
+            or data['schema'] != _ROTATION_SCHEMA or data['method'] not in ('identity', 'rotation')
+            or data['encoding'] not in ('TNI1', 'TNB1')
+            or any(type(data[k]) is not str or not re.fullmatch(r'[0-9a-f]{64}', data[k])
+                   for k in ('source_sha256', 'packet_sha256'))
+            or packet_json(data).encode('utf-8') != receipt):
+        raise ValueError('invalid rotation receipt')
+    count, columns = data['rows'], data['columns']
+    _shape(count, columns)
+    if (type(packet) is not bytes or len(packet) > _BIT_HEADER.size + 8 * MAX_VALUES
+            or not packet.startswith(data['encoding'].encode('ascii'))
+            or _rotation_digest(packet) != data['packet_sha256']):
+        raise ValueError('rotation packet identity mismatch')
+    if data['method'] == 'identity':
+        if any(data[k] is not None for k in ('permutation', 'modulus', 'phases')):
+            raise ValueError('identity cannot declare a generator')
+        width, rows = unpack_integer_rows(packet)
+        if (width, len(rows)) != (columns, count):
+            raise ValueError('rotation receipt shape mismatch')
+        original = pack_integer_rows(rows, columns=columns)
+    else:
+        if not count:
+            raise ValueError('rotation requires a seed row')
+        inverse, modulus, phases = _rotation_generator(columns, data['permutation'],
+                                                         data['modulus'], data['phases'])
+        # Verify seed shape before allocating the expanded output.
+        if packet.startswith(b'TNB1'):
+            seed_count, seed_width, _, _ = _bit_row_shape(packet)
+        else:
+            if len(packet) < _INTEGER_HEADER.size:
+                raise ValueError('truncated rotation seed')
+            _, seed_count, seed_width, _ = _INTEGER_HEADER.unpack_from(packet)
+        if (seed_count, seed_width) != (1, columns):
+            raise ValueError('expected one rotation seed row')
+        _, seeds = unpack_integer_rows(packet)
+        seed = seeds[0]
+        if any(not -(1 << 63) <= x < (1 << 63) for x in seed):
+            raise ValueError('expected signed 64-bit seed')
+        if modulus is not None and any(not 0 <= x < modulus for x in seed):
+            raise ValueError('phase seed outside residue domain')
+
+        def expanded():
+            row = seed
+            for _ in range(count):
+                yield row
+                row = _rotation_next(row, inverse, modulus, phases)
+
+        original = pack_integer_rows(expanded(), columns=columns)
+    if _rotation_digest(original) != data['source_sha256']:
+        raise ValueError('expanded rotation source digest mismatch')
+    return original
+
+
+def pack_rotation_rows(rows, *, columns, permutation, modulus=None, phases=None, measure=None):
+    """Select exact finite rotation regeneration or ordinary integer rows.
+
+    A row is the preceding row permuted source→destination. With explicit
+    modulus and destination phases, its values are phase indices in 0..m-1
+    and the next index is the permuted index plus phase modulo m. Callers may
+    supply Aoi's generator directly; neither complex arithmetic nor group
+    composition is implemented here. A valid matrix outside this family
+    falls back to identity; malformed inputs always fail. The original is
+    canonical signed TNI1 bytes, including shape. Existing TNI1/TNB1 packets
+    and canonical JSON receipt bytes are returned separately.
+
+    Default cost is complete raw packet + receipt bytes. An explicit CCCC
+    measure callback uses the same verified cost contract as
+    select_integer_transform. Identity wins ties. No claim that a rotation
+    always compresses; the report shows raw/complete measured costs.
+    """
+    inverse, modulus, phases = _rotation_generator(columns, permutation, modulus, phases)
+    if measure is not None and not callable(measure):
+        raise ValueError('expected storage measurement callable')
+    original = pack_integer_rows(rows, columns=columns)
+    _, matrix = unpack_integer_rows(original)
+    count = len(matrix)
+    original_hash = _rotation_digest(original)
+    eligible = bool(matrix) and (modulus is None or all(0 <= x < modulus for row in matrix for x in row))
+    if eligible:
+        eligible = all(_rotation_next(prev, inverse, modulus, phases) == row
+                       for prev, row in pairwise(matrix))
+    candidates, best = [], None
+    for method, payload in [('identity', matrix), *([('rotation', matrix[:1])] if eligible else [])]:
+        bits = _minimum_signed_bits(x for row in payload for x in row)
+        for encoding, width in (('TNI1', None), ('TNB1', bits)):
+            packet = (original if method == 'identity' and width is None
+                      else pack_integer_rows(payload, columns=columns, bits=width))
+            receipt = _rotation_receipt(method, packet, original_hash, count, columns,
+                                        list(permutation) if method == 'rotation' else None,
+                                        modulus if method == 'rotation' else None,
+                                        phases if method == 'rotation' else None)
+            if unpack_rotation_rows(packet, receipt) != original:
+                raise ValueError('rotation candidate roundtrip mismatch')
+            overhead = len(receipt)
+            stored, total = len(packet), len(packet) + overhead
+            if measure is not None:
+                stored, overhead, total = _measured_integer_storage(packet, receipt, measure)
+            candidate = {'method': method, 'encoding': encoding, 'bits': width,
+                         'packet_bytes': len(packet), 'receipt_bytes': overhead,
+                         'raw_total_bytes': len(packet) + overhead, 'storage_bytes': stored,
+                         'total_bytes': total}
+            candidates.append(candidate)
+            if best is None or total < best['total_bytes']:
+                best = {**candidate, 'packet': packet, 'receipt': receipt}
+    identity_bytes = min(c['total_bytes'] for c in candidates if c['method'] == 'identity')
+    return {'source_bytes': len(original), 'source_sha256': original_hash,
+            'rotation_eligible': eligible, 'cost': 'raw' if measure is None else 'caller-measured',
+            'identity_total_bytes': identity_bytes, 'saving_vs_identity': identity_bytes - best['total_bytes'],
+            'raw_complete_smaller_than_source': best['raw_total_bytes'] < len(original),
+            'selected': best, 'candidates': candidates}
+
+
 def select_integer_transform(values, *, transforms, measure, receipt_for):
     """Compare verified signed-integer representations by caller storage cost.
 
@@ -318,7 +506,7 @@ def select_integer_transform(values, *, transforms, measure, receipt_for):
         coeff = exact_sequence(forward(source))
         if exact_sequence(inverse(coeff)) != source:
             raise ValueError(f'nonreversible integer transform: {method}')
-        bits = max(1, max(((x if x >= 0 else ~x).bit_length() + 1 for x in coeff), default=1))
+        bits = _minimum_signed_bits(coeff)
         if bits > 64:
             candidates.append({'method': method, 'status': 'unavailable', 'reason': 'signed-int64-overflow'})
             continue
@@ -332,11 +520,7 @@ def select_integer_transform(values, *, transforms, measure, receipt_for):
             receipt = receipt_for(method, encoding, original, packet)
             if type(receipt) is not bytes:
                 raise ValueError('receipt must be bytes')
-            measured = measure({'coefficients': packet}, receipt=receipt)
-            ccz, overhead, total = (measured[k] for k in ('ccz_bytes', 'receipt_bytes', 'total_bytes'))
-            if (any(type(x) is not int or x < 0 for x in (ccz, overhead, total))
-                    or overhead != len(receipt) or total != ccz + overhead):
-                raise ValueError('invalid storage measurement')
+            ccz, overhead, total = _measured_integer_storage(packet, receipt, measure)
             candidate = {'method': method, 'encoding': encoding, 'bits': width,
                          'status': 'verified', 'packet_bytes': len(packet),
                          'ccz_bytes': ccz, 'receipt_bytes': overhead, 'total_bytes': total}

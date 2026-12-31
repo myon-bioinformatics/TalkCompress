@@ -31,6 +31,7 @@ __all__ = [
     "estimate_tokens", "load_counter", "pack_json", "unpack_json",
     "pack_numeric_rows", "unpack_numeric_rows",
     "pack_integer_rows", "unpack_integer_rows", "select_integer_transform",
+    "pack_rotation_rows", "unpack_rotation_rows",
     "pack_modular_power_rows", "unpack_modular_power_rows",
     "pack_numeric_dictionary_rows", "unpack_numeric_dictionary_rows", "main",
 ]
@@ -116,6 +117,19 @@ def unpack_modular_power_rows(packet, *, exponent_first, exponent_count):
     """Expand an unsigned byte seed row with explicit exponents."""
     from RulePeerCodec.numeric_rows import unpack_modular_power_rows as unpack
     return unpack(packet, exponent_first=exponent_first, exponent_count=exponent_count)
+
+
+def pack_rotation_rows(rows, *, columns, permutation, modulus=None, phases=None, measure=None):
+    """Compare exact declared rotation regeneration to ordinary integer rows."""
+    from RulePeerCodec.numeric_rows import pack_rotation_rows as pack
+    return pack(rows, columns=columns, permutation=permutation, modulus=modulus,
+                phases=phases, measure=measure)
+
+
+def unpack_rotation_rows(packet, receipt):
+    """Verify the receipt and return exact canonical TNI1 source bytes."""
+    from RulePeerCodec.numeric_rows import unpack_rotation_rows as unpack
+    return unpack(packet, receipt)
 
 
 def select_integer_transform(values, *, transforms, measure, receipt_for):
