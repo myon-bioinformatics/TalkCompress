@@ -12,8 +12,9 @@ import struct
 
 from .numeric_rows import (MAX_VALUES, _ROTATION_SCHEMA, _shape, _bit_row_shape,
     _iter_bit_values, _minimum_signed_bits, _rotation_digest, _rotation_generator,
-    _INTEGER_HEADER, _numeric_row_shape,
-    _rotation_next, _read_numeric_receipt, _measured_parts_storage,
+    _numeric_row_shape, _numeric_rows_slice, _rotation_seed, _rotating_range,
+    _checked_row_range, _range_restore, _restore_rotation_range,
+    _read_numeric_receipt, _measured_parts_storage,
     pack_integer_rows, unpack_integer_rows, pack_numeric_rows, unpack_numeric_rows,
     pack_rotation_rows, unpack_rotation_rows)
 from .snapshot_delta import packet_json
@@ -48,34 +49,17 @@ def _source(packet):
     return kind, columns, rows
 
 
-def _predictor(packet, kind, columns, count, permutation, modulus, phases, phase_stride):
+def _predictor(packet, kind, columns, count, permutation, modulus, phases, phase_stride,
+               *, start=0, stop=None):
+    start, stop = _checked_row_range(count, start, stop)
     if type(packet) is not bytes or len(packet) > 14 + 8 * MAX_PREDICTOR_VALUES:
         raise ValueError('predictor exceeds bound')
     if kind == 'integer':
         if phase_stride is not None:
             raise ValueError('integer predictor uses a declared permutation')
         inverse, modulus, phases = _rotation_generator(columns, permutation, modulus, phases)
-        if packet.startswith(b'TNB1'):
-            nr, width, _, _ = _bit_row_shape(packet)
-        elif packet.startswith(b'TNI1') and len(packet) >= _INTEGER_HEADER.size:
-            _, nr, width, _ = _INTEGER_HEADER.unpack_from(packet)
-        else:
-            raise ValueError('invalid integer predictor packet')
-        if (nr, width) != (1, columns):
-            raise ValueError('integer predictor must have exactly one seed row')
-        _, rows = unpack_integer_rows(packet)
-        seed = rows[0]
-        if any(not -(1 << 63) <= v < (1 << 63) for v in seed):
-            raise ValueError('integer predictor must be signed 64-bit')
-        if modulus is not None and any(not 0 <= v < modulus for v in seed):
-            raise ValueError('phase seed outside residue domain')
-
-        def predict():
-            row = seed
-            for _ in range(count):
-                yield row
-                row = _rotation_next(row, inverse, modulus, phases)
-        return predict()
+        seed = _rotation_seed(packet, columns, modulus)
+        return _rotating_range(seed, inverse, modulus, phases, start, stop)
     if any(v is not None for v in (permutation, modulus, phases)):
         raise ValueError('binary64 predictor is a stored phase table')
     period, width = _numeric_row_shape(packet)
@@ -84,7 +68,7 @@ def _predictor(packet, kind, columns, count, permutation, modulus, phases, phase
         raise ValueError('invalid phase table shape or stride')
     _, table = unpack_numeric_rows(packet)
     words = [[_bits(v) for v in row] for row in table]
-    return (words[(t * phase_stride) % period] for t in range(count))
+    return (words[(t * phase_stride) % period] for t in range(start, stop))
 
 
 def _receipt(kind, method, parts, source, rows, columns, permutation=None, modulus=None,
@@ -96,15 +80,14 @@ def _receipt(kind, method, parts, source, rows, columns, permutation=None, modul
                         'part_sha256': {k: _rotation_digest(v) for k, v in parts.items()}}).encode()
 
 
-def unpack_predictive_rows(parts, receipt):
-    """Recover exact source bytes; strict shape/digest/layout and no trig on restore."""
+def _restore_prediction_range(parts, receipt, start, stop):
     data = _read_numeric_receipt(receipt)
     if type(parts) is not dict:
         raise ValueError('expected packet parts')
     if data.get('schema') == _ROTATION_SCHEMA:
         if set(parts) != {'coefficients'}:
             raise ValueError('unexpected rotation packet parts')
-        return unpack_rotation_rows(parts['coefficients'], receipt)
+        return _restore_rotation_range(parts['coefficients'], receipt, start, stop)
     if (set(data) != _KEYS or data['schema'] != SCHEMA or data['kind'] not in ('integer', 'binary64')
             or data['method'] not in ('identity', 'dense-residual', 'sparse-residual')
             or type(data['source_sha256']) is not str or not re.fullmatch(r'[0-9a-f]{64}', data['source_sha256'])
@@ -114,49 +97,50 @@ def unpack_predictive_rows(parts, receipt):
         raise ValueError('invalid prediction receipt or packet identity')
     kind, method, columns, count = data['kind'], data['method'], data['columns'], data['rows']
     _shape(count, columns)
+    start, stop = _checked_row_range(count, start, stop)
     gen = (data['permutation'], data['modulus'], data['phases'], data['phase_stride'])
     if method == 'identity':
         if kind != 'binary64' or any(v is not None for v in gen) or set(parts) != {'source'}:
             raise ValueError('invalid identity predictor')
-        source = parts['source']
-        actual_kind, width, rows = _source(source)
-        if (actual_kind, width, len(rows)) != (kind, columns, count):
+        size, width, rows = _numeric_rows_slice(parts['source'], start, stop)
+        if (width, size) != (columns, count):
             raise ValueError('identity source shape mismatch')
+        source = pack_numeric_rows(rows, columns=columns)
     else:
         if set(parts) != {'predictor', 'residual'}:
             raise ValueError('unexpected residual packet parts')
-        predicted = _predictor(parts['predictor'], kind, columns, count, *gen)
+        predicted = _predictor(parts['predictor'], kind, columns, count, *gen, start=start, stop=stop)
         packet = parts['residual']
         nr, nc, bits, signed = _bit_row_shape(packet)
         if signed != (kind == 'integer'):
             raise ValueError('residual signedness mismatch')
-        residual = _iter_bit_values(packet, nr*nc, bits, signed)
+        first, last = start*columns, stop*columns
         if method == 'dense-residual':
             if (nr, nc) != (count, columns):
                 raise ValueError('dense residual shape mismatch')
-            deltas = residual
+            deltas = _iter_bit_values(packet, last-first, bits, signed, offset=first)
         else:
             if nc != 2 or nr > count * columns:
                 raise ValueError('sparse residual shape mismatch')
+            residual = _iter_bit_values(packet, nr*nc, bits, signed)
 
             def dense():
-                previous = -1
-                position = next(residual, None)
-                for index in range(count * columns):
-                    if position is not None:
-                        if not previous < position < count * columns or position < index:
-                            raise ValueError('sparse residual indices must be sorted and unique')
-                        if position == index:
-                            correction = next(residual)
-                            if correction == 0:
-                                raise ValueError('sparse zero correction')
-                            yield correction
-                            previous = position
-                            position = next(residual, None)
-                            continue
+                # Scan every encoded sparse pair for canonical order/domain,
+                # but generate zeros/coordinates only in the requested range.
+                previous, cursor = -1, first
+                for position, correction in zip(residual, residual, strict=True):
+                    if not previous < position < count * columns:
+                        raise ValueError('sparse residual indices must be sorted and unique')
+                    if correction == 0:
+                        raise ValueError('sparse zero correction')
+                    previous = position
+                    if first <= position < last:
+                        for _ in range(cursor, position):
+                            yield 0
+                        yield correction
+                        cursor = position + 1
+                for _ in range(cursor, last):
                     yield 0
-                if position is not None:
-                    raise ValueError('sparse residual outside source')
             deltas = dense()
 
         def restored():
@@ -170,9 +154,25 @@ def unpack_predictive_rows(parts, receipt):
                 raise ValueError('trailing residual')
         pack = pack_integer_rows if kind == 'integer' else pack_numeric_rows
         source = pack(restored(), columns=columns)
-    if _rotation_digest(source) != data['source_sha256']:
-        raise ValueError('prediction source digest mismatch')
-    return source
+    return source, data, start, stop
+
+
+def unpack_predictive_rows_range(parts, receipt, *, start=0, stop=None, verify_source=False):
+    """Restore [start,stop) source rows with encoded-part SHA checks.
+
+    Predictor/dense residual access uses selected indices only; sparse
+    residual order/domain is checked across all encoded corrections.
+    A partial range does not verify the whole source SHA unless requested
+    (which explicitly restores all rows); full range always verifies it.
+    Compressed CCZ still needs its own storage-reader/inflate step.
+    """
+    return _range_restore(lambda a,b: _restore_prediction_range(parts, receipt, a,b),
+                          receipt, start, stop, verify_source=verify_source)
+
+
+def unpack_predictive_rows(parts, receipt):
+    """Recover complete exact source bytes and check the whole source SHA."""
+    return unpack_predictive_rows_range(parts, receipt)['packet']
 
 
 def pack_predictive_rows(source, *, predictor, permutation=None, modulus=None, phases=None,
