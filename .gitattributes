@@ -1,0 +1,7 @@
+# Vendor copies are pinned by digest in vendor.lock.json: never let a Windows
+# checkout rewrite their line endings (CRLF would break the digest check).
+vendor/** -text
+formal/lean-toolchain -text
+shared/l3_templates/minicpm5_nonthinking.jinja -text
+shared/svg_dsl.py -text
+AGENTS.md -text
