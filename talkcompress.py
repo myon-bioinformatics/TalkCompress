@@ -31,9 +31,9 @@ __all__ = [
     "estimate_tokens", "load_counter", "pack_json", "unpack_json",
     "pack_numeric_rows", "unpack_numeric_rows",
     "pack_integer_rows", "unpack_integer_rows", "select_integer_transform",
-    "pack_rotation_rows", "unpack_rotation_rows",
+    "pack_rotation_rows", "unpack_rotation_rows", "unpack_rotation_rows_range",
     "pack_rotation_bank", "unpack_rotation_bank",
-    "pack_predictive_rows", "unpack_predictive_rows",
+    "pack_predictive_rows", "unpack_predictive_rows", "unpack_predictive_rows_range",
     "pack_modular_power_rows", "unpack_modular_power_rows",
     "pack_numeric_dictionary_rows", "unpack_numeric_dictionary_rows", "main",
 ]
@@ -147,6 +147,11 @@ def unpack_rotation_bank(parts, receipt, *, roles=None, phase=None, row_range=No
     return unpack(parts, receipt, roles=roles, phase=phase, row_range=row_range)
 
 
+def unpack_rotation_rows_range(packet, receipt, *, start=0, stop=None, verify_source=False):
+    from RulePeerCodec.numeric_rows import unpack_rotation_rows_range as unpack
+    return unpack(packet, receipt, start=start, stop=stop, verify_source=verify_source)
+
+
 def pack_predictive_rows(source, *, predictor, permutation=None, modulus=None, phases=None,
                          phase_stride=None, measure=None):
     from RulePeerCodec.predictive_rows import pack_predictive_rows as pack
@@ -157,6 +162,11 @@ def pack_predictive_rows(source, *, predictor, permutation=None, modulus=None, p
 def unpack_predictive_rows(parts, receipt):
     from RulePeerCodec.predictive_rows import unpack_predictive_rows as unpack
     return unpack(parts, receipt)
+
+
+def unpack_predictive_rows_range(parts, receipt, *, start=0, stop=None, verify_source=False):
+    from RulePeerCodec.predictive_rows import unpack_predictive_rows_range as unpack
+    return unpack(parts, receipt, start=start, stop=stop, verify_source=verify_source)
 
 
 def select_integer_transform(values, *, transforms, measure, receipt_for):

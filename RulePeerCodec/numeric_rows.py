@@ -119,12 +119,22 @@ def _bit_row_shape(packet):
     return rows, columns, bits, signed
 
 
-def _iter_bit_values(packet, count, bits, signed):
+def _iter_bit_values(packet, count, bits, signed, *, offset=0):
+    # Offset is in scalar values, not bytes. _bit_row_shape validates the
+    # entire encoded length and final padding before any caller slices it.
+    if not count:
+        return
+    byte_start, skip = divmod(offset * bits, 8)
     acc = used = 0
     mask = (1 << bits) - 1
-    for byte in memoryview(packet)[_BIT_HEADER.size:]:
-        acc = (acc << 8) | byte
-        used += 8
+    for byte in memoryview(packet)[_BIT_HEADER.size + byte_start:]:
+        if skip:
+            used = 8 - skip
+            acc = byte & ((1 << used) - 1)
+            skip = 0
+        else:
+            acc = (acc << 8) | byte
+            used += 8
         while used >= bits and count:
             used -= bits
             value = (acc >> used) & mask
@@ -133,6 +143,8 @@ def _iter_bit_values(packet, count, bits, signed):
                 value -= 1 << bits
             count -= 1
             yield value
+        if not count:
+            return
     if count:
         raise ValueError('bit row count mismatch')
 
@@ -337,6 +349,118 @@ def _rotation_next(row, inverse, modulus, phases):
     return [(row[i] + phase) % modulus for i, phase in zip(inverse, phases, strict=True)]
 
 
+def _checked_row_range(count, start, stop):
+    stop = count if stop is None else stop
+    if (type(start) is not int or type(stop) is not int
+            or not 0 <= start <= stop <= count):
+        raise ValueError('expected 0 <= start <= stop <= source rows')
+    return start, stop
+
+
+def _integer_rows_slice(packet, start, stop):
+    if type(packet) is bytes and packet.startswith(b'TNB1'):
+        count, columns, bits, signed = _bit_row_shape(packet)
+        start, stop = _checked_row_range(count, start, stop)
+        values = _iter_bit_values(packet, (stop-start)*columns, bits, signed,
+                                  offset=start*columns)
+        return count, columns, (list(islice(values, columns)) for _ in range(stop-start))
+    count, columns, width = _integer_row_shape(packet)
+    start, stop = _checked_row_range(count, start, stop)
+    stride = columns*width
+    body = memoryview(packet)[_INTEGER_HEADER.size+start*stride:_INTEGER_HEADER.size+stop*stride]
+    return count, columns, struct.iter_unpack('>' + _INTEGER_FORMATS[width]*columns, body)
+
+
+def _numeric_rows_slice(packet, start, stop):
+    count, columns = _numeric_row_shape(packet)
+    start, stop = _checked_row_range(count, start, stop)
+    stride = 8*columns
+    body = memoryview(packet)[HEADER.size+start*stride:HEADER.size+stop*stride]
+    return count, columns, struct.iter_unpack('>' + 'd'*columns, body)
+
+
+def _rotation_seed(packet, columns, modulus):
+    """Validate a one-row signed seed without expanding a declared timeline."""
+    if type(packet) is bytes and packet.startswith(b'TNB1'):
+        count, width, _, _ = _bit_row_shape(packet)
+    else:
+        count, width, _ = _integer_row_shape(packet)
+    if (count, width) != (1, columns):
+        raise ValueError('expected one rotation seed row')
+    _, seeds = unpack_integer_rows(packet)
+    seed = seeds[0]
+    if any(not -(1 << 63) <= x < (1 << 63) for x in seed):
+        raise ValueError('expected signed 64-bit seed')
+    if modulus is not None and any(not 0 <= x < modulus for x in seed):
+        raise ValueError('phase seed outside residue domain')
+    return seed
+
+
+def _rotation_at(seed, inverse, modulus, phases, index):
+    """Jump to one row along the bounded predecessor cycles of a given generator.
+
+    Whole cycles contribute a repeated phase sum; the remainder identifies
+    the source column. This is row indexing, not a group composition API.
+    """
+    if index == 0:
+        return seed
+    result = []
+    for dest in range(len(seed)):
+        cycle = [dest]
+        cur = inverse[dest]
+        while cur != dest:
+            cycle.append(cur)
+            cur = inverse[cur]
+        turns, rest = divmod(index, len(cycle))
+        value = seed[cycle[rest]]
+        if modulus is not None:
+            value = (value + turns*sum(phases[i] for i in cycle)
+                     + sum(phases[i] for i in cycle[:rest])) % modulus
+        result.append(value)
+    return result
+
+
+def _rotating_range(seed, inverse, modulus, phases, start, stop):
+    if start == stop:
+        return
+    row = _rotation_at(seed, inverse, modulus, phases, start)
+    for index in range(start, stop):
+        yield row
+        if index + 1 < stop:
+            row = _rotation_next(row, inverse, modulus, phases)
+
+
+def _range_restore(restore, receipt, start, stop, *, verify_source):
+    """Common explicit verification policy for existing receipt-bound packets."""
+    if type(verify_source) is not bool:
+        raise ValueError('verify_source must be bool')
+    complete_digest = None
+    if verify_source:
+        declared = _read_numeric_receipt(receipt)
+        _shape(declared.get('rows'), declared.get('columns'))
+        start, stop = _checked_row_range(declared['rows'], start, stop)
+        packet, data, _, _ = restore(0, None)
+        complete_digest = _rotation_digest(packet)
+        if complete_digest != data['source_sha256']:
+            raise ValueError('expanded source digest mismatch')
+        if (start, stop) != (0, data['rows']):
+            slicer, pack = ((_integer_rows_slice, pack_integer_rows) if packet.startswith(b'TNI1')
+                            else (_numeric_rows_slice, pack_numeric_rows))
+            _, columns, rows = slicer(packet, start, stop)
+            packet = pack(rows, columns=columns)
+        verified = True
+    else:
+        packet, data, start, stop = restore(start, stop)
+        verified = (start, stop) == (0, data['rows'])
+    digest = complete_digest if complete_digest is not None and (start, stop) == (0, data['rows']) else _rotation_digest(packet)
+    if verified and (start, stop) == (0, data['rows']) and digest != data['source_sha256']:
+        raise ValueError('expanded source digest mismatch')
+    return {'packet': packet, 'start': start, 'stop': stop, 'source_rows': data['rows'],
+            'columns': data['columns'], 'slice_sha256': digest,
+            'source_sha256': data['source_sha256'], 'source_sha256_verified': verified,
+            'encoded_sha256_verified': True}
+
+
 def _rotation_digest(packet):
     return hashlib.sha256(packet).hexdigest()
 
@@ -365,13 +489,7 @@ def _read_numeric_receipt(receipt):
     return data
 
 
-def unpack_rotation_rows(packet, receipt):
-    """Return exact canonical TNI1 source bytes from existing packet + receipt.
-
-    The receipt binds bounded shape, explicit generator and packet/source
-    digests. No self-extracting code, inferred transform or float arithmetic.
-    Digests establish integrity, not authenticity; callers retain the receipt.
-    """
+def _restore_rotation_range(packet, receipt, start, stop):
     data = _read_numeric_receipt(receipt)
     if (type(data) is not dict or set(data) != {'schema', 'method', 'encoding', 'rows', 'columns',
             'permutation', 'modulus', 'phases', 'source_sha256', 'packet_sha256'}
@@ -386,44 +504,38 @@ def unpack_rotation_rows(packet, receipt):
             or not packet.startswith(data['encoding'].encode('ascii'))
             or _rotation_digest(packet) != data['packet_sha256']):
         raise ValueError('rotation packet identity mismatch')
+    start, stop = _checked_row_range(count, start, stop)
     if data['method'] == 'identity':
         if any(data[k] is not None for k in ('permutation', 'modulus', 'phases')):
             raise ValueError('identity cannot declare a generator')
-        width, rows = unpack_integer_rows(packet)
-        if (width, len(rows)) != (columns, count):
+        size, width, rows = _integer_rows_slice(packet, start, stop)
+        if (width, size) != (columns, count):
             raise ValueError('rotation receipt shape mismatch')
-        original = pack_integer_rows(rows, columns=columns)
     else:
         if not count:
             raise ValueError('rotation requires a seed row')
         inverse, modulus, phases = _rotation_generator(columns, data['permutation'],
                                                          data['modulus'], data['phases'])
-        # Verify seed shape before allocating the expanded output.
-        if packet.startswith(b'TNB1'):
-            seed_count, seed_width, _, _ = _bit_row_shape(packet)
-        else:
-            if len(packet) < _INTEGER_HEADER.size:
-                raise ValueError('truncated rotation seed')
-            _, seed_count, seed_width, _ = _INTEGER_HEADER.unpack_from(packet)
-        if (seed_count, seed_width) != (1, columns):
-            raise ValueError('expected one rotation seed row')
-        _, seeds = unpack_integer_rows(packet)
-        seed = seeds[0]
-        if any(not -(1 << 63) <= x < (1 << 63) for x in seed):
-            raise ValueError('expected signed 64-bit seed')
-        if modulus is not None and any(not 0 <= x < modulus for x in seed):
-            raise ValueError('phase seed outside residue domain')
+        seed = _rotation_seed(packet, columns, modulus)
+        rows = _rotating_range(seed, inverse, modulus, phases, start, stop)
+    return pack_integer_rows(rows, columns=columns), data, start, stop
 
-        def expanded():
-            row = seed
-            for _ in range(count):
-                yield row
-                row = _rotation_next(row, inverse, modulus, phases)
 
-        original = pack_integer_rows(expanded(), columns=columns)
-    if _rotation_digest(original) != data['source_sha256']:
-        raise ValueError('expanded rotation source digest mismatch')
-    return original
+def unpack_rotation_rows_range(packet, receipt, *, start=0, stop=None, verify_source=False):
+    """Restore [start,stop) canonical TNI1 rows, checking encoded SHA.
+
+    A partial range does not verify the declared whole-source digest unless
+    verify_source=True (which explicitly decodes the full source). A full
+    range always verifies it. This is in-memory packet access, not random
+    access into a compressed CCZ stream. The receipt must be trusted.
+    """
+    return _range_restore(lambda a,b: _restore_rotation_range(packet, receipt, a,b),
+                          receipt, start, stop, verify_source=verify_source)
+
+
+def unpack_rotation_rows(packet, receipt):
+    """Return the complete exact canonical TNI1 source and verify its SHA."""
+    return unpack_rotation_rows_range(packet, receipt)['packet']
 
 
 def pack_rotation_rows(rows, *, columns, permutation, modulus=None, phases=None, measure=None):

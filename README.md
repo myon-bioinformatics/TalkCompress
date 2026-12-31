@@ -693,6 +693,83 @@ residual shape/sparse indices/digests and checked overflow. The local benchmark
 uses the exact stored table to restore bitwise, while the regression can
 regenerate synthetic tables independently on each supported Python platform.
 
+### Direct interval restoration from the same numerical packets
+
+`unpack_rotation_rows_range(packet, receipt, start=..., stop=...)` and
+`unpack_predictive_rows_range(parts, receipt, start=..., stop=...)` are
+additional restore exits over the **same** existing packets/receipts. They
+return a canonical TNI1/TNR1 packet for the original row interval
+`[start, stop)` (zero-based, no implicit wrapping or orientation change).
+Omitted `stop` means the declared source end; empty intervals are valid.
+The result includes `start`, `stop`, `source_rows`, `columns`,
+`slice_sha256`, `source_sha256`, `encoded_sha256_verified`, and
+`source_sha256_verified`. No new stored format or per-range duplicate is
+required.
+
+```python
+from talkcompress import pack_rotation_rows, unpack_rotation_rows_range, pack_integer_rows
+rows = [[1, 2, 3], [3, 1, 2], [2, 3, 1]] * 1000
+chosen = pack_rotation_rows(rows, columns=3, permutation=[1, 2, 0])['selected']
+result = unpack_rotation_rows_range(chosen['packet'], chosen['receipt'], start=2997)
+assert result['packet'] == pack_integer_rows(rows[2997:], columns=3)
+assert result['encoded_sha256_verified'] and not result['source_sha256_verified']
+```
+
+The whole encoded packet/part SHA-256 and bounded receipt/encoded shape are
+checked. The receipt must be independently trusted: a digest supplied by an
+untrusted caller is not authentication. Partial access validates selected
+source values, not unselected expanded values or the declared whole-source
+hash. Use `verify_source=True` to explicitly restore and verify the entire
+source first, then select its interval; a request for the complete range
+always verifies the source hash regardless of this option. In canonical
+TNI1 a subset may use a smaller signed width; its SHA is for the canonical
+subset packet, not a claim about the SHA of a raw substring of the full
+packet. TNR1 preserves finite IEEE bits including signed zero.
+
+TNI1/TNR1 use fixed-width offsets; TNB1 seeks its first selected bit.
+For a declared rotation, the preceding column cycle and whole-cycle phase
+sum jump directly to the requested first row, then generate only the selected
+interval. Serialized binary64 predictors index the exact table by stride;
+dense residuals seek directly, sparse residuals stream all encoded pairs to
+check canonical indices/domain but don't expand the whole timeline. No group
+composition engine, inverse orientation guess, float recomputation or second
+parser is introduced. The existing full APIs use the same validation.
+
+Synthetic local measurement: 100,000 rows × 4, select the final 8 rows. Direct
+range source SHA is unverified (encoded SHA and subset SHA are checked); full
+and `verify_source=True` both verify the source SHA. `time.perf_counter` best
+of 3, Python `tracemalloc` peak added allocations measured separately, input
+packets already in memory. Values are not whole-process RAM or general speed
+claims.
+
+| representation | source bytes | full restore s / peak B | 8-row direct s / peak B | 8-row with full verify s / peak B |
+| --- | ---: | ---: | ---: | ---: |
+| exact integer rotation | 1,600,013 | .13535 / 6,499,066 | .000062 / 4,114 | .12683 / 6,500,612 |
+| binary64 dense residual | 3,200,012 | .42844 / 6,599,633 | .00203 / 24,613 | .48707 / 6,601,494 |
+| binary64 sparse residual | 3,200,012 | .25447 / 6,600,046 | .000238 / 24,666 | .25816 / 6,601,908 |
+
+The integer source starts `[7,-9,23,65535]` and moves right by one column.
+The float source uses a serialized 64-phase `(cos θ,-sin θ,sin θ,cos θ)`
+TNR1 table with stride 1; every 997th row changes column `t % 4` by
+`nextafter(x, +∞)`. Densely stored and sparse XOR corrections use identical
+source bytes. Exact source SHA-256:
+
+```text
+5c1064359a15a5afd7df2e13405fdd59b3c15e54d90d02d1f2e450882ac600aa
+6a5e957bccaf484b4782fc362fe7a4a806e082310d618461130bc6d44e4934d9
+```
+
+Actual CCCC `BinaryCache.restore_verified` (`09ef2d6359ee1f3f3c7cfd4f2278d36450624d45`)
+reads and inflates **whole encoded parts** first; CCZ+range measurements
+include that work and stored/decoded digest verification. They are not
+random byte access inside CCZ/TAR. No TAR access performance is claimed.
+
+| representation | CCZ bytes (whole parts) | decoded part bytes | CCZ read s | CCZ + direct range s / peak B |
+| --- | ---: | ---: | ---: | ---: |
+| exact seed | 109 | 29 | .000047 | .000166 / 1,054,918 |
+| dense residual | 3,794 | 2,652,074 | .00872 | .01019 / 3,124,144 |
+| sparse residual | 1,362 | 3,413 | .000063 | .000560 / 1,058,125 |
+
 ### Measured selection of reversible integer transforms
 
 `select_integer_transform(values, transforms=..., measure=..., receipt_for=...)`
