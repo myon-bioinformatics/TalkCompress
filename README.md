@@ -909,3 +909,60 @@ TOON fence (24,349 B) was also measured and retained identity (4,682 B), using
 its small integer coordinate list. No reduction is claimed for that document.
 The explicit row-path adapter is for genuinely repeated large records, not an
 automatic mathematical interpretation of every small TOON document.
+
+
+### Lossless PCM / WAV waveform storage
+
+`pack_waveform(raw, period_frames=..., measure=...)` recognizes PCM WAV
+through the standard-library wave reader, preserving the exact header, pad
+bytes and trailing chunks as well as the interleaved samples. For bare PCM,
+pass `sample_width` (1..4 bytes), `channels`, optional `sample_rate` and
+`signed` (default unsigned for width 1, signed otherwise). Bare PCM is
+little-endian; explicit metadata belongs to the caller and is not proven
+by its byte digest. Unknown/malformed/non-PCM input is an opaque, exact
+identity with no advertised frame-range playback. Unsupported or unprofitable
+prediction selects identity; use CCCC to store the raw part compressed.
+No audio synthesis/resampling or inferred spatial wavelength is involved.
+The optional declared frame period is the first period of the finite
+sample sequence; no period inference or approximation is implied. Phase
+table selection is bounded by 4,096 predictor values, 1,000,000 total
+numerical values and the existing 64-column numerical limit. Complete
+input is bounded to 16 MiB less the maximum receipt allowance.
+
+The integer predictor uses the existing TNI1 phase table and signed
+TNB1 residuals (dense/sparse), not a new waveform container. The canonical
+receipt binds original size/SHA, all encoded parts, sample format/rate and
+frame count. `unpack_waveform(parts, receipt)` restores exact original
+bytes. `unpack_waveform_range(parts, receipt, start=0, stop=..., verify_source=False)`
+returns raw interleaved little-endian PCM bytes in `pcm` and frame/sample
+metadata, **not** a standalone WAV file. A player may prepare only a
+bounded next frame window and discard it when consumed. Predicted partial
+views verify encoded parts and slice SHA, but do not attest the full raw
+source SHA unless explicitly requested; full restoration always does.
+Identity starts with verified raw bytes and WAV seeks directly to the
+selected frames; CCCC still needs to read/inflate a complete stored object
+before this API. Receipts are integrity evidence, not authentication.
+
+Synthetic non-musical waveform results measured with actual CCCC
+09ef2d6359ee1f3f3c7cfd4f2278d36450624d45, PCM16 stereo 48 kHz,
+100,000 frames (400,044-byte WAV), declared 257-frame period. Complete
+CCZ + receipt, not just predictor payload:
+
+| Signal | Ordinary B | Selected B | Selected inner method |
+|---|---:|---:|---|
+| repeated harmonic table | 3,806 | 2,468 | sparse residual |
+| slowly drifting repeated table | 379,319 | 4,397 | dense residual |
+| changing pitch/amplitude harmonic envelope | 357,180 | 347,696 | ordinary bitpacked identity |
+| random noise | 400,623 | 400,623 | raw identity |
+
+The harmonic-envelope row is not a claim of proven periodicity. Last
+480 frames of the first row restore in 0.00105 s / 196,691 B traced
+peak versus full source 0.272 s / 39.8 MB, excluding CCCC disk/inflate.
+The drifting row was 0.00188 s versus 0.308 s. Whole original bytes and
+selected frame bytes matched exactly. A separate common-voice-facade
+non-speaking deterministic test fixture (24 kHz mono PCM16 16,800 frames,
+33,644 B WAV, SHA256 f9618f72266896a45cf3785a6dc5ed50a81050a849b3b6cd4e7635d49fc9cdb7)
+retained ordinary CCCC: complete 637 B without a declared period, 635 B
+with period 16, and exact frames 2000..5000. This is a test tone, not
+natural synthesized speech or measured quality. Playback/workshop
+storage policy remains the existing provider/consumer responsibility.
