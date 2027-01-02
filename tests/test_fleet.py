@@ -81,3 +81,38 @@ def test_historical_g4_live_receipt_is_frozen():
         "9184a839c73240c8708b192bbb7603a3ac5c550f6ad58bc43a789e51c11fd88d"
     )
 
+
+
+def test_historical_notation_statistics_exact_typed_receipts():
+    """Preserve both original full measurement records, not new measurements."""
+    import copy
+    import hashlib
+    import json
+    import unittest
+
+    from shared import json_structure
+
+    codec = json_structure()
+    directory = ROOT / "docs/o200k-lookup/notations"
+    text = (directory / "self-notation-statistics.toon").read_text(encoding="utf-8")
+    reports = codec.parse_toon(text)
+    expected = {
+        "extra_notations": ("self-extra-notations-statistics.json",
+            "b05d7a504cc0eb1e8605a99ef35d696935e2a12144f59d00dedd00229d683980"),
+        "kaomoji": ("self-kaomoji-statistics.json",
+            "5bce4f68b48bd965ae3a981495be2e2155e193c8df2185750f6a96ef9c5a22a2"),
+    }
+    assert list(reports) == list(expected)
+    assert codec.dump_toon(reports) == text
+    for name, (old_name, digest) in expected.items():
+        assert not (directory / old_name).exists()
+        projection = reports[name]
+        restored = codec.restore_typed_json(projection)
+        original = json.dumps(restored, ensure_ascii=False, indent=2)
+        assert hashlib.sha256(original.encode("utf-8")).hexdigest() == digest
+        assert codec.verify_projected_json(projection, original)
+        assert projection["number_tokens"]
+        wrong = copy.deepcopy(projection)
+        wrong["number_tokens"].append(wrong["number_tokens"][0])
+        with unittest.TestCase().assertRaises(ValueError):
+            codec.restore_typed_json(wrong)
