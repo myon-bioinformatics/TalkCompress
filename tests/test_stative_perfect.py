@@ -5,11 +5,12 @@ import json
 from pathlib import Path
 
 import pytest
+from scripts import tense_matrix as tm
 
 ROOT = Path(__file__).resolve().parents[1]
 BANK = json.loads((ROOT / "SentenceCalibratedMosaic/fixtures/tense_matrix.json").read_text(encoding="utf-8"))
 BY_SRC = {e["from"][0]: e for e in BANK["entries"]}
-REPORT = {c["src"]: c for c in json.loads((ROOT / "docs/tense_matrix_report.json").read_text(encoding="utf-8"))["cells"]}
+REPORT = {c["src"]: c for c in tm.read_report()["cells"]}
 STATIVE = ("known", "had", "wanted")
 PRETERITE = {"wusste", "hatten", "wollte", "wussten", "wist", "wisten", "wilde", "wilden", "had", "hadden",
              "supe", "supo", "supimos", "quis", "quisemos", "tive", "teve", "tivemos", "tiveram", "quiseram"}

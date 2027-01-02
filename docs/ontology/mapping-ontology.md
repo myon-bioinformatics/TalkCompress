@@ -10,7 +10,7 @@ SentenceCalibratedMosaic の対応表（英語 → 短い他言語形）につ�
   数一致追従の判定順（追従元が先）と循環検出は標準の `graphlib.TopologicalSorter`（`CycleError`）を使う。
 - テスト: `tests/test_mapping_graph.py`、`tests/test_onto_graph.py`
 - **これはモデルと読み取り専用ツールであり、移行ではない。** 採用・リバース・往復ゲートの挙動は一切変えない。
-  既存の設定（`ROUNDTRIP_*`）と生成物（`tense_matrix.json` / `tense_matrix_report.json` / `roundtrip.json`）を
+  既存の設定（`ROUNDTRIP_*`）と生成物（`tense_matrix.json` / `tense_matrix_report.toon` / `roundtrip.json`）を
   読むだけで、どのファイルにも書き込まない。
 
 ## 1. クラス（概念）
@@ -87,7 +87,7 @@ ID の考え方:
 | `records[*].cohorts[*].targets[*].source` | `measured_sources`（テンプレートの `{s}` を戻した、最新コホートが実際に復元させた英語） |
 | `ROUNDTRIP_ENFORCED_LANGS = {nl}` | Language の `roundtrip_enforced=True`。nl の `roundtrip_gated` 候補は `Candidate(gated=True)` |
 | `required: []` | 変更なし（グラフは強制しない） |
-| `tense_matrix_report.json` の `parity_verb` | `ParityFollow`（`followsVerbOf` で追従元の Form へ） |
+| `tense_matrix_report.toon` の `parity_verb` | `ParityFollow`（`followsVerbOf` で追従元の Form へ） |
 
 設定の **意味** は 1 つ（「この形をこの英語に使わない」）で、違いは **適用の仕方（strategy）** だけ、という整理になる。
 今日 #173 に一本化した際に継ぎ合わせが難所だったのは、この strategy が言語ごとの別定数として書かれていたため。

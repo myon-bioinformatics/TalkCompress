@@ -121,7 +121,9 @@ def test_cli_check_is_read_only(record_property):
     files = (
         entry, "scripts/roundtrip.py", "scripts/tense_matrix.py",
         "shared/__init__.py", "vendor/cli_args.py", provider,
-        "docs/tense_matrix_report.json",
+        "docs/tense_matrix_report.toon",
+        "vendor/ironmate/ironlib/json_structure.py",
+        *(p.relative_to(ROOT).as_posix() for p in sorted((ROOT / "vendor/ironmate/toon_format").glob("*.py"))),
         *(f"SentenceCalibratedMosaic/fixtures/{name}.json"
           for name in (*mg.BANKS, "roundtrip")),
     )

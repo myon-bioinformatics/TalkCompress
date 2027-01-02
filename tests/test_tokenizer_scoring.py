@@ -79,7 +79,7 @@ def test_agreement_metric_reported():
 
 
 def test_compat_report_matches_bank():
-    d = json.loads(tc.COMPAT_JSON.read_text(encoding="utf-8"))
+    d = tc.read_report()
     assert {r["id"] for r in d["cells"]} == {e["id"] for e in BANK["entries"]}
     assert d["beats_en_count"]["o200k_base"] == d["adopted"]
     for n, (repo, rev) in tokenizer.HF_TOKENIZERS.items():
@@ -159,3 +159,47 @@ def test_literal_wire_counts_match_reference_on_mixed_strings():
     assert [paragraph_roundtrip.o200k(text) for text in texts] == [
         len(tiktoken.get_encoding("o200k_base").encode_ordinary(text)) for text in texts
     ]
+
+
+def test_native_reports_render_offline_without_scoring(monkeypatch, tmp_path, capsys):
+    """Both canonical reports retain every value and the existing Markdown projections."""
+    import subprocess
+    import sys
+    import pytest
+    from shared import json_structure
+
+    codec = json_structure()
+    for module, path_attr, renderer in (
+        (tm, "REPORT_PATH", lambda report: tm._markdown(report["cells"])),
+        (tc, "COMPAT_REPORT", tc.compat_md),
+    ):
+        source = getattr(module, path_attr)
+        original = source.read_bytes()
+        report = module.read_report()
+        assert codec.dump_toon(report).encode("utf-8") == original
+        assert codec.parse_json(json.dumps(report, ensure_ascii=False)) == report
+
+        def forbidden(*args, **kwargs):
+            pytest.fail("rendering a saved report must not measure or rebuild")
+
+        monkeypatch.setattr(tm, "build", forbidden)
+        monkeypatch.setattr(tc, "compat", forbidden)
+        monkeypatch.setattr(tc, "agreement", forbidden)
+        assert module.main(["--render-report"]) == 0
+        expected = renderer(report)
+        assert capsys.readouterr().out == expected
+        cli = subprocess.run(
+            [sys.executable, "-I", "-S", "-B", "-X", "utf8",
+             str(ROOT / "scripts" / (module.__name__.split(".")[-1] + ".py")), "--render-report"],
+            cwd=tmp_path, capture_output=True, text=True, encoding="utf-8", check=True,
+        )
+        assert cli.stdout == expected
+        assert source.read_bytes() == original
+
+        bad = tmp_path / source.name
+        monkeypatch.setattr(module, path_attr, bad)
+        for malformed in (b"cells[2]: a\n", b"cells[1]: a\ncells[1]: b\n"):
+            bad.write_bytes(malformed)
+            with pytest.raises(ValueError):
+                module.read_report()
+        monkeypatch.setattr(module, path_attr, source)
