@@ -534,7 +534,7 @@ def impact_doc(data: dict) -> str:
     req = [e for e in bank["entries"] if (e["lang"], e["tense"]) in REQUIRED_RULES]
     out = [
         "# 往復チェック強制時の影響（report-only）", "",
-        "生成: `uv run python scripts/roundtrip.py --write-doc`（採点は o200k_base）。", "",
+        "生成: `uv run python scripts/roundtrip.py --render-report`（採点は o200k_base）。", "",
         "## 往復チェック必須の nl 過去形（現在完了セル）", "",
         f"nl（1億人未満）の現在完了セル採用 {len(req)} 件は `fixtures/roundtrip.json` の `required` に登録。強制は report-only。", "",
         "| id | EN | 採用 | lt100m 強制時 |", "|---|---|---|---|",
@@ -551,11 +551,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--run", action="store_true")
     ap.add_argument("--cmd")
     ap.add_argument("--lang")
-    ap.add_argument("--write-doc", action="store_true")
+    ap.add_argument("--render-report", action="store_true", help="render the impact Markdown from existing results")
     ap.add_argument("--sync-required", action="store_true",
                     help="rewrite data['required'] from the current bank")
     a = ap.parse_args(argv)
+    if a.render_report and (a.run or a.sync_required or a.status or a.impact):
+        ap.error("--render-report only renders existing results")
     data = load()
+    if a.render_report:
+        print(impact_doc(data), end="")
+        return 0
     incomplete = False
     if a.run:
         if not a.cmd:
@@ -571,8 +576,6 @@ def main(argv: list[str] | None = None) -> int:
 
         data["required"] = required_keys(tm.build()[0])
         DATA_PATH.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    if a.write_doc:
-        (ROOT / "docs/roundtrip-impact.md").write_text(impact_doc(data), encoding="utf-8")
     if a.status:
         from scripts import tense_matrix as tm
         from collections import Counter

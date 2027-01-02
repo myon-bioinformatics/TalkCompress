@@ -98,8 +98,19 @@ def test_hf_tokenizers_optional_offline(monkeypatch, tmp_path):
     assert set(skipped) == set(tokenizer.HF_TOKENIZERS) and "o200k_base" in toks
 
 
-def test_roundtrip_doc_up_to_date():
-    assert (ROOT / "docs/roundtrip-impact.md").read_text(encoding="utf-8") == rt.impact_doc(rt.load())
+def test_roundtrip_doc_up_to_date(capsys, monkeypatch):
+    import hashlib
+    import pytest
+
+    expected = rt.impact_doc(rt.load())
+    assert hashlib.sha256(expected.encode("utf-8")).hexdigest() == "786787966dcbf81203e7933ea63054344496da2d42896a255331222cd32e9da2"
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("rendering a report must not run inference")
+
+    monkeypatch.setattr(rt, "run", forbidden)
+    assert rt.main(["--render-report"]) == 0
+    assert capsys.readouterr().out == expected
 
 def test_provider_preserves_two_framing_policies_and_invalid_measurements(monkeypatch):
     import pytest
