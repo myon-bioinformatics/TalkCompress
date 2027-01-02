@@ -129,7 +129,7 @@ _CALIB: dict | None = None
 # Per-code-point o200k costs (one digit each, measured with tiktoken; o200k cost of a run
 # equals the sum of its code points here): fullwidth ASCII U+FF01–FF5E, halfwidth kana /
 # Hangul U+FF61–FF9F, Mathematical Alphanumeric Symbols U+1D400–1D7FF. Regenerate with
-# ``scripts/gen_unicode_range_costs.py``.
+# ``scripts/audit_unicode_estimate.py --range-costs``.
 _FULLWIDTH_COSTS = (
     "12221121111111111111111111111111111111122212111121112222221111112222122222221222"
     "22222212222121"

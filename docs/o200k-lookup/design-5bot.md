@@ -278,7 +278,7 @@ out.update(d.get("sequences", {}))
 - `TesseraTalk/tessera_talk.py`: 分類、校正表展開、費用、NFD補正。
 - `TesseraTalk/fixtures/o200k_calib.json`: 現行費用表。
 - `scripts/calibrate_estimate.py`: 先頭空白 symbol 表と孤立 emoji 単字表の異なる生成条件。
-- `scripts/gen_unicode_range_costs.py`: 全角・半角・数学文字単字費用生成。
+- `scripts/audit_unicode_estimate.py --range-costs`: 全角・半角・数学文字単字費用生成。
 - `tests/test_estimate_vs16.py`: 孤立 `☺=2` を意図的に維持する回帰。
 - `tests/test_estimate_rare_chars.py` / `test_estimate_invisible_controls.py`: emoji列、keycap、tag fallback、script control の回帰。
 - `TesseraTalk/README.md` L52–65: 近似器であること、過去の著者報告と独立検証の区別。
