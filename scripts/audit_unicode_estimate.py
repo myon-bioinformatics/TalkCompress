@@ -48,11 +48,32 @@ def audit(baseline,output=None):
  result={'tiktoken':tiktoken.__version__,'metrics':{k:metrics(v,enc,[('main',old),('pr',new)]) for k,v in corpus_sets().items()},'boundaries':boundaries(enc,old,new)}
  if output is not None:Path(output).write_text(json.dumps(result,ensure_ascii=False,indent=2))
  return result
+RANGES = {"_FULLWIDTH_COSTS": (0xFF01, 0xFF5E), "_HALFWIDTH_COSTS": (0xFF61, 0xFF9F),
+          "_MATH_ALNUM_COSTS": (0x1D400, 0x1D7FF)}
+
+def emit_range_costs(enc):
+    """Print the three per-code-point o200k cost source literals."""
+    for name, (a, b) in RANGES.items():
+        s = "".join(str(min(9, len(enc.encode(chr(c))))) for c in range(a, b + 1))
+        print(f"{name} = (")
+        for i in range(0, len(s), 80):
+            print(f'    "{s[i:i + 80]}"')
+        print(")")
+
 def main(argv=None):
  ap=argparse.ArgumentParser()
- ap.add_argument('--baseline',type=Path,required=True)
- ap.add_argument('--output',type=Path,required=True)
+ ap.add_argument('--baseline',type=Path)
+ ap.add_argument('--output',type=Path)
+ ap.add_argument('--range-costs',action='store_true',help='print the per-code-point o200k cost source literals')
  args=ap.parse_args(argv)
+ if args.range_costs:
+  if args.baseline is not None or args.output is not None:
+   ap.error('--range-costs does not take --baseline or --output')
+  import tiktoken
+  emit_range_costs(tiktoken.get_encoding('o200k_base'))
+  return
+ if args.baseline is None or args.output is None:
+  ap.error('--baseline and --output are required for the Unicode audit')
  print(json.dumps(audit(args.baseline,args.output)['metrics'],indent=2))
 if __name__=='__main__':
  raise SystemExit(main())

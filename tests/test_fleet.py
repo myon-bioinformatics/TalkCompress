@@ -116,3 +116,35 @@ def test_historical_notation_statistics_exact_typed_receipts():
         wrong["number_tokens"].append(wrong["number_tokens"][0])
         with unittest.TestCase().assertRaises(ValueError):
             codec.restore_typed_json(wrong)
+
+def test_unicode_range_cost_emitter_uses_existing_audit_entrypoint():
+    import contextlib
+    import hashlib
+    import io
+    import sys
+    import types
+    from unittest.mock import patch
+    from scripts import audit_unicode_estimate as module
+
+    assert not (ROOT / "scripts/gen_unicode_range_costs.py").exists()
+    # The former emitter's exact stdout for a deterministic synthetic encoder:
+    # all three ranges, cost clamp, 80-cell lines and final newline.
+    calls = []
+    def encoding(name):
+        assert name == "o200k_base"
+        return types.SimpleNamespace(encode=lambda c: calls.append(ord(c)) or list(range(ord(c) % 12)))
+    fake = types.SimpleNamespace(get_encoding=encoding)
+    with patch.dict(sys.modules, {"tiktoken": fake}), contextlib.redirect_stdout(io.StringIO()) as out:
+        assert module.main(["--range-costs"]) is None
+    assert hashlib.sha256(out.getvalue().encode()).hexdigest() == "5ebf96cd339114842f5d20efc17f681ea710f9a412f89927893c1e4521762434"
+    assert calls == [*range(0xff01, 0xff5f), *range(0xff61, 0xffa0), *range(0x1d400, 0x1d800)]
+    # The original audit command passes the same paths and prints the same metrics.
+    with patch.object(module, "audit", return_value={"metrics": {"n": 1}}) as run, contextlib.redirect_stdout(io.StringIO()) as out:
+        assert module.main(["--baseline", "before", "--output", "measure.json"]) is None
+        run.assert_called_once_with(Path("before"), Path("measure.json"))
+    assert out.getvalue() == '{\n  "n": 1\n}\n'
+    for args in ([], ["--baseline", "before"], ["--output", "measure.json"],
+                 ["--range-costs", "--baseline", "before"]):
+        with unittest.TestCase().assertRaises(SystemExit) as error, contextlib.redirect_stderr(io.StringIO()):
+            module.main(args)
+        assert error.exception.code == 2
