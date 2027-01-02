@@ -109,7 +109,7 @@ run()が数えた2430試行・各9件をそのまま記録し、手でtrial数�
 - 証拠JSON増大で既存setdefaultの引数がcache hitでも毎候補loadされる問題が顕在化したため、
   cache未登録時だけloadするよう変更。build開始時のcache clearや判定意味は不変で、
   1cache単位1loadの回帰testを追加した。
-- `uv run python scripts/roundtrip.py --write-doc` で既存impact reportも公式再生成。
+- `uv run python scripts/roundtrip.py --write-doc` で既存impact reportも公式再生成。（現在の出力: `uv run python scripts/roundtrip.py --render-report`）
   lt100m仮想gateの差分表示は10→37件になったが、これはreport-onlyの仮想再ランキングで、
   コミットbankの次点昇格ではない（実bankで他言語winnerは完全不変）。
 - 既存testは削除したdei/foi/farei/phone/blood-pressure等への期待を、英語維持・未変更bankへの

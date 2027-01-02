@@ -61,7 +61,7 @@ main `2e5312adc25c445685994aa03211804bd1d7ef4a` でリバース（英語のま�
 
 - `scripts/tense_matrix.py` `ROUNDTRIP_REVERSED` から 8 行削除: fr vis / vins / sus / voulus / prends / avais su / ira、pt virá。tense_matrix bank は +9 entry（基底 8 + `this will go → this ira`）、削除 0。
 - `es_fr_tense.json`: `arrive-past-1s`（arrivé, fr）と `try-past-1s`（essayé, **lang fr**）を元の位置に戻した。essayé の metrics は元の tentei 行のまま（essayé は `I tried` と同じ 7 バイトで、o200k トークンだけ縮む）。
-- `roundtrip.json` は書いていない（2bot 側の担当）。このため戻した形の gate-visible な record は素の 0/9（never、fr essayé は record なし）のままで、`mapping_graph --check` では fr never 8 / untested 1、pt never 1 と表示され、`docs/roundtrip-impact.md` でもゲート時は次点へ移る扱いになる。文脈 cohort は `reaudit_a_3bot_results.json` にあり、テストはこのファイルを根拠に該当形だけを例外扱いしている。
+- `roundtrip.json` は書いていない（2bot 側の担当）。このため戻した形の gate-visible な record は素の 0/9（never、fr essayé は record なし）のままで、`mapping_graph --check` では fr never 8 / untested 1、pt never 1 と表示され、`docs/roundtrip-impact.md` でもゲート時は次点へ移る扱いになる。文脈 cohort は `reaudit_a_3bot_results.json` にあり、テストはこのファイルを根拠に該当形だけを例外扱いしている。（現在の出力: `uv run python scripts/roundtrip.py --render-report`）
 - es pensamos は es が `ROUNDTRIP_REVERSED_DROP_CANDIDATE_LANGS` で、`we thought` が `ROUNDTRIP_REVERSED_SOURCES` にも入っているため、`ROUNDTRIP_REVERSED` だけ外しても bank は変わらない。2bot の過剰リバース検証と合わせて判断するので本 PR では触らない。
 - pt virá と #178: #178（未マージ）は `this virá` を基底リバースに合わせて除外する。virá が通過したので、本 PR が先に入ると #178 の除外は発火せず `this virá`（9/9）は採用のまま整合する。どちらが先に入っても生成物（tense_matrix.json など）は再生成が必要。
 

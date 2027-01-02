@@ -127,7 +127,7 @@ python -S scripts/tense_matrix.py --render-report > /tmp/tense-matrix.md
 | トークン・多言語短形の比較 | [tokenizer 間の互換レポート](docs/tokenizer-compat.toon)、[人称・時制行列](docs/tense_matrix_report.toon) |
 | トークン数推定（`estimate_tokens`）の較正と限界 | [Unicode 推定器のレビュー](docs/unicode-estimate-review-20261104.md)（自然文向けの目安で、安全な上限ではない）、[不可視制御文字の扱い](docs/invisible-controls-comparison.md) |
 | 保持項目と QA 評価の範囲 | [keep-check](shared/keep_check.py)、[QA fidelity](shared/qa_fidelity.py)、[採点の検証記録](#qa-fidelity-scoring-correction) |
-| 文法・文型による省略と復元 | [文型表記の実験記録](docs/syntax-pattern-encoding.md)、[往復チェックの記録](docs/roundtrip-impact.md) |
+| 文法・文型による省略と復元 | [文型表記の実験記録](docs/syntax-pattern-encoding.md)、[往復チェックの生成器](scripts/roundtrip.py)（`uv run python scripts/roundtrip.py --render-report`、[固定時点の記録](https://github.com/myon-bioinformatics/TalkCompress/blob/4ff60a9c0b67bacb47c9f571129bc41629698acf/docs/roundtrip-impact.md)） |
 | 図の意味をテキストで往復する実験 | [SVG L3 の手順・実測・限界](docs/l3-run.md) |
 
 Python 中心で、基本ランタイムの必須依存は現在ありません。テスト・実トークン計測・ライブ翻訳・描画・LLM 実測では用途別の追加ツールを使います。旧 NFD 文字列鍵の互換性維持・回復機能の拡充は、今後の研究要件に含めません。
