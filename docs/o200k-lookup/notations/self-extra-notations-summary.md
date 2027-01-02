@@ -1,5 +1,7 @@
 # Unicode外の歴史的記法・補助体系の追加実測
 
+機械可読の確定済み統計は [共通TOON記録](self-notation-statistics.toon) の `extra_notations` に保存する。元JSONの数値型・原字面・SHA-256を保持しており、既存の2スペース整形（末尾改行なし）で完全復元できる。本文の測定結果・原本・帰属は変更していない。
+
 測定日時: 2026-11-07T17:11:12.113751+09:00 (JST)
 TalkCompress HEAD: `3c29092e21a5cf503d71382ef23433c63fbba6e8` / Python 3.14.8 / tiktoken 0.14.0 / o200k_base
 計 21,681 category×exact-text 行、文字列として 21,652 種。

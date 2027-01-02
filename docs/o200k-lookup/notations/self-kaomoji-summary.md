@@ -1,5 +1,7 @@
 # Unicode emoji-test 外のテキスト記法・歴史的文字の追加測定
 
+機械可読の確定済み統計は [共通TOON記録](self-notation-statistics.toon) の `kaomoji` に保存する。元JSONの数値型・原字面・SHA-256を保持しており、既存の2スペース整形（末尾改行なし）で完全復元できる。本文の測定結果・原本・帰属は変更していない。
+
 測定日時: 2026-11-07T17:06:39.021301+09:00 (JST)
 TalkCompress HEAD: `3c29092e21a5cf503d71382ef23433c63fbba6e8`
 Python 3.14.8 / tiktoken 0.14.0 / o200k_base / UCD 16.0.0
