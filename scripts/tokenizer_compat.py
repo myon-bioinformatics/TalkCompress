@@ -15,7 +15,8 @@ script adds two reporting layers; neither changes any winner:
   Losing on some tokenizer is recorded, not disqualifying.
 
     uv run python scripts/tokenizer_compat.py --agreement
-    uv run python scripts/tokenizer_compat.py --compat     # rewrites docs/tokenizer-compat.{json,md}
+    uv run python scripts/tokenizer_compat.py --compat     # rewrites docs/tokenizer-compat.toon
+    python -S scripts/tokenizer_compat.py --render-report > /tmp/tokenizer-compat.md
 """
 
 from __future__ import annotations
@@ -28,13 +29,16 @@ sys.path.insert(0, str(ROOT))
 
 from scripts import tense_matrix as tm  # noqa: E402
 from talklib import tokenizer
+from shared import json_structure
 
 SAMPLE_PATH = ROOT / "SentenceCalibratedMosaic/fixtures/token_agreement_sample.json"
-COMPAT_JSON = ROOT / "docs/tokenizer-compat.json"
-COMPAT_MD = ROOT / "docs/tokenizer-compat.md"
+COMPAT_REPORT = ROOT / "docs/tokenizer-compat.toon"
+
+def read_report():
+    return json_structure().parse_toon(COMPAT_REPORT.read_bytes())
 
 def _report_cells() -> list[dict]:
-    return json.loads(tm.REPORT_PATH.read_text(encoding="utf-8"))["cells"]
+    return tm.read_report()["cells"]
 
 
 def agreement() -> dict:
@@ -123,7 +127,13 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--agreement", action="store_true")
     ap.add_argument("--compat", action="store_true")
+    ap.add_argument("--render-report", action="store_true", help="render the committed report without measuring")
     a = ap.parse_args(argv)
+    if a.render_report and (a.agreement or a.compat):
+        ap.error("--render-report is read-only and cannot be combined with measuring")
+    if a.render_report:
+        print(compat_md(read_report()), end="")
+        return 0
     if a.agreement:
         r = agreement()
         print(f"stdlib vs o200k_base: sample exact {r['sample_exact']}/{r['sample_n']} "
@@ -132,8 +142,7 @@ def main(argv: list[str] | None = None) -> int:
         print("flip examples:", r["flip_examples"])
     if a.compat:
         d = compat()
-        COMPAT_JSON.write_text(json.dumps(d, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-        COMPAT_MD.write_text(compat_md(d), encoding="utf-8")
+        COMPAT_REPORT.write_text(json_structure().dump_toon(d), encoding="utf-8")
         print(compat_md(d))
     return 0
 

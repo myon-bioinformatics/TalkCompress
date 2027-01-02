@@ -233,7 +233,7 @@ def test_bank_has_no_collision():
     for e in BANK_collision_roundtrip["entries"]:
         if e["subject"].startswith(("dem-", "rel-")):
             continue
-        cell = next(c for c in json.loads(tm.REPORT_PATH.read_text(encoding="utf-8"))["cells"]
+        cell = next(c for c in tm.read_report()["cells"]
                     if c["subject"] == e["subject"] and c["tense"] == e["tense"] and c["verb"] == e["id"].split("-")[1])
         assert e["to"] not in (cell.get("crossling_dropped") or []), e["id"]
 
@@ -391,7 +391,7 @@ def test_committed_cs_pl_winners_have_passing_roundtrips():
 
 def test_guard_falls_to_next_best_not_english():
     """A collided winner hands over to the next-cheapest candidate (not straight to EN)."""
-    cells = {c["src"]: c for c in json.loads(tm.REPORT_PATH.read_text(encoding="utf-8"))["cells"]}
+    cells = {c["src"]: c for c in tm.read_report()["cells"]}
     c = cells["we have seen"]
     assert c["crossling_dropped"] == ["vimos"]
     # o200k: vimos (1 tok) dropped → nl zagen round-trip-gated (#29) → next-best de sahen

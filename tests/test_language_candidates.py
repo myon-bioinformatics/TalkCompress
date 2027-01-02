@@ -34,7 +34,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BANK = json.loads((ROOT / "SentenceCalibratedMosaic/fixtures/tense_matrix.json").read_text(encoding="utf-8"))
 
 
-REPORT = json.loads((ROOT / "docs/tense_matrix_report.json").read_text(encoding="utf-8"))
+REPORT = tm.read_report()
 
 
 BY_SRC = {e["from"][0]: e for e in BANK["entries"]}
@@ -307,7 +307,7 @@ spec.loader.exec_module(tm_slavic_futperf_nlrestore)
 CONJ = json.loads(tm_slavic_futperf_nlrestore.CONJ_PATH.read_text(encoding="utf-8"))["conj"]
 
 
-REPORT_slavic_futperf_nlrestore = json.loads((ROOT / "docs/tense_matrix_report.json").read_text(encoding="utf-8"))["cells"]
+REPORT_slavic_futperf_nlrestore = tm.read_report()["cells"]
 
 
 def test_slavic_stative_perf_has_no_form():
@@ -589,7 +589,7 @@ def test_this_vira_adopted_again_with_restored_base():
     assert rt.status(rt.load(), "pt", "this virá") == "pass"
     bank = _read("tense_matrix")
     assert [e["from"] for e in bank["entries"] if e["to"] == "this virá"] == [["this will come"]]
-    cells = json.loads((ROOT / "docs/tense_matrix_report.json").read_text(encoding="utf-8"))["cells"]
+    cells = tm.read_report()["cells"]
     cell = next(c for c in cells if c["src"] == "this will come")
     assert cell["status"] == "adopt" and cell["parity_verb"] == "virá"
 
@@ -604,7 +604,7 @@ def test_follower_guard_still_fires_if_base_is_reversed(monkeypatch):
 
 
 def test_no_adopted_follower_of_a_reversed_base():
-    cells = json.loads((ROOT / "docs/tense_matrix_report.json").read_text(encoding="utf-8"))["cells"]
+    cells = tm.read_report()["cells"]
     for c in cells:
         if c.get("status") == "adopt" and c.get("parity_verb"):
             assert (c["lang"], c["parity_verb"]) not in tm.ROUNDTRIP_REVERSED, c["src"]

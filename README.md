@@ -94,7 +94,7 @@ Issue #40 はクローズ済みです。候補は番号だけでなく、何を�
 | G3 `keep-check` | 圧縮後に URL・SHA・数値・否定・条件が残り、秘密情報が残らないか | 実装あり（[keep_check.py](shared/keep_check.py)） |
 | G4 `qa-fidelity` | 圧縮後の文だけで原文への質問に答えられるか | 採用18形を実測。正答率0.9に達した形は0/18（[測定記録](docs/measurements/g4-live.md)）。品質gate（0.9）を有効にするかは検討中 |
 | G5 `struct-data` | JSON・API 結果・CI ログを、不要キーを捨てた1行レコードにできるか | 専用の実装なし |
-| G6 `tokenizer-check` | トークン数を、モデルごとの確定値と共通の目安に分けて測れるか | 一部あり。推定は [TokenCostHeuristic](TokenCostHeuristic/token_cost_heuristic.py)、実トークナイザ比較は [tokenizer_compat.py](scripts/tokenizer_compat.py) と [互換レポート](docs/tokenizer-compat.md)。Claude API による実測は未接続（推定倍率から Claude の実トークン数を断定しない） |
+| G6 `tokenizer-check` | トークン数を、モデルごとの確定値と共通の目安に分けて測れるか | 一部あり。推定は [TokenCostHeuristic](TokenCostHeuristic/token_cost_heuristic.py)、実トークナイザ比較は [tokenizer_compat.py](scripts/tokenizer_compat.py) と [互換レポート（TOON）](docs/tokenizer-compat.toon)。Claude API による実測は未接続（推定倍率から Claude の実トークン数を断定しない） |
 | G7 `cache-stable` | 要約を末尾へ追加して prefix を保つ方式は、書き換え方式より安いか | 専用の実装なし |
 | G8 `reader-fit` | 受け手（モデル・人間）ごとに読める形式を決められるか | 一部あり。モデルが読めるかの確認は [ai_readability.py](talklib/ai_readability.py)。人間向けの確認は未実施 |
 
@@ -113,11 +113,18 @@ G1・G5〜G8 の残りは、同じ入力で G3 と G4 を通して比べるの�
 
 ### 詳細と実測への入口
 
+下記の2つの計測レポートは TOON を正規の記録とし、Markdown は既存の生成器から測り直さずに出力できます。旧 Markdown と JSON の原本も [互換レポート](https://github.com/myon-bioinformatics/TalkCompress/blob/cb9e6e41c0b2e69c146c5d4dd46f2a6b952cf16f/docs/tokenizer-compat.md) / [時制行列](https://github.com/myon-bioinformatics/TalkCompress/blob/cb9e6e41c0b2e69c146c5d4dd46f2a6b952cf16f/docs/tense-matrix.md)、[互換 JSON](https://github.com/myon-bioinformatics/TalkCompress/blob/cb9e6e41c0b2e69c146c5d4dd46f2a6b952cf16f/docs/tokenizer-compat.json) / [時制 JSON](https://github.com/myon-bioinformatics/TalkCompress/blob/cb9e6e41c0b2e69c146c5d4dd46f2a6b952cf16f/docs/tense_matrix_report.json) に固定保存されています。
+
+```sh
+python -S scripts/tokenizer_compat.py --render-report > /tmp/tokenizer-compat.md
+python -S scripts/tense_matrix.py --render-report > /tmp/tense-matrix.md
+```
+
 | 知りたいこと | 読む場所 |
 | --- | --- |
 | 各層の担当・語彙ポリシー | [層の設計](docs/layers.md) |
 | 共有台帳と LLM 同士の交渉 | [RulePeerCodec](RulePeerCodec/README.md)、[交渉の診断と実測](docs/rule-peer-codec-negotiation-feedback.md) |
-| トークン・多言語短形の比較 | [tokenizer 間の互換レポート](docs/tokenizer-compat.md)、[人称・時制行列](docs/tense-matrix.md) |
+| トークン・多言語短形の比較 | [tokenizer 間の互換レポート](docs/tokenizer-compat.toon)、[人称・時制行列](docs/tense_matrix_report.toon) |
 | トークン数推定（`estimate_tokens`）の較正と限界 | [Unicode 推定器のレビュー](docs/unicode-estimate-review-20261104.md)（自然文向けの目安で、安全な上限ではない）、[不可視制御文字の扱い](docs/invisible-controls-comparison.md) |
 | 保持項目と QA 評価の範囲 | [keep-check](shared/keep_check.py)、[QA fidelity](shared/qa_fidelity.py)、[採点の検証記録](#qa-fidelity-scoring-correction) |
 | 文法・文型による省略と復元 | [文型表記の実験記録](docs/syntax-pattern-encoding.md)、[往復チェックの記録](docs/roundtrip-impact.md) |

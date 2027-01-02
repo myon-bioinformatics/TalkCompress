@@ -19,7 +19,7 @@ run_cli = load_vendored("talkcompress_cli_args", "vendor/cli_args.py").run_cli
 
 ROOT = Path(__file__).resolve().parents[1]
 BANK = json.loads((ROOT / "SentenceCalibratedMosaic/fixtures/tense_matrix.json").read_text(encoding="utf-8"))
-REPORT = json.loads((ROOT / "docs/tense_matrix_report.json").read_text(encoding="utf-8"))
+REPORT = tm.read_report()
 ENTRIES = BANK["entries"]
 CELLS = REPORT["cells"]
 _CELL_BY_ID = {f"mx-{c['verb']}-{c['tense']}-{c['subject']}": c for c in CELLS}

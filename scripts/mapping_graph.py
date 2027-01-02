@@ -4,7 +4,7 @@ Builds an in-memory graph (stdlib only, no tiktoken) from the committed data:
 
 * bank fixtures: ``tense_matrix.json``, ``es_fr_tense.json``, ``pt_el_latin_tense.json``,
   ``pt_el_latin_phrases.json``, ``zh_de_phrases.json`` (entries + examples_not_registered)
-* ``docs/tense_matrix_report.json`` (per-cell candidates, reversals, parity follows)
+* ``docs/tense_matrix_report.toon`` (per-cell candidates, reversals, parity follows)
 * ``SentenceCalibratedMosaic/fixtures/roundtrip.json`` (AI round-trip records / cohorts)
 * the ``ROUNDTRIP_*`` settings in ``scripts/tense_matrix.py`` (read with ``ast``,
   the module is not imported, so nothing is rebuilt or scored)
@@ -33,7 +33,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FIX = ROOT / "SentenceCalibratedMosaic/fixtures"
-REPORT_PATH = ROOT / "docs/tense_matrix_report.json"
+REPORT_PATH = ROOT / "docs/tense_matrix_report.toon"
 TM_PATH = ROOT / "scripts/tense_matrix.py"
 BANKS = ("tense_matrix", "es_fr_tense", "pt_el_latin_tense", "pt_el_latin_phrases", "zh_de_phrases")
 PHRASE_BANKS = ("pt_el_latin_phrases", "zh_de_phrases")
@@ -53,7 +53,7 @@ TENSE_ALIASES = {"future": "fut", "present": "pres", "conditional": "cond"}
 if not __package__:
     sys.path.insert(0, str(ROOT))
 from scripts import roundtrip as rt  # noqa: E402  (stdlib only; status() is the single source of truth)
-from shared import load_vendored
+from shared import load_vendored, json_structure
 
 _graph = load_vendored("talkcompress_onto", "vendor/onto.py")
 CycleError, Graph, GraphError, aggregate, dependency_order = (
@@ -242,7 +242,7 @@ def build(root: Path = ROOT) -> Graph:
         g.link(rid, "keepsEnglish", en_node(src))
 
     # 3. tense-matrix report cells: losing candidates and parity follows
-    report = json.loads((root / "docs/tense_matrix_report.json").read_text(encoding="utf-8"))["cells"]
+    report = json_structure().parse_toon((root / REPORT_PATH.relative_to(ROOT)).read_bytes())["cells"]
     rev = s["ROUNDTRIP_REVERSED"]
     for c in report:
         src = c["src"]

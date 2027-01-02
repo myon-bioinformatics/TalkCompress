@@ -175,7 +175,7 @@ def _words(wl: Path) -> list[str]:
 
 
 def cells_split():
-    cells = json.loads(tm.REPORT_PATH.read_text(encoding="utf-8"))["cells"]
+    cells = tm.read_report()["cells"]
     tr = [c for c in cells if not heldout(c["src"])]
     ho = [c for c in cells if heldout(c["src"])]
     return tr, ho

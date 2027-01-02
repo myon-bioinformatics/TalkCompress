@@ -471,7 +471,7 @@ def test_enforced_langs_unchanged():
 JUDGE_fr_roundtrip_gate = json.loads((FIX / "roundtrip_judge/fr_blind.json").read_text(encoding="utf-8"))
 
 
-REPORT = {c["src"]: c for c in json.loads((ROOT / "docs/tense_matrix_report.json").read_text(encoding="utf-8"))["cells"]}
+REPORT = {c["src"]: c for c in tm.read_report()["cells"]}
 
 
 # prends / vins / vis / voulus / sus / avais su / ira (and es_fr arrivé) were reversed here
@@ -843,7 +843,7 @@ def test_generated_reversals_are_per_form_and_leave_empty_english_cells():
     }
     # ROUNDTRIP_REVERSED is a union across languages (it from #168, ...); pt part only here.
     assert {r for r in tm.ROUNDTRIP_REVERSED if r[0] == "pt"} == failed
-    cells = json.loads((ROOT / "docs/tense_matrix_report.json").read_text(encoding="utf-8"))["cells"]
+    cells = tm.read_report()["cells"]
     pt_rev = {f for _, f in failed}
     reversed_cells = [c for c in cells if set(c.get("roundtrip_reversed") or ()) & pt_rev]
     # 63 -> 62: virá (it will come) re-enabled; 62 -> 60: que acha / que vem cells (re-score)
